@@ -402,11 +402,21 @@ App.views.adminSettings = (function(){
   }
 
   async function resetData(){
+    const cloud = App.sync && App.sync.active();
     const ok = await App.ui.confirm({ title: 'Reset data demo?', danger: true,
-      message: 'Seluruh data lokal (produk, pesanan, pengaturan) akan <b>dibuat ulang dari seed awal</b>. Lanjutkan?',
+      message: `Seluruh data (produk, pesanan, pengaturan) akan <b>dibuat ulang dari seed awal</b>${cloud ? ' — <b>termasuk data cloud</b>, sehingga semua perangkat mulai bersih' : ' (lokal)'}. Lanjutkan?`,
       okLabel: 'Ya, reset' });
     if (!ok) return;
-    App.db.resetAll();
+    if (cloud){
+      /* reseed lalu dorong ke cloud agar semua perangkat mulai dari data sama */
+      App.db.resetAll();
+      const seeded = await App.seed.run();
+      App.db.adopt(seeded);                       /* save() → dirty → terjadwal push */
+      const r = await App.sync.forcePush();
+      if (!r.ok) App.ui.toast('Data lokal di-reset, namun cloud belum terbarui (jaringan) — akan terkirim otomatis saat online.', 'warn');
+    } else {
+      App.db.resetAll();
+    }
     location.reload();
   }
 

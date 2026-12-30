@@ -1,8 +1,14 @@
-/* db.js — data adapter. Default: LocalAdapter (mode demo, data di browser).
-   Antarmuka CRUD dirancang agar dapat diganti ke SupabaseAdapter tanpa
-   mengubah UI (lihat docs/08-deployment). Status: DEMO. */
+/* db.js — data adapter. Default: LocalAdapter (localStorage).
+   v0.7.5: sinkronisasi cloud otomatis — save() menandai dirty lalu
+   App.sync menjadwalkan PUSH snapshot ke Supabase; pull berkala
+   menarik perubahan dari perangkat lain (lihat core/sync.js).
+   Sesi login (session) & keranjang (carts) TETAP per-perangkat —
+   tidak ikut disinkronkan. Status: sync cloud AKTIF bila dikonfigurasi. */
 App.db = (function(){
+  const DIRTY_KEY = 'and_mkt_001_dirty';   /* penanda ada perubahan belum terkirim ke cloud */
   let state = null;
+  let dirty = false;
+
   function init(){
     const raw = localStorage.getItem(App.cfg.STORE_KEY);
     if (raw){
@@ -10,14 +16,50 @@ App.db = (function(){
       catch(e){ console.warn('State korup, reseed', e); state = null; }
     }
     if (!state || state._v !== 5){ state = null; }
+    /* perubahan yang belum sempat terkirim sebelum aplikasi ditutup */
+    try { dirty = state ? localStorage.getItem(DIRTY_KEY) === '1' : false; } catch(e){}
     return state;
   }
-  function adopt(seeded){ state = seeded; save(); }
-  function save(){
+  function persist(){
     try{ localStorage.setItem(App.cfg.STORE_KEY, JSON.stringify(state)); }
     catch(e){ console.error('Gagal menyimpan state', e); }
   }
-  function resetAll(){ localStorage.removeItem(App.cfg.STORE_KEY); }
+  function save(){
+    persist();
+    dirty = true;
+    try{ localStorage.setItem(DIRTY_KEY, '1'); }catch(e){}
+    if (App.sync) App.sync.onSave();        /* jadwalkan push cloud (v0.7.5) */
+  }
+  /* simpan lokal TANPA menandai dirty — dipakai hasil pull cloud & info revisi */
+  function saveLocal(){ persist(); }
+  function adopt(seeded){ state = seeded; save(); }
+  /* adopsi state dari cloud — sesi login & keranjang LOKAL dipertahankan */
+  function adoptCloud(row){
+    const localSession = state ? state.session : {};
+    const localCarts = state ? state.carts : {};
+    state = Object.assign({}, row.data, { session: localSession, carts: localCarts });
+    state._sync = { rev: Number(row.revision) || 0, at: new Date().toISOString(), from: row.device || 'cloud' };
+    dirty = false;
+    try{ localStorage.removeItem(DIRTY_KEY); }catch(e){}
+    persist();
+  }
+  /* dicatat setelah push berhasil — state lokal kini identik dengan cloud */
+  function markSynced(rev, at){
+    if (!state) return;
+    state._sync = { rev: Number(rev) || 0, at: at || new Date().toISOString() };
+    dirty = false;
+    try{ localStorage.removeItem(DIRTY_KEY); }catch(e){}
+    persist();
+  }
+  function clearDirty(){
+    dirty = false;
+    try{ localStorage.removeItem(DIRTY_KEY); }catch(e){}
+  }
+  function isDirty(){ return dirty; }
+  function resetAll(){
+    state = null; dirty = false;
+    try{ localStorage.removeItem(App.cfg.STORE_KEY); localStorage.removeItem(DIRTY_KEY); }catch(e){}
+  }
   function exportJson(){ return JSON.stringify(state, null, 2); }
   function importJson(text){
     const data = JSON.parse(text);
@@ -26,7 +68,8 @@ App.db = (function(){
     state = data; save();
   }
   return {
-    init, adopt, save, resetAll, exportJson, importJson,
+    init, adopt, adoptCloud, markSynced, clearDirty, isDirty,
+    save, saveLocal, resetAll, exportJson, importJson,
     get state(){ return state; }
   };
 })();

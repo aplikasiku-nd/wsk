@@ -25,6 +25,7 @@ Status per 2026-12-30. Setiap fase harus menghasilkan source code, dokumentasi, 
 - ✅ **Kategori CRUD** + ubah cepat stok/harga
 - ✅ **Pengaturan logo gambar + preset warna + tema terang/gelap**
 - ✅ **Integrasi Supabase: uji koneksi + status + impor produk read-only**
+- ✅ **☁️ Sinkronisasi data cloud otomatis antar perangkat (v0.7.5)** — snapshot jsonb `app_state` + RPC `sync_pull`/`sync_push` + passphrase, push/pull otomatis tanpa ETL
 - ✅ **Manajemen Website (mini-CMS)**: hero, fitur, pengumuman, tentang/SEO
 - ✅ **CRUD rekening transfer & slot pengiriman** + **riwayat pelanggan**
 - ✅ **Kesiapan GitHub**: README/LICENSE/CI/CONTRIBUTING/SECURITY + git repo

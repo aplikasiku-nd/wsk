@@ -1,5 +1,7 @@
-/* Service Worker AND-MKT-001 — cache app shell versi 1 (offline fallback) */
-const CACHE = 'and-mkt-001-v0.7.0';
+/* Service Worker AND-MKT-001 — cache app shell (offline fallback).
+   v0.7.5: naikkan versi cache agar semua perangkat mengambil app terbaru
+   yang berisi sinkronisasi cloud otomatis. */
+const CACHE = 'and-mkt-001-v0.7.5';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon-192.svg', './icon-512.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

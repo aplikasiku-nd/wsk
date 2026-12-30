@@ -1,10 +1,15 @@
 -- ============================================================
--- AND-MKT-001 — ALL-IN-ONE (schema + RLS + seed) — Supabase SQL Editor
+-- AND-MKT-001 — ALL-IN-ONE (schema + RLS + seed + sync) — Supabase SQL Editor
 -- Cukup tempel seluruh file ini SEKALI lalu klik Run — urutan sudah benar:
 --   1) SCHEMA  (schema and_mkt + 39 tabel + index + trigger + RPC)
 --   2) RLS     (aktifkan RLS + policy — semua rujukan berprefix and_mkt.)
 --   3) SEED    (data demo: tenant, toko, branding, kupon, kategori)
+--   4) SYNC    (v0.7.5: tabel app_state + RPC sync_pull/sync_push —
+--              sinkronisasi data otomatis antar perangkat, dilindungi
+--              passphrase sinkronisasi; detail lihat database/sync.sql)
 -- Idempoten: aman dijalankan ulang bila sebagian pernah gagal.
+-- Pernah menjalankan versi lama (≤0.7.4)? Cukup jalankan BAGIAN 4 di bawah
+-- atau file database/sync.sql terpisah.
 -- ============================================================
 
 -- ============================================================
@@ -563,7 +568,7 @@ create policy vendors_self on and_mkt.vendors for select to authenticated
 -- Idempoten: aman dijalankan berulang (ON CONFLICT + guard keberadaan).
 -- Jalankan SETELAH schema.sql dan rls.sql.
 insert into and_mkt.app_registry (app_code, engine, version, status)
-values ('AND-MKT-001', 'AND Marketplace Engine', '0.7.1-alpha.1', 'DRAFT')
+values ('AND-MKT-001', 'AND Marketplace Engine', '0.7.5', 'DRAFT')
 on conflict (app_code) do update set version = excluded.version;
 
 insert into and_mkt.roles (code, label) values
@@ -622,3 +627,99 @@ end $$;
 
 -- akun uji (di Supabase Auth, bukan tabel): owner@warungsayurkita.id dll.
 -- Buat lewat dashboard Supabase → Authentication, lalu isi users + role_memberships.
+
+-- ============================================================
+-- BAGIAN 4/4 — SINKRONISASI CLOUD (v0.7.5)
+-- ============================================================
+-- Sinkronisasi otomatis antar perangkat: snapshot state (jsonb) dikirim
+-- aplikasi ke and_mkt.app_state lewat RPC sync_push setiap data berubah,
+-- dan ditarik lewat sync_pull saat aplikasi dibuka / berkala.
+-- Passphrase sinkronisasi (min. 8 karakter) ditetapkan perangkat PERTAMA
+-- yang sinkron — perangkat lain wajib memakai passphrase yang sama.
+-- Lupa passphrase? Jalankan: delete from and_mkt.sync_config;
+-- Akses tabel langsung ditolak (RLS aktif tanpa policy + tanpa grant) —
+-- hanya RPC yang memvalidasi passphrase.
+
+create table if not exists and_mkt.app_state (
+  app_code   text primary key,                 -- 'AND-MKT-001'
+  data       jsonb not null,                   -- snapshot state utuh
+  revision   bigint not null default 0,       -- naik monoton tiap push
+  updated_at timestamptz not null default now(),
+  device     text                              -- label perangkat terakhir push
+);
+
+create table if not exists and_mkt.sync_config (
+  id         int primary key default 1 check (id = 1),
+  token_hash text not null,                    -- sha256 hex (bukan passphrase asli)
+  updated_at timestamptz not null default now()
+);
+
+alter table and_mkt.app_state enable row level security;
+alter table and_mkt.sync_config enable row level security;
+revoke all on and_mkt.app_state from anon, authenticated;
+revoke all on and_mkt.sync_config from anon, authenticated;
+
+create or replace function and_mkt.sync_token_ok(p_token text) returns boolean
+language sql stable security definer set search_path = and_mkt as $$
+  select exists (
+    select 1 from and_mkt.sync_config
+    where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'utf8')), 'hex')
+  )
+$$;
+
+create or replace function and_mkt.sync_can_init(p_token text) returns boolean
+language sql stable security definer set search_path = and_mkt as $$
+  select not exists (select 1 from and_mkt.sync_config)
+     and length(coalesce(p_token, '')) >= 8
+$$;
+
+revoke execute on function and_mkt.sync_token_ok(text) from public, anon, authenticated;
+revoke execute on function and_mkt.sync_can_init(text) from public, anon, authenticated;
+
+create or replace function and_mkt.sync_pull(
+  p_token text, p_meta boolean default false, p_app_code text default 'AND-MKT-001'
+) returns table (data jsonb, revision bigint, updated_at timestamptz, device text)
+language plpgsql stable security definer set search_path = and_mkt as $$
+begin
+  if not (and_mkt.sync_token_ok(p_token) or and_mkt.sync_can_init(p_token)) then
+    raise exception 'SYNC_TOKEN_INVALID: passphrase sinkronisasi salah' using errcode = '42501';
+  end if;
+  return query
+    select case when p_meta then null::jsonb else s.data end,
+           s.revision, s.updated_at, s.device
+    from and_mkt.app_state s
+    where s.app_code = p_app_code;
+end $$;
+
+create or replace function and_mkt.sync_push(
+  p_token text, p_app_code text, p_data jsonb, p_base_revision bigint, p_device text
+) returns table (v_revision bigint, v_updated_at timestamptz)
+language plpgsql security definer set search_path = and_mkt as $$
+begin
+  if not (and_mkt.sync_token_ok(p_token) or and_mkt.sync_can_init(p_token)) then
+    raise exception 'SYNC_TOKEN_INVALID: passphrase sinkronisasi salah' using errcode = '42501';
+  end if;
+  if p_data is null or jsonb_typeof(p_data) <> 'object' then
+    raise exception 'SYNC_DATA_INVALID: payload bukan objek JSON' using errcode = '22023';
+  end if;
+
+  insert into and_mkt.app_state as ast (app_code, data, revision, device)
+    values (p_app_code, p_data, 1, p_device)
+  on conflict (app_code) do update
+    set data      = excluded.data,
+        revision  = greatest(ast.revision, coalesce(p_base_revision, ast.revision)) + 1,
+        device    = excluded.device,
+        updated_at = now()
+  returning ast.revision, ast.updated_at into v_revision, v_updated_at;
+
+  if and_mkt.sync_can_init(p_token) then
+    insert into and_mkt.sync_config (token_hash)
+      values (encode(sha256(convert_to(p_token, 'utf8')), 'hex'));
+  end if;
+
+  return;
+end $$;
+
+grant usage on schema and_mkt to anon, authenticated;
+grant execute on function and_mkt.sync_pull(text, boolean, text) to anon, authenticated;
+grant execute on function and_mkt.sync_push(text, text, jsonb, bigint, text) to anon, authenticated;

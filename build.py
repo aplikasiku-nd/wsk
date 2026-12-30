@@ -22,6 +22,7 @@ JS_ORDER = [
     "js/core/qr.js",
     "js/core/config.js",
     "js/core/db.js",
+    "js/core/sync.js",
     "js/core/seed.js",
     "js/core/auth.js",
     "js/core/ui.js",
