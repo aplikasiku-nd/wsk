@@ -1,0 +1,427 @@
+-- ============================================================
+-- AND-MKT-001 — SQL SCHEMA (DRAFT) — Supabase / PostgreSQL
+-- Status: DRAFT — belum dieksekusi pada production (REQUIRES CONFIGURATION)
+-- Konvensi: schema and_mkt, UUID, timestamptz, app_id, tenant_id,
+--           created_at/updated_at, RLS aktif (lihat rls.sql)
+-- ============================================================
+create schema if not exists and_mkt;
+
+-- ---------- identitas & organisasi ----------
+create table and_mkt.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  legal_name text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+create table and_mkt.tenants (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid references and_mkt.organizations(id),
+  name text not null,
+  created_at timestamptz default now()
+);
+
+create table and_mkt.app_registry (
+  app_code text primary key,             -- 'AND-MKT-001' (stabil saat rebrand)
+  engine text not null default 'AND Marketplace Engine',
+  version text not null default '0.1.0-alpha.1',
+  status text not null default 'DRAFT'
+);
+
+create table and_mkt.app_settings (
+  id uuid primary key default gen_random_uuid(),
+  app_code text references and_mkt.app_registry(app_code),
+  tenant_id uuid references and_mkt.tenants(id),
+  scope text not null check (scope in ('branding','biz','payments','delivery','notifications')),
+  key text not null,
+  value jsonb not null,
+  version int not null default 1,
+  updated_by uuid,
+  updated_at timestamptz default now(),
+  unique (tenant_id, scope, key)
+);
+
+-- ---------- pengguna & akses ----------
+create table and_mkt.users (
+  id uuid primary key default gen_random_uuid(),   -- = auth.users.id saat Supabase Auth
+  tenant_id uuid references and_mkt.tenants(id),
+  email text unique not null,
+  phone text,
+  name text not null,
+  active boolean not null default true,
+  created_at timestamptz default now()
+);
+
+create table and_mkt.roles (
+  code text primary key,                  -- owner/admin/kasir/gudang/customer
+  label text not null
+);
+
+create table and_mkt.role_memberships (
+  user_id uuid references and_mkt.users(id),
+  role_code text references and_mkt.roles(code),
+  tenant_id uuid references and_mkt.tenants(id),
+  store_id uuid,                          -- cakupan toko (opsional)
+  primary key (user_id, role_code)
+);
+
+-- ---------- toko, gudang, vendor, supplier ----------
+create table and_mkt.stores (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid references and_mkt.tenants(id),
+  name text not null,
+  address text,
+  whatsapp text, email text,
+  active boolean default true,
+  created_at timestamptz default now()
+);
+
+create table and_mkt.warehouses (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid references and_mkt.stores(id),
+  name text not null,
+  is_default boolean default false
+);
+
+create table and_mkt.vendors (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid references and_mkt.tenants(id),
+  owner_user_id uuid references and_mkt.users(id),
+  store_name text not null,
+  status text not null default 'pending' check (status in ('pending','verified','active','suspended')),
+  commission_rate numeric(5,2) default 0,      -- % (formula disetujui Owner)
+  created_at timestamptz default now()
+);
+
+create table and_mkt.suppliers (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid references and_mkt.tenants(id),
+  name text not null, contact text, phone text,
+  is_farmer boolean default false,             -- mitra petani/UMKM
+  performance_score numeric(4,2)
+);
+
+-- ---------- katalog ----------
+create table and_mkt.categories (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid references and_mkt.stores(id),
+  parent_id uuid references and_mkt.categories(id),   -- subkategori
+  name text not null, slug text not null, emoji text,
+  sort int default 0
+);
+
+create table and_mkt.products (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid references and_mkt.stores(id),
+  vendor_id uuid references and_mkt.vendors(id),       -- null = milik toko sendiri
+  sku text not null unique,
+  barcode text,
+  name text not null,
+  category_id uuid references and_mkt.categories(id),
+  description text,
+  image_url text,
+  unit text not null,                       -- kg/ikat/buah/liter/...
+  step int not null default 1,             -- kelipatan pesan
+  weight_gram int default 0,
+  cost_price numeric(14,2) not null,        -- RAHASIA: tidak boleh dibaca customer (RLS)
+  price numeric(14,2) not null,
+  promo_price numeric(14,2),
+  is_flash boolean default false,
+  grade char(1) default 'A',
+  harvest_date date,
+  expiry_date date,
+  active boolean not null default true,
+  sold int default 0,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+create index on and_mkt.products (store_id, category_id) where active;
+create index on and_mkt.products (name);
+
+create table and_mkt.product_batches (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid references and_mkt.products(id),
+  batch_no text, received_at timestamptz,
+  harvest_date date, expiry_date date,
+  qty_in int not null, qty_remaining int not null,
+  check (qty_remaining >= 0)
+);
+
+-- ---------- inventori ----------
+create table and_mkt.inventory (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid references and_mkt.products(id),
+  warehouse_id uuid references and_mkt.warehouses(id),
+  on_hand int not null default 0,
+  reserved int not null default 0,
+  damaged int not null default 0,
+  min_stock int not null default 0,
+  check (on_hand >= 0 and reserved >= 0 and reserved <= on_hand),
+  unique (product_id, warehouse_id)
+);
+
+create table and_mkt.inventory_reservations (
+  id uuid primary key default gen_random_uuid(),
+  inventory_id uuid references and_mkt.inventory(id),
+  order_id uuid,                            -- FK ditambah setelah orders
+  qty int not null check (qty > 0),
+  expires_at timestamptz,                  -- keranjang kedaluwarsa
+  created_at timestamptz default now()
+);
+
+create table and_mkt.stock_movements (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid references and_mkt.products(id),
+  warehouse_id uuid references and_mkt.warehouses(id),
+  delta int not null,                       -- + masuk, - keluar
+  movement_type text not null check (movement_type in
+    ('in','out','adjust','order','return','transfer','opname','damage')),
+  ref text,                                 -- no. pesanan / PO / opname
+  note text,
+  by_user_id uuid references and_mkt.users(id),
+  at timestamptz default now()
+);
+create index on and_mkt.stock_movements (product_id, at desc);
+
+-- ---------- pelanggan & keranjang ----------
+create table and_mkt.customers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references and_mkt.users(id),          -- null = tamu
+  tenant_id uuid references and_mkt.tenants(id),
+  name text not null, phone text not null,
+  email text,
+  points int not null default 0,
+  created_at timestamptz default now(),
+  unique (tenant_id, phone)
+);
+
+create table and_mkt.customer_addresses (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid references and_mkt.customers(id) on delete cascade,
+  label text, address text not null,
+  lat numeric(10,7), lng numeric(10,7),
+  is_default boolean default false
+);
+
+create table and_mkt.carts (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid references and_mkt.customers(id),
+  session_key text,                          -- tamu
+  coupon_code text,
+  updated_at timestamptz default now()
+);
+
+create table and_mkt.cart_items (
+  cart_id uuid references and_mkt.carts(id) on delete cascade,
+  product_id uuid references and_mkt.products(id),
+  qty int not null check (qty > 0),
+  note text,
+  primary key (cart_id, product_id)
+);
+
+-- ---------- pesanan ----------
+create table and_mkt.orders (
+  id uuid primary key default gen_random_uuid(),
+  order_no text not null unique,             -- PREFIX-YYMMDD-NNN
+  customer_id uuid references and_mkt.customers(id),
+  status text not null default 'menunggu_pembayaran'
+    check (status in ('menunggu_pembayaran','menunggu_konfirmasi','dibayar','diproses',
+                      'dikemas','dikirim','diterima','selesai','dibatalkan')),
+  payment_status text not null default 'menunggu' check (payment_status in ('menunggu','diterima','refund')),
+  delivery_status text,
+  delivery_method text not null check (delivery_method in ('kirim','pickup')),
+  delivery_slot text, delivery_fee numeric(14,2) default 0,
+  subtotal numeric(14,2) not null,
+  discount_total numeric(14,2) default 0,
+  coupon_code text,
+  service_fee numeric(14,2) default 0,
+  total numeric(14,2) not null,
+  note text, address_snapshot jsonb,
+  created_at timestamptz default now()
+);
+create index on and_mkt.orders (customer_id, created_at desc);
+create index on and_mkt.orders (status, created_at);
+
+create table and_mkt.order_items (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references and_mkt.orders(id) on delete cascade,
+  product_id uuid references and_mkt.products(id),
+  qty int not null check (qty > 0),
+  unit_price numeric(14,2) not null,          -- SNAPSHOT
+  cost_price numeric(14,2) not null,          -- SNAPSHOT utk COGS
+  subtotal numeric(14,2) not null,
+  note text
+);
+
+create table and_mkt.order_status_history (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references and_mkt.orders(id) on delete cascade,
+  status text not null,
+  note text,
+  by_user_id uuid references and_mkt.users(id),
+  at timestamptz default now()
+);
+
+-- state machine tervalidasi (transisi sah)
+create table and_mkt.order_transitions (
+  from_status text, to_status text, primary key (from_status, to_status)
+);
+insert into and_mkt.order_transitions values
+  ('menunggu_pembayaran','dibayar'), ('menunggu_pembayaran','dibatalkan'),
+  ('menunggu_konfirmasi','diproses'), ('menunggu_konfirmasi','dibatalkan'),
+  ('dibayar','diproses'),
+  ('diproses','dikemas'),
+  ('dikemas','dikirim'),
+  ('dikirim','diterima'),
+  ('diterima','selesai');
+
+-- ---------- pembayaran & pengiriman ----------
+create table and_mkt.payments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references and_mkt.orders(id),
+  method text not null check (method in ('cod','transfer','qris','va','gateway','tempo')),
+  amount numeric(14,2) not null,
+  status text not null default 'menunggu',
+  proof_url text,                            -- bukti transfer (bucket privat)
+  idempotency_key text unique,
+  created_at timestamptz default now()
+);
+
+create table and_mkt.payment_events (
+  id uuid primary key default gen_random_uuid(),
+  payment_id uuid references and_mkt.payments(id),
+  event_type text, payload jsonb,
+  signature_valid boolean,                   -- webhook terautentikasi
+  received_at timestamptz default now()
+);
+
+create table and_mkt.delivery_zones (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid references and_mkt.stores(id),
+  name text, radius_km numeric(6,2),
+  flat_fee numeric(14,2), per_km_fee numeric(14,2),
+  min_order numeric(14,2), free_ongkir_min numeric(14,2)
+);
+
+create table and_mkt.shipments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references and_mkt.orders(id),
+  courier_name text, slot text,
+  status text, proof_photo_url text,
+  created_at timestamptz default now()
+);
+
+-- ---------- promosi & engagement ----------
+create table and_mkt.promotions (
+  id uuid primary key default gen_random_uuid(),
+  name text, type text, value numeric, max_discount numeric,
+  min_buy numeric, period_start timestamptz, period_end timestamptz,
+  active boolean default true
+);
+
+create table and_mkt.coupons (
+  code text primary key,
+  promotion_id uuid references and_mkt.promotions(id),
+  used_count int default 0,
+  max_use int,                               -- batas penggunaan
+  active boolean default true
+);
+
+create table and_mkt.reviews (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid references and_mkt.products(id),
+  customer_id uuid references and_mkt.customers(id),
+  rating int check (rating between 1 and 5), comment text,
+  at timestamptz default now()
+);
+
+create table and_mkt.loyalty_transactions (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid references and_mkt.customers(id),
+  delta int not null, ref text, at timestamptz default now()
+);
+
+create table and_mkt.notifications (
+  id uuid primary key default gen_random_uuid(),
+  for_user_id uuid, for_role text,
+  title text not null, body text, ico text,
+  read boolean default false, at timestamptz default now()
+);
+
+-- ---------- keuangan & audit ----------
+create table and_mkt.financial_transactions (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null,                        -- revenue/cogs/fee/refund/commission/settlement
+  order_id uuid references and_mkt.orders(id),
+  amount numeric(14,2) not null,
+  at timestamptz default now()
+);
+
+create table and_mkt.vendor_settlements (
+  id uuid primary key default gen_random_uuid(),
+  vendor_id uuid references and_mkt.vendors(id),
+  period_start date, period_end date,
+  gross numeric(14,2), commission numeric(14,2), refund numeric(14,2),
+  payout numeric(14,2), status text
+);
+
+create table and_mkt.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  by_user_id uuid references and_mkt.users(id),
+  action text not null, detail jsonb,
+  at timestamptz default now()
+);
+create index on and_mkt.audit_logs (at desc);
+
+-- ---------- trigger audit & updated_at ----------
+create or replace function and_mkt.touch_updated_at() returns trigger
+language plpgsql as $$
+begin new.updated_at = now(); return new; end $$;
+
+create trigger trg_products_touch before update on and_mkt.products
+  for each row execute function and_mkt.touch_updated_at();
+
+-- RPC inti: create_order (transaksi atomik) — DRAFT kerangka
+create or replace function and_mkt.create_order(
+  p_customer_id uuid, p_items jsonb, p_delivery jsonb, p_payment text
+) returns text
+language plpgsql security definer set search_path = and_mkt as $$
+declare v_order_no text; v_subtotal numeric(14,2) := 0; v_fee numeric(14,2); v_total numeric(14,2);
+begin
+  -- 1) validasi & hitung harga dari master (BUKAN dari klien) + lock stok
+  -- 2) kurangi inventory + tulis stock_movements
+  -- 3) insert orders + order_items (snapshot harga) + history
+  -- 4) return order_no
+  -- Detail implementasi pada fase Supabase; invariant: on_hand-reserved >= qty
+  return v_order_no;
+end $$;
+
+-- ---------- langganan belanja (§17, v0.5.0) ----------
+create table and_mkt.packages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  emoji text,
+  frequency text not null check (frequency in ('harian','mingguan','bulanan')),
+  price numeric(14,2) not null,
+  description text,
+  items jsonb not null,          -- [{productId, qty}]
+  active boolean default true,
+  created_at timestamptz default now()
+);
+
+create table and_mkt.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  package_id uuid references and_mkt.packages(id),
+  customer_id uuid references and_mkt.customers(id),
+  status text not null default 'aktif' check (status in ('aktif','jeda','batal')),
+  address_snapshot text, note text,
+  started_at timestamptz default now(),
+  next_delivery_at timestamptz,    -- dihitung dari frequency
+  cancelled_at timestamptz,
+  orders_created int default 0
+);
+create index on and_mkt.subscriptions (customer_id, status);
+
+-- payment gateway adapter (§12): hanya petunjuk, kunci rahasia di server
+-- konfigurasi disimpan di app_settings scope='payments'

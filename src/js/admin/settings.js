@@ -1,0 +1,509 @@
+/* admin/settings.js — Application & Branding Settings + Tampilan (logo gambar,
+   preset warna, tema) + Business Configuration + Backup/Restore + Integrasi
+   shortcut. Inti Dynamic Branding (§3 master prompt). */
+App.views.adminSettings = (function(){
+  const U = App.util;
+  let tab = 'branding';
+
+  function preview(){
+    const v = readForm();
+    return `<div class="bpv">
+      <div class="bpv-hero" style="background:linear-gradient(120deg,${v.primaryColor},#111)">
+        <div class="bph-name">${U.esc(v.storeName || 'Nama Toko')}</div>
+        <div class="bph-tag">${U.esc(v.tagline || 'Tagline toko')}</div>
+      </div>
+      <div class="bpv-search"><span class="bps">${U.icon('search', '')} Cari produk kebutuhan Anda…</span></div>
+      <div class="bpv-card">
+        <div class="bpv-art" style="background:linear-gradient(150deg,${U.mix(v.primaryColor, '#ffffff', .86)},${U.mix(v.secondaryColor, '#ffffff', .7)})">${v.logoEmoji}</div>
+        <div class="bpv-info"><div class="bpi-n">Bayam Segar</div>
+          <div class="bpi-p" style="color:${v.primaryColor}">Rp3.500 / ikat</div>
+          <div class="bpi-u">Stok tersedia</div></div>
+        <button class="btn btn-primary btn-sm" style="background:${v.primaryColor};border-color:${v.primaryColor}">+ Keranjang</button>
+      </div>
+    </div>`;
+  }
+  function readForm(){
+    const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+    return { appName: g('st-app'), storeName: g('st-store'), companyName: g('st-company'), tagline: g('st-tag'),
+      logoEmoji: g('st-emoji'), primaryColor: g('st-primary'), secondaryColor: g('st-secondary'), accentColor: g('st-accent'),
+      whatsapp: g('st-wa'), email: g('st-email'), address: g('st-addr'), website: g('st-web'), invoicePrefix: g('st-prefix') };
+  }
+
+  /* ---------- TAB BRANDING ---------- */
+  function brandingForm(){
+    const s = App.db.state.settings;
+    return `
+    <div class="set-grid">
+    <div class="panel">
+      <h3 style="font-size:15px;margin-bottom:12px">Identitas Merek</h3>
+      <div class="frow">
+        <div class="field"><label>Nama aplikasi</label><input class="input" id="st-app" value="${U.esc(s.appName)}"></div>
+        <div class="field"><label>Nama toko / marketplace</label><input class="input" id="st-store" value="${U.esc(s.storeName)}"></div>
+      </div>
+      <div class="frow">
+        <div class="field"><label>Nama perusahaan</label><input class="input" id="st-company" value="${U.esc(s.companyName)}"></div>
+        <div class="field"><label>Logo emoji (bila tanpa gambar)</label><input class="input" id="st-emoji" value="${U.esc(s.logoEmoji)}" maxlength="4"></div>
+      </div>
+      <div class="field"><label>Tagline</label><input class="input" id="st-tag" value="${U.esc(s.tagline)}"></div>
+      <div class="frow3">
+        <div class="field"><label>Warna utama</label><input class="input" type="color" id="st-primary" value="${s.primaryColor}" style="height:42px;padding:4px"></div>
+        <div class="field"><label>Warna sekunder</label><input class="input" type="color" id="st-secondary" value="${s.secondaryColor}" style="height:42px;padding:4px"></div>
+        <div class="field"><label>Warna aksen</label><input class="input" type="color" id="st-accent" value="${s.accentColor}" style="height:42px;padding:4px"></div>
+      </div>
+      <h3 style="font-size:15px;margin:16px 0 12px">Kontak &amp; Identitas Lain</h3>
+      <div class="frow">
+        <div class="field"><label>No. WhatsApp</label><input class="input" id="st-wa" value="${U.esc(s.whatsapp)}"></div>
+        <div class="field"><label>Email</label><input class="input" type="email" id="st-email" value="${U.esc(s.email)}"></div>
+      </div>
+      <div class="field"><label>Alamat toko</label><input class="input" id="st-addr" value="${U.esc(s.address)}"></div>
+      <div class="frow">
+        <div class="field"><label>Website</label><input class="input" id="st-web" value="${U.esc(s.website)}"></div>
+        <div class="field"><label>Prefix nomor pesanan</label><input class="input" id="st-prefix" value="${U.esc(s.invoicePrefix)}" maxlength="6" style="text-transform:uppercase"></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn btn-primary" onclick="App.adminSettings.saveBranding()">💾 Simpan Branding</button>
+        <button class="btn btn-ghost" onclick="App.brands.reset()">↺ Reset ke identitas awal</button>
+      </div>
+      <p class="tiny muted mt8">Perubahan identitas tidak menghapus data pelanggan, produk, transaksi, atau konfigurasi bisnis (§3 master prompt).</p>
+    </div>
+    <div class="brand-preview"><h3 style="font-size:15px;margin-bottom:10px">Live Preview</h3><div id="bpv-holder">${preview()}</div>
+      <p class="tiny muted mt8">Simpan branding untuk melihat seluruh aplikasi memakai identitas baru. Produk &amp; harga pada preview hanya contoh.</p></div>
+    </div>`;
+  }
+
+  /* ---------- TAB TAMPILAN (logo gambar + preset warna + tema) ---------- */
+  function appearanceForm(){
+    const s = App.db.state.settings;
+    const presets = App.cfg.COLOR_PRESETS;
+    return `
+    <div class="set-grid">
+    <div>
+      <div class="panel">
+        <h3 style="font-size:15px;margin-bottom:4px">Logo Gambar</h3>
+        <p class="tiny muted mb8">PNG/SVG/JPG/GIF/WebP hingga 150 KB. Dipakai di header toko, sidebar admin &amp; favicon.</p>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div class="logo-prev" id="lg-prev">${s.logoUrl ? `<img src="${s.logoUrl}" alt="logo">` : (s.logoEmoji || '🛒')}</div>
+          <div>
+            <label class="btn btn-outline btn-sm" style="cursor:pointer">${U.icon('up')} Unggah Logo
+              <input type="file" id="lg-file" accept="image/png,image/svg+xml,image/jpeg,image/gif,image/webp" class="hidden"></label>
+            ${s.logoUrl ? `<div class="mt8"><button class="btn btn-ghost btn-sm" onclick="App.adminSettings.clearLogo()">Hapus gambar → pakai emoji</button></div>` : ''}
+          </div>
+        </div>
+        <p class="tiny muted mt8">Tanpa gambar, aplikasi memakai emoji logo: <b>${U.esc(s.logoEmoji)}</b> (ubah di tab Branding).</p>
+      </div>
+      <div class="panel mt16">
+        <h3 style="font-size:15px;margin-bottom:10px">Preset Warna Tema</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
+          ${presets.map(pr => `
+          <button class="preset-btn" onclick="App.adminSettings.applyPreset('${pr.id}')" title="Terapkan ${U.esc(pr.name)}">
+            <span style="display:flex;gap:4px">
+              <span class="sw" style="background:${pr.p}"></span><span class="sw" style="background:${pr.s}"></span><span class="sw" style="background:${pr.a}"></span>
+            </span>
+            <span class="small" style="font-weight:700">${U.esc(pr.name)}</span>
+            ${(s.primaryColor.toLowerCase() === pr.p.toLowerCase()) ? '<span class="badge b-green">aktif</span>' : ''}
+          </button>`).join('')}
+        </div>
+        <p class="tiny muted mt8">Preset mengubah 3 warna sekaligus dan langsung diterapkan. Untuk warna kustom per warna, gunakan picker di tab <b>Branding</b>.</p>
+      </div>
+      <div class="panel mt16">
+        <h3 style="font-size:15px;margin-bottom:10px">Tema Terang / Gelap</h3>
+        <div class="frow">
+          <div class="field"><label>Mode tema</label>
+            <select class="input" id="th-mode">
+              <option value="system" ${(s.themeMode || 'system') === 'system' ? 'selected' : ''}>Ikuti pengaturan perangkat</option>
+              <option value="light" ${s.themeMode === 'light' ? 'selected' : ''}>Selalu terang</option>
+              <option value="dark" ${s.themeMode === 'dark' ? 'selected' : ''}>Selalu gelap</option>
+            </select></div>
+          <div class="field" style="align-self:end"><button class="btn btn-primary btn-block" onclick="App.adminSettings.saveTheme()">Terapkan Tema</button></div>
+        </div>
+        <p class="tiny muted mt8">Tombol 🎭 di bilah atas dashboard juga bisa mengalihkan terang/gelap dengan cepat.</p>
+      </div>
+    </div>
+    <div class="brand-preview">
+      <h3 style="font-size:15px;margin-bottom:10px">Pratinjau Identitas Saat Ini</h3>
+      <div class="bpv">
+        <div class="bpv-hero" style="background:linear-gradient(120deg,${s.primaryColor},#111)">
+          <div class="bph-name">${U.esc(s.storeName)}</div>
+          <div class="bph-tag">${U.esc(s.tagline)}</div>
+        </div>
+        <div class="bpv-search"><span class="bps">${U.icon('search', '')} Cari produk kebutuhan Anda…</span></div>
+        <div class="bpv-card">
+          <div class="bpv-art" style="background:linear-gradient(150deg,${U.mix(s.primaryColor, '#ffffff', .86)},${U.mix(s.secondaryColor, '#ffffff', .7)})">${s.logoUrl ? `<img src="${s.logoUrl}" style="width:100%;height:100%;object-fit:contain">` : (s.logoEmoji || '🛒')}</div>
+          <div class="bpv-info"><div class="bpi-n">Bayam Segar</div>
+            <div class="bpi-p" style="color:${s.primaryColor}">Rp3.500 / ikat</div>
+            <div class="bpi-u">Stok tersedia</div></div>
+          <button class="btn btn-primary btn-sm" style="background:${s.primaryColor};border-color:${s.primaryColor}">+ Keranjang</button>
+        </div>
+      </div>
+      <p class="tiny muted mt8">Warna saat ini: ${s.primaryColor} • ${s.secondaryColor} • ${s.accentColor}</p>
+    </div>
+    </div>`;
+  }
+
+  /* ---------- TAB BISNIS ---------- */
+  function bizForm(){
+    const s = App.db.state.settings;
+    const F = s.features;
+    const flag = (id, name, desc, checked) => `<div class="flag-row">
+      <div class="fi"><div class="fn">${name}</div><div class="fd">${desc}</div></div>
+      <label class="switch"><input type="checkbox" id="fl-${id}" ${checked ? 'checked' : ''}><span class="track"></span></label></div>`;
+    return `
+    <div class="panel">
+      <h3 style="font-size:15px;margin-bottom:12px">Business Configuration Engine</h3>
+      <h4 class="small muted" style="margin-bottom:6px">FEATURE FLAGS — aktifkan/nonaktifkan modul</h4>
+      ${flag('multiVendor', 'Multi Vendor Mode', 'Marketplace banyak penjual: vendor, portal mitra, komisi & settlement. Saat nonaktif: Single Vendor.', F.multiVendor)}
+      ${flag('guestCheckout', 'Checkout Tanpa Login', 'Tamu dapat memesan tanpa akun (data via nomor HP).', F.guestCheckout)}
+      ${flag('codPayment', 'Pembayaran COD', 'Bayar tunai saat barang tiba.', F.codPayment)}
+      ${flag('transferPayment', 'Pembayaran Transfer', 'Transfer bank manual (konfirmasi admin).', F.transferPayment)}
+      ${flag('flashSale', 'Flash Sale Section', 'Tampilkan bagian flash sale pada beranda.', F.flashSale)}
+      ${flag('wishlist', 'Wishlist', 'Simpan produk favorit.', F.wishlist)}
+      ${flag('loyalty', 'Poin Loyalti', '1 poin per Rp10.000 belanja.', F.loyalty)}
+      ${flag('posModule', 'Modul Kasir POS', 'Point of Sales untuk toko fisik — kini aktif di menu Kasir POS.', F.posModule)}
+      <div style="margin-top:18px">
+      <h4 class="small muted" style="margin-bottom:6px">KEBIJAKAN PENGIRIMAN</h4>
+      <div class="frow3">
+        <div class="field"><label>Ongkir flat (Rp)</label><input class="input" type="number" id="bz-fee" value="${s.delivery.flatFee}" min="0"></div>
+        <div class="field"><label>Gratis ongkir mulai (Rp)</label><input class="input" type="number" id="bz-free" value="${s.delivery.freeOngkirMin}" min="0"></div>
+        <div class="field"><label>Minimal order (Rp)</label><input class="input" type="number" id="bz-min" value="${s.delivery.minOrder}" min="0"></div>
+      </div>
+      <div class="field"><label>Catatan cut-off</label><input class="input" id="bz-cutoff" value="${U.esc(s.delivery.cutoffNote)}"></div>
+      </div>
+      <h4 class="small muted" style="margin:18px 0 6px">REKENING TRANSFER (tampil di checkout &amp; pelacakan)</h4>
+      <div class="tbl-wrap" style="margin-bottom:8px"><table class="tbl">
+        <thead><tr><th>Bank</th><th>No. Rekening</th><th>Atas Nama</th><th>Aksi</th></tr></thead>
+        <tbody>${s.bankAccounts.map((b, i) => `<tr>
+          <td><b>${U.esc(b.bank)}</b></td><td>${U.esc(b.no)}</td><td>${U.esc(b.name)}</td>
+          <td><div style="display:flex;gap:5px">
+            <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminSettings.bankForm(${i})">${U.icon('edit')}</button>
+            <button class="btn btn-ghost btn-sm" title="Hapus" onclick="App.adminSettings.bankDelete(${i})">${U.icon('trash')}</button>
+          </div></td></tr>`).join('') || '<tr><td colspan="4" class="center muted small" style="padding:14px">Belum ada rekening.</td></tr>'}
+        </tbody></table></div>
+      <button class="btn btn-outline btn-sm" onclick="App.adminSettings.bankForm()">+ Tambah Rekening</button>
+      <h4 class="small muted" style="margin:18px 0 6px">QRIS STATIS — GAMBAR MILIK TOKO (opsional, sangat disarankan)</h4>
+      <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px">
+        ${s.qrisImage
+          ? `<img src="${s.qrisImage}" alt="QRIS toko" style="width:112px;height:112px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">`
+          : `<div class="center small" style="width:112px;height:112px;border:1.5px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;padding:6px">belum ada gambar QRIS</div>`}
+        <div style="flex:1;min-width:230px">
+          <label class="btn btn-outline btn-sm" style="cursor:pointer">${U.icon('up')} Unggah Gambar QRIS
+            <input type="file" id="qris-img" accept="image/png,image/jpeg,image/webp" class="hidden"></label>
+          ${s.qrisImage ? `<button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="App.adminSettings.clearQrisImage()">Hapus Gambar</button>` : ''}
+          <p class="tiny muted mt8" style="margin-top:6px">Unggah screenshot QRIS statis dari m-banking / e-wallet / bank milik toko (PNG/JPG/WebP ≤300KB). Bila tersedia, gambar inilah yang ditampilkan kepada pelanggan saat memilih bayar QRIS — sehingga dana masuk langsung ke rekening merchant Anda. Tanpa gambar, aplikasi menampilkan kode QR QRIS yang dibuat otomatis (jumlah tertanam; mode demo).</p>
+        </div>
+      </div>
+      <h4 class="small muted" style="margin:18px 0 6px">SLOT PENGIRIMAN (opsi saat checkout)</h4>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        ${s.delivery.slots.map((sl, i) => `<span class="chip">${U.esc(sl)}
+          <button onclick="App.adminSettings.slotDelete(${i})" title="Hapus slot" style="font-weight:800;font-size:15px;line-height:1">×</button></span>`).join('')}
+      </div>
+      <div class="coupon-row" style="max-width:340px">
+        <input class="input" id="slot-new" placeholder="mis. 19.00–21.00">
+        <button class="btn btn-outline btn-sm" onclick="App.adminSettings.slotAdd()">+ Tambah Slot</button>
+      </div>
+      <div style="margin-top:18px">
+      <button class="btn btn-primary" onclick="App.adminSettings.saveBiz()">💾 Simpan Konfigurasi</button>
+      </div>
+    </div>
+    <div class="panel mt16">
+      <h3 style="font-size:15px;margin-bottom:10px">Backup &amp; Restore (mode demo)</h3>
+      <p class="small muted mb8">Ekspor seluruh data aplikasi ke file JSON, atau pulangkan dari cadangan.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-outline" onclick="App.adminSettings.backup()">${U.icon('dl')} Ekspor Backup</button>
+        <label class="btn btn-ghost" style="cursor:pointer">${U.icon('up')} Pulihkan Backup<input type="file" id="bk-file" accept=".json" class="hidden"></label>
+        <button class="btn btn-soft-danger" onclick="App.adminSettings.resetData()">⟲ Reset Data Demo</button>
+      </div>
+    </div>`;
+  }
+
+  /* ---------- TAB AUDIT ---------- */
+  function auditTab(){
+    const logs = App.db.state.auditLogs.slice(0, 60);
+    const ico = { login: '🔑', logout: '🚪', product_create: '➕', product_update: '✏️', product_deactivate: '⏸', product_activate: '▶', product_delete: '🗑️',
+      stock_adjust: '📦', order_status: '🔄', settings: '⚙️', export: '📤', coupon_create: '🎟️', coupon_toggle: '🎟️', coupon_update: '🎟️', coupon_delete: '🗑️', init: '🌱', reset: '♻️', restore: '📥',
+      user_create: '👤', user_update: '👤', user_deactivate: '⏸', user_activate: '▶', user_resetpw: '🔑', user_delete: '🗑️',
+      customer_create: '👤', customer_update: '👤', customer_delete: '🗑️',
+      vendor_create: '🤝', vendor_update: '🤝', vendor_status: '🤝', vendor_delete: '🗑️',
+      package_create: '🧺', package_update: '🧺', package_delete: '🗑️', package_activate: '▶', package_deactivate: '⏸', subscription_delete: '🗑️',
+      order_delete: '🗑️', settlement_generate: '💰', settlement_paid: '💸', settlement_delete: '🗑️',
+      payment_verify: '💳', payment_confirm_customer: '💬', register: '🌱',
+      bank_create: '🏦', bank_update: '🏦', bank_delete: '🏦', slot_add: '🕒', slot_delete: '🕒', qris_image_upload: '📱', qris_image_clear: '📱',
+      category_create: '📂', category_update: '📂', category_delete: '📂', product_quickedit: '⚡', pos_sale: '🧾', supabase_test: '🔌', supabase_save: '🔌', supabase_import: '📥' };
+    return `<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Waktu</th><th>Petugas</th><th>Aktivitas</th><th>Detail</th></tr></thead>
+      <tbody>${logs.map(l => `<tr>
+        <td class="small">${U.dt(l.at)}</td><td class="small">${U.esc(l.by)}</td>
+        <td><span class="badge b-gray">${ico[l.action] || '•'} ${U.esc(l.action)}</span></td>
+        <td class="small">${U.esc(l.detail)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="tiny muted mt8">Audit log 400 entri terakhir tersimpan. Retensi &amp; ekspor audit: roadmap Phase 6.</p>`;
+  }
+
+  function content(){
+    return `
+    <h1 style="font-size:20px;margin-bottom:14px">Pengaturan</h1>
+    <div class="set-tabs">
+      <button class="chip ${tab === 'branding' ? 'active' : ''}" onclick="App.adminSettings.setTab('branding')">🎨 Branding</button>
+      <button class="chip ${tab === 'tampilan' ? 'active' : ''}" onclick="App.adminSettings.setTab('tampilan')">🖼️ Tampilan</button>
+      <button class="chip ${tab === 'biz' ? 'active' : ''}" onclick="App.adminSettings.setTab('biz')">🏢 Bisnis</button>
+      <button class="chip ${tab === 'audit' ? 'active' : ''}" onclick="App.adminSettings.setTab('audit')">📋 Log Aktivitas</button>
+      <a class="chip" href="#/admin/integrasi">🔌 Integrasi Supabase</a>
+    </div>
+    ${tab === 'branding' ? brandingForm() : tab === 'tampilan' ? appearanceForm() : tab === 'biz' ? bizForm() : auditTab()}`;
+  }
+
+  /* ---------- aksi ---------- */
+  function saveBranding(){
+    const v = readForm();
+    if (v.storeName.trim().length < 2) return App.ui.toast('Nama toko minimal 2 karakter.', 'err');
+    if (!/^#([0-9a-f]{6})$/i.test(v.primaryColor)) return App.ui.toast('Warna utama tidak valid.', 'err');
+    const s = App.db.state.settings;
+    Object.assign(s, { appName: v.appName.trim(), storeName: v.storeName.trim(), companyName: v.companyName.trim(),
+      tagline: v.tagline.trim(), logoEmoji: v.logoEmoji.trim() || '🛒', primaryColor: v.primaryColor, secondaryColor: v.secondaryColor,
+      accentColor: v.accentColor, whatsapp: v.whatsapp.trim(), email: v.email.trim(), address: v.address.trim(),
+      website: v.website.trim(), invoicePrefix: (v.invoicePrefix.trim() || 'WSK').toUpperCase() });
+    App.auth.audit('settings', `Branding diubah: store="${s.storeName}" warna=${s.primaryColor}`);
+    App.db.save();
+    App.brands.apply();
+    App.ui.toast('Branding tersimpan — seluruh aplikasi kini memakai identitas baru ✅');
+    App.router.render();
+  }
+
+  function applyPreset(id){
+    const pr = App.cfg.COLOR_PRESETS.find(p => p.id === id);
+    if (!pr) return;
+    const s = App.db.state.settings;
+    s.primaryColor = pr.p; s.secondaryColor = pr.s; s.accentColor = pr.a;
+    App.auth.audit('settings', `Preset warna "${pr.name}" diterapkan (${pr.p})`);
+    App.db.save();
+    App.brands.apply();
+    App.ui.toast('Preset "' + pr.name + '" diterapkan 🎨');
+    App.router.render();
+  }
+
+  function saveTheme(){
+    const mode = document.getElementById('th-mode').value;
+    App.db.state.settings.themeMode = mode;
+    App.auth.audit('settings', 'Mode tema: ' + mode);
+    App.db.save();
+    App.brands.applyTheme(mode);
+    App.ui.toast('Tema diterapkan: ' + (mode === 'dark' ? 'gelap' : mode === 'light' ? 'terang' : 'ikuti sistem'));
+    App.router.render();
+  }
+
+  function clearLogo(){
+    App.db.state.settings.logoUrl = null;
+    App.auth.audit('settings', 'Logo gambar dihapus (kembali ke emoji)');
+    App.db.save();
+    App.brands.apply();
+    App.ui.toast('Logo gambar dihapus — kembali ke emoji.', 'warn');
+    App.router.render();
+  }
+
+  function saveBiz(){
+    const s = App.db.state.settings;
+    const g = id => document.getElementById(id);
+    s.features.multiVendor = g('fl-multiVendor').checked;
+    s.features.guestCheckout = g('fl-guestCheckout').checked;
+    s.features.codPayment = g('fl-codPayment').checked;
+    s.features.transferPayment = g('fl-transferPayment').checked;
+    s.features.flashSale = g('fl-flashSale').checked;
+    s.features.wishlist = g('fl-wishlist').checked;
+    s.features.loyalty = g('fl-loyalty').checked;
+    s.features.posModule = g('fl-posModule').checked;
+    s.delivery.flatFee = Math.max(0, parseInt(g('bz-fee').value, 10) || 0);
+    s.delivery.freeOngkirMin = Math.max(0, parseInt(g('bz-free').value, 10) || 0);
+    s.delivery.minOrder = Math.max(0, parseInt(g('bz-min').value, 10) || 0);
+    s.delivery.cutoffNote = g('bz-cutoff').value.trim() || s.delivery.cutoffNote;
+    if (s.features.multiVendor) App.ui.toast('Multi Vendor aktif — kelola vendor & settlement di menu Operasional.');
+    App.auth.audit('settings', 'Konfigurasi bisnis & feature flags diperbarui');
+    App.db.save();
+    App.ui.toast('Konfigurasi bisnis disimpan ✅');
+    App.router.render();
+  }
+
+  /* ---------- rekening & slot (CRUD) ---------- */
+  function bankForm(i){
+    const s = App.db.state.settings;
+    const b = (i !== undefined && i !== null && i !== '') ? s.bankAccounts[i] : null;
+    App.ui.open(b ? 'Edit Rekening' : 'Tambah Rekening', `
+      <div class="field"><label>Bank <span class="req">*</span></label><input class="input" id="bk-bank" value="${b ? U.esc(b.bank) : ''}" placeholder="mis. BCA / Mandiri"></div>
+      <div class="field"><label>No. rekening <span class="req">*</span></label><input class="input" id="bk-no" value="${b ? U.esc(b.no) : ''}" placeholder="1234567890"></div>
+      <div class="field"><label>Atas nama <span class="req">*</span></label><input class="input" id="bk-name" value="${b ? U.esc(b.name) : U.esc(s.companyName)}"></div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminSettings.bankSave(${b ? i : 'null'})">Simpan</button>`);
+  }
+  function bankSave(i){
+    const s = App.db.state.settings;
+    const bank = document.getElementById('bk-bank').value.trim().toUpperCase();
+    const no = document.getElementById('bk-no').value.trim();
+    const name = document.getElementById('bk-name').value.trim();
+    if (bank.length < 2) return App.ui.toast('Nama bank minimal 2 karakter.', 'err');
+    if (!/^[0-9\s]{6,20}$/.test(no)) return App.ui.toast('No. rekening hanya angka (6–20 digit).', 'err');
+    if (name.length < 3) return App.ui.toast('Atas nama minimal 3 karakter.', 'err');
+    if (i !== null && i !== '' && i !== undefined){
+      Object.assign(s.bankAccounts[i], { bank, no, name });
+      App.auth.audit('bank_update', `Rekening ${bank} ${no}`);
+    } else {
+      s.bankAccounts.push({ bank, no, name });
+      App.auth.audit('bank_create', `Rekening ${bank} ${no}`);
+    }
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('Rekening disimpan ✅');
+    App.router.render();
+  }
+  async function bankDelete(i){
+    const s = App.db.state.settings;
+    const b = s.bankAccounts[i];
+    const ok = await App.ui.confirm({ title: 'Hapus rekening?', danger: true,
+      message: `Hapus rekening <b>${U.esc(b.bank)} ${U.esc(b.no)}</b>?`, okLabel: 'Ya, hapus' });
+    if (!ok) return;
+    s.bankAccounts.splice(i, 1);
+    App.auth.audit('bank_delete', `Rekening ${b.bank} ${b.no}`);
+    App.db.save();
+    App.ui.toast('Rekening dihapus.', 'warn');
+    App.router.render();
+  }
+  function slotAdd(){
+    const s = App.db.state.settings;
+    const v = document.getElementById('slot-new').value.trim();
+    if (v.length < 4) return App.ui.toast('Format slot minimal 4 karakter (mis. 19.00–21.00).', 'err');
+    if (s.delivery.slots.includes(v)) return App.ui.toast('Slot sudah ada.', 'err');
+    if (s.delivery.slots.length >= 8) return App.ui.toast('Maksimal 8 slot.', 'err');
+    s.delivery.slots.push(v);
+    App.auth.audit('slot_add', `Slot pengiriman: ${v}`);
+    App.db.save();
+    App.ui.toast('Slot ditambah ✅');
+    App.router.render();
+  }
+  async function slotDelete(i){
+    const s = App.db.state.settings;
+    const v = s.delivery.slots[i];
+    const ok = await App.ui.confirm({ title: 'Hapus slot?', message: `Hapus slot <b>${U.esc(v)}</b>?`, okLabel: 'Ya, hapus', danger: true });
+    if (!ok) return;
+    s.delivery.slots.splice(i, 1);
+    App.auth.audit('slot_delete', `Slot pengiriman: ${v}`);
+    App.db.save();
+    App.ui.toast('Slot dihapus.', 'warn');
+    App.router.render();
+  }
+
+  function clearQrisImage(){
+    App.db.state.settings.qrisImage = null;
+    App.auth.audit('qris_image_clear', 'Gambar QRIS statis dihapus — kembali ke QR otomatis');
+    App.db.save();
+    App.ui.toast('Gambar QRIS dihapus — kembali ke kode QR otomatis.', 'warn');
+    App.router.render();
+  }
+
+  function backup(){
+    U.downloadFile(`backup-and-mkt-001-${U.dkey(new Date()).replace(/-/g, '')}.json`, App.db.exportJson(), 'application/json');
+    App.auth.audit('export', 'Ekspor backup data aplikasi');
+    App.ui.toast('Backup diunduh 💾');
+  }
+
+  async function resetData(){
+    const ok = await App.ui.confirm({ title: 'Reset data demo?', danger: true,
+      message: 'Seluruh data lokal (produk, pesanan, pengaturan) akan <b>dibuat ulang dari seed awal</b>. Lanjutkan?',
+      okLabel: 'Ya, reset' });
+    if (!ok) return;
+    App.db.resetAll();
+    location.reload();
+  }
+
+  return {
+    render(){ return App.admin.layout.shell(content(), 'Pengaturan'); },
+    after(){
+      if (tab === 'branding'){
+        ['st-store', 'st-tag', 'st-emoji', 'st-primary', 'st-secondary', 'st-accent'].forEach(id => {
+          const el = document.getElementById(id);
+          el && el.addEventListener('input', () => { document.getElementById('bpv-holder').innerHTML = preview(); });
+        });
+      }
+      if (tab === 'tampilan'){
+        const f = document.getElementById('lg-file');
+        if (f) f.addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          if (!/image\/(png|svg\+xml|jpeg|gif|webp)/.test(file.type)) return App.ui.toast('Format tidak didukung (PNG/SVG/JPG/GIF/WebP).', 'err');
+          if (file.size > 150 * 1024) return App.ui.toast('Ukuran logo maksimal 150 KB.', 'err');
+          const r = new FileReader();
+          r.onload = () => {
+            App.db.state.settings.logoUrl = r.result;
+            App.auth.audit('settings', 'Logo gambar diunggah (' + file.type + ')');
+            App.db.save();
+            App.brands.apply();
+            App.ui.toast('Logo diperbarui — tampil di seluruh aplikasi 🖼️');
+            App.router.render();
+          };
+          r.readAsDataURL(file);
+        });
+      }
+      if (tab === 'biz'){
+        const qf = document.getElementById('qris-img');
+        if (qf) qf.addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) return App.ui.toast('Format harus PNG/JPG/WebP.', 'err');
+          if (file.size > 300 * 1024) return App.ui.toast('Ukuran gambar QRIS maksimal 300 KB.', 'err');
+          const r = new FileReader();
+          r.onload = () => {
+            App.db.state.settings.qrisImage = r.result;
+            App.auth.audit('qris_image_upload', 'Gambar QRIS statis diunggah (' + file.type + ', ' + file.size + ' B)');
+            App.db.save();
+            App.ui.toast('Gambar QRIS tersimpan — kini dipakai untuk pembayaran pelanggan 📱');
+            App.router.render();
+          };
+          r.readAsDataURL(file);
+        });
+        const f = document.getElementById('bk-file');
+        if (f) f.addEventListener('change', async e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const ok = await App.ui.confirm({ title: 'Pulihkan backup?', danger: true,
+            message: 'Data saat ini akan <b>ditimpa</b> oleh isi file backup. Lanjutkan?', okLabel: 'Ya, pulihkan' });
+          if (!ok) return;
+          try{
+            App.db.importJson(await file.text());
+            App.auth.audit('restore', 'Data dipulihkan dari file backup');
+            App.brands.apply();
+            App.ui.toast('Data dipulihkan ✅');
+            App.router.render();
+          }catch(err){ App.ui.toast('Gagal: ' + err.message, 'err'); }
+        });
+      }
+    },
+    setTab(t){ tab = t; App.router.render(); },
+    saveBranding, applyPreset, saveTheme, clearLogo, saveBiz, backup, resetData,
+    bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage
+  };
+})();
+App.adminSettings = App.views.adminSettings;
+
+/* admin/audit.js — halaman log aktivitas lengkap */
+App.views.adminAudit = (function(){
+  const U = App.util;
+  return {
+    render(){
+      const logs = App.db.state.auditLogs.slice(0, 80);
+      const ico = { login: '🔑', logout: '🚪', register: '🌱', product_create: '➕', product_update: '✏️', product_deactivate: '⏸', product_activate: '▶', product_delete: '🗑️',
+        stock_adjust: '📦', order_status: '🔄', settings: '⚙️', export: '📤', coupon_create: '🎟️', coupon_toggle: '🎟️', coupon_update: '🎟️', coupon_delete: '🗑️', init: '🌱', reset: '♻️', restore: '📥',
+        user_create: '👤', user_update: '👤', user_deactivate: '⏸', user_activate: '▶', user_resetpw: '🔑', user_delete: '🗑️', category_create: '📂', category_update: '📂', category_delete: '📂',
+        customer_create: '👤', customer_update: '👤', customer_delete: '🗑️',
+        vendor_create: '🤝', vendor_update: '🤝', vendor_status: '🤝', vendor_delete: '🗑️',
+        package_create: '🧺', package_update: '🧺', package_activate: '▶', package_deactivate: '⏸', package_delete: '🗑️', subscription_delete: '🗑️',
+        order_delete: '🗑️', settlement_generate: '💰', settlement_paid: '💸', settlement_delete: '🗑️',
+        payment_verify: '💳', payment_confirm_customer: '💬', pos_sale: '🧾', product_quickedit: '⚡',
+        bank_create: '🏦', bank_update: '🏦', bank_delete: '🏦', slot_add: '🕒', slot_delete: '🕒', qris_image_upload: '📱', qris_image_clear: '📱',
+        supabase_test: '🔌', supabase_save: '🔌', supabase_import: '📥' };
+      return App.admin.layout.shell(`
+        <h1 style="font-size:20px;margin-bottom:14px">Log Aktivitas (Audit Trail)</h1>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Waktu</th><th>Petugas</th><th>Aktivitas</th><th>Detail</th></tr></thead>
+          <tbody>${logs.map(l => `<tr>
+            <td class="small">${U.dt(l.at)}</td><td class="small">${U.esc(l.by)}</td>
+            <td><span class="badge b-gray">${ico[l.action] || '•'} ${U.esc(l.action)}</span></td>
+            <td class="small">${U.esc(l.detail)}</td></tr>`).join('')}</tbody></table></div>
+        <p class="tiny muted mt8">Setiap aksi penting (login, ubah produk/stok/harga, transisi pesanan, POS, pengelola, pengaturan, integrasi, ekspor) dicatat untuk jejak audit (§32 master prompt).</p>`, 'Log Aktivitas');
+    }
+  };
+})();

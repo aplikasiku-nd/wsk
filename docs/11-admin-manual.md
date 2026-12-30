@@ -1,0 +1,102 @@
+# Panduan Admin & Owner — Dashboard AND-MKT-001
+
+Login dengan salah satu akun demo (semua sandi `sayur123`):
+
+| Role | Akses |
+|---|---|
+| Owner | SEMUA halaman, termasuk Pengaturan & Log |
+| Admin | semua kecuali beberapa halaman pengaturan (lihat matrix di bawah) |
+| Kasir | Dashboard + Pesanan |
+| Gudang | Dashboard + Produk + Inventori |
+
+Matriks izin per halaman (deny-by-default): lihat `src/js/core/config.js → ADMIN_PAGES`.
+
+## Dashboard
+KPI harian (penjualan, pesanan, GMV/AOV, laba kotor & margin), grafik 7 hari, ringkasan (pelanggan, repeat rate, stok menipis, nilai persediaan), pesanan terbaru, panel "Perlu Perhatian" (stok menipis, dekat kedaluwarsa, terlaris).
+
+## Pesanan
+- **Filter** per status (chip) atau **cari** nomor/nama/HP.
+- **Detail** → rincian item + alamat + histori lengkap.
+- **Aksi transisi** — tombol hanya menampilkan status yang SAH berikutnya (state machine, lompatan ditolak):
+  `menunggu → (dibayar) → diproses → dikemas → dikirim → diterima → selesai`
+  `dibayar` otomatis menandai pembayaran diterima. **Batalkan** mengembalikan stok + tercatat sebagai retur.
+- **Cetak Invoice** — siap print/struk.
+- **Ekspor CSV** — seluruh pesanan (audit tercatat).
+
+## Produk
+- **Produk Baru/Edit** — nama, emoji ikon, kategori, satuan (kg/ikat/buah/…), grade, harga modal (tidak pernah tampil ke pelanggan), harga jual, harga promo (harus < jual), stok/min, kelipatan, tanggal panen & kedaluwarsa, deskripsi, tanda BARU/TERLARIS/FLASH.
+- Perubahan stok lewat form tercatat sebagai movement penyesuaian.
+- **Nonaktifkan** menyembunyikan produk dari katalog tanpa menghapus data.
+
+## Inventori
+KPI nilai persediaan; **Stok Masuk** (pembelian supplier/retur/opname) dan **Stok Keluar** (rusak/susut/opname) dengan alasan → semua tercatat di **Mutasi Stok**. Stok tidak bisa jadi negatif.
+
+## Pelanggan
+Tabel dengan segmen (Loyal ≥3 pesanan, Repeat, Baru), total belanja, poin; **modal Riwayat** per pelanggan (info, KPI pesanan/belanja/AOV, pesanan terakhir, seluruh riwayat); ekspor CSV.
+
+## Promosi
+Kelola kupon: aktifkan/matikan, tambah baru (persen dengan maks & min. belanja, atau gratis ongkir). Ringkasan produk flash/promo aktif.
+
+## Laporan
+Pilih periode 7/30/90/365 hari: pendapatan, AOV, laba kotor, margin, tingkat pembatalan, penjualan per hari, 10 produk terlaris. **Ekspor CSV** / cetak. Semua dari data transaksi nyata.
+
+## Navigasi Sidebar
+**Operasional**: Dashboard • Pesanan • Kasir POS • Produk • Inventori • Pelanggan • Promosi • Manajemen Vendor • Langganan Belanja • Settlement & Komisi • Laporan
+**Sistem**: Manajemen Website • Pengelola • Pengaturan • Integrasi Supabase • Log Aktivitas
+(Semua 16 menu adalah halaman nyata — tidak ada placeholder. Kredit developer Aplikasiku.ND tampil di kaki sidebar.)
+
+## Verifikasi Pembayaran (owner/admin/kasir)
+Pesanan QRIS/transfer yang sudah dikonfirmasi pelanggan tampil dengan badge **💸 Perlu Verifikasi**. Buka **Detail**: bukti pembayaran (gambar) dan catatan pelanggan tampil. Pelanggan juga dapat mengirim bukti lewat **WhatsApp toko** (tombol "Kirim Bukti via WA" di halaman pelacakan mereka — pesan sudah terisi nomor pesanan & total). Periksa mutasi rekening/merchant QRIS (atau bukti di WA) lalu tekan **✓ Verifikasi Pembayaran** → pesanan otomatis `dibayar` dan siap diproses. Seluruh jejak tercatat di audit log.
+
+## Kasir POS (owner/admin/kasir)
+Alur: cari/scan produk → klik kartu produk untuk menambah → atur qty (stepper) → pilih **Tunai** (isi uang diterima — kembalian dihitung otomatis) atau **Transfer/QRIS** → **Bayar & Selesaikan**. Struk bisa dicetak. Stok langsung terpotong dan tercatat di mutasi; penjualan POS tampil di daftar pesanan dengan badge 🧾 POS. Statistik shift (jumlah transaksi & total hari ini) tampil di atas.
+
+## Manajemen Pengelola (Owner)
+Tambah pengelola (nama/email/HP/role/sandi), edit, **nonaktifkan** (login ditolak), **reset sandi**, dan lihat **Matriks Izin** (12 halaman × 4 role, deny-by-default). Role tersedia: Owner, Administrator, Kasir, Gudang, Pelanggan. Semua perubahan tercatat di audit log. Ekspor CSV tersedia.
+
+## Kelola Kategori & Ubah Cepat (Produk)
+- **📂 Kelola Kategori**: tambah/edit/rename kategori (nama + emoji); hapus hanya bila kosong dari produk.
+- **⚡ Ubah Cepat**: ubah stok, harga jual, dan promo sekaligus — perubahan stok otomatis tercatat sebagai mutasi penyesuaian.
+
+## Manajemen Website (owner/admin)
+Empat tab untuk mengatur tampilan & konten toko **tanpa menyentuh kode**:
+1. **Hero Beranda** — judul besar, sub-judul, dua tombol CTA (+link), teks lencana (kosong = otomatis gratis ongkir), dua hiasan emoji — dengan **live preview** di sisi kanan.
+2. **Fitur Unggulan** — kartu keunggulan beranda: tambah baris (+), hapus per baris (🗑), simpan (maks 8).
+3. **Pengumuman** — strip pengumuman di seluruh halaman toko + tombol aktif/nonaktif.
+4. **Tentang & SEO** — teks "Tentang Toko" pada beranda + meta description (maks 160 karakter).
+
+Semua perubahan langsung tampil di storefront dan tercatat di audit log.
+
+## Manajemen Vendor / Mitra (owner/admin)
+- **Daftar vendor** dengan KPI (aktif/pending/suspended), filter status & pencarian; **detail** per vendor (pemilik, kontak, komisi, rating, portal, produk, penjualan, settlement, payout).
+- **Status tervalidasi**: `Menunggu Verifikasi → Terverifikasi → Aktif ⇄ Ditangguhkan` (+ Tolak). Menangguhkan otomatis menonaktifkan produk vendor; mengaktifkan mengembalikannya.
+- **Vendor Baru/Edit**: nama toko, pemilik, HP, email, alamat, komisi %, rating awal, status — plus opsi **buat akun portal mitra** (email + sandi).
+- Pengajuan dari pelanggan masuk lewat halaman publik `#/mitra` (Jadi Mitra) → notifikasi admin.
+- Komisi per vendor dipakai otomatis oleh settlement.
+
+## Settlement & Komisi (owner/admin)
+1. Pilih periode (7/30/90 hari) — pratinjau langsung: gross, retur, komisi, net payout per vendor.
+2. **Hitung & Buat Settlement** → draft per vendor (draft periode sama diganti otomatis).
+3. **💸 Tandai Dibayar** setelah transfer payout dilakukan → paid + notifikasi vendor + audit.
+4. Riwayat lengkap + ekspor CSV. Formula: komisi = round(gross×tarif%) • net = gross − komisi − retur.
+
+## Portal Vendor (role vendor — contoh `slamet@mitra.id` / `sayur123`)
+Sidebar khusus **Portal Mitra**: Dashboard Mitra (penjualan, produk, payout, settlement pending, grafik, stok menipis) • Produk Saya (CRUD hanya miliknya) • Pesanan Saya (read-only) • Settlement Saya. Halaman lain ditolak (deny-by-default).
+
+## Langganan Belanja (owner/admin)
+- Tab **🧺 Paket**: CRUD paket (nama, emoji, frekuensi harian/mingguan/bulanan, harga — idealnya di bawah total komponen supaya jadi diskon; centang produk + qty — stok divalidasi), aktif/nonaktif.
+- Tab **📅 Pelanggan Berlangganan**: status (aktif/jeda/batal), jadwal berikutnya, jumlah pesanan, aksi jeda/lanjut/batal.
+- Pelanggan dapat mengelola langganan sendiri di halaman `#/langganan` (berlangganan, jeda, lanjut, batal, "Pesan Sekarang" — order bertanda 📅 Langganan).
+
+## Pengaturan (Owner)
+1. **Branding** — nama aplikasi/toko/perusahaan, logo emoji, tagline, 3 warna kustom, kontak, prefix invoice. **Live preview** di kanan; simpan → seluruh aplikasi & invoice berubah. **Reset** kembali ke seed.
+2. **Tampilan** — unggah **logo gambar** (PNG/SVG/JPG/GIF/WebP ≤150KB; tampil di header, sidebar admin, favicon), **6 preset warna**, dan **tema terang/gelap/sistem** (tombol 🎭 di bilah admin untuk alih cepat).
+3. **Bisnis** — 8 feature flag (guest checkout, COD, transfer, QRIS, flash sale, wishlist, loyalty, multi-vendor, POS) + kebijakan ongkir (flat, gratis ongkir min.), minimal order, cut-off + **CRUD rekening transfer** + **unggah gambar QRIS statis** (PNG/JPG/WebP ≤300KB — QRIS milik toko dari m-banking/e-wallet; dipakai langsung di modal pembayaran pelanggan sehingga dana masuk ke merchant Anda) + **CRUD slot pengiriman** (maks 8).
+4. **Backup/Restore** — ekspor seluruh data JSON / pulihkan.
+5. **Log Aktivitas** — audit trail (login, CRUD, stok, harga, POS, pengelola, pengaturan, integrasi, ekspor).
+
+## Integrasi & Payment Gateway (Owner)
+Selain Supabase (uji koneksi + impor read-only), terdapat panel **Payment Gateway (adapter)**: pilih penyedia (Midtrans/Xendit/DOKU/manual), isi merchant ID & **petunjuk** server key (4 digit terakhir saja — nilai rahasia tidak disimpan di aplikasi; produksi disimpan di server/Edge Function). Status "TERKONFIGURASI (mode draft)" — gateway belum memproses pembayaran nyata sampai konfigurasi + pengujian aktual selesai (jujur sesuai §12).
+
+## Integrasi Supabase (Owner)
+Masukkan **Project URL + anon key** → **Uji Koneksi** (memanggil `/rest/v1/` & `/auth/v1/health` proyek Anda nyata). Status: TERHUBUNG / KREDENSIAL DITOLAK / TIDAK DAPAT DIHUBUNGI / BELUM DIKONFIGURASI. Saat terhubung tersedia **Impor Produk (read-only)**. Ikuti langkah setup SQL (schema → rls → seed opsional). PENTING: anon key memang publik (RLS menjaga); **jangan pernah** memasukkan service_role key.

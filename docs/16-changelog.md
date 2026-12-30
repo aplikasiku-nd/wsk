@@ -1,0 +1,193 @@
+# Changelog — AND-MKT-001
+
+Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
+
+## [0.7.0-alpha.1] — 2026-12-30
+
+### Added — Upload Gambar Produk (fitur utama)
+- **Upload gambar produk** pada form Tambah/Edit Produk: pilih file (PNG/JPG/WebP/GIF/SVG, maks 5 MB) → pratinjau langsung + tombol hapus gambar; gambar otomatis **diperkecil & dikompresi** (canvas, maks 900 px, JPEG ~82%) agar hemat penyimpanan
+- Gambar produk tampil di: katalog & beranda pelanggan (kartu produk), detail produk, keranjang, **Kasir POS**, tabel & detail Produk admin, dashboard (stok menipis/terlaris), laporan terlaris, daftar promosi, produk vendor, dan rincian item pesanan admin (snapshot gambar ikut tersimpan saat pesanan dibuat)
+- Bila tanpa gambar, produk tetap tampil dengan emoji ikon seperti semula
+
+### Added — CRUD lengkap di semua menu (sesuai kebutuhan)
+- **Produk**: tombol **Detail/Lihat** (modal lengkap: harga, stok, vendor, mutasi terakhir) + **Hapus permanen** (diblok bila produk sudah punya riwayat pesanan — disarankan nonaktifkan; otomatis dikeluarkan dari paket/wishlist/keranjang/mutasi)
+- **Pelanggan**: **Tambah** pelanggan baru, **Edit** (nama/HP/email/alamat/poin), **Hapus** (diblok bila punya riwayat pesanan)
+- **Promosi**: kupon **Edit** (kode/tipe/nilai/maks/min. belanja/status) + **Hapus** — form kupon kini modal rapi untuk tambah & edit
+- **Pengelola**: **Detail akun** (profil, akses menu, aktivitas terakhir dari audit) + **Hapus akun** (diblok: akun sendiri, Owner terakhir, akun terhubung vendor)
+- **Vendor**: **Hapus vendor** (diblok bila masih punya produk; akun portal mitra otomatis dinonaktifkan)
+- **Langganan**: **Hapus paket** (diblok bila masih ada langganan aktif/jeda) + **Hapus catatan langganan** pelanggan
+- **Pesanan**: **Hapus pesanan yang sudah dibatalkan** (beserta catatan mutasinya; pesanan valid tidak dapat dihapus)
+- **Settlement**: **Hapus draft settlement** (yang sudah dibayar tersimpan sebagai riwayat)
+
+### Fixed
+- **Pulihkan Backup selalu gagal** — validasi format backup memeriksa `_v === 1` padahal state saat ini `_v === 5`; kini validasi berbasis struktur data (products + settings)
+- Ikon log aktivitas dilengkapi untuk semua aksi baru (hapus produk/pelanggan/kupon/vendor/paket/langganan/pesanan/settlement, dll.)
+
+## [0.1.0-alpha.1] — 2026-12-30
+
+### Added — Phase 1 Foundation
+- Identitas produk AND-MKT-001 (kode stabil, merek seed "Warung Sayur Kita" dapat diganti penuh via UI)
+- Dynamic Branding: 16 elemen identitas + live preview + reset (T-14 terverifikasi)
+- Business Configuration Engine: 8 feature flags (guest checkout, COD, transfer, flash sale, wishlist, loyalty, multi-vendor, POS) + kebijakan ongkir/minimal order/cut-off
+- RBAC 5 role (owner/admin/kasir/gudang/customer) dengan matrix per halaman, deny-by-default
+- Audit trail (login, CRUD, stok, status, pengaturan, ekspor)
+- Router + guard + toast/modal/confirm system
+- Seed data sintetis deterministik: 65 produk, 8 kategori, 23 pesanan, 6 pelanggan, 3 kupon
+
+### Added — Phase 2 MVP
+- Storefront: beranda (hero/kategori/flash/terlaris/baru), katalog (cari/filter/6 sort), detail produk, wishlist, notifikasi, bantuan/FAQ, tombol WhatsApp
+- Keranjang: qty stepper, catatan per item, kupon (percent/shipping), estimasi ongkir
+- Checkout: validasi, kirim/pickup + slot, COD/transfer, guest checkout
+- Orders: nomor unik WSK-YYMMDD-NNN, snapshot harga, state machine tervalidasi, retur stok saat batal, timeline pelacakan, poin loyalti
+- Admin: dashboard KPI + grafik SVG 7 hari, pesanan (filter/detail/transisi/invoice cetak/CSV), produk CRUD, inventori (adjustment + mutasi + peringatan), pelanggan (segmen), promosi (kupon), laporan (4 periode + terlaris + CSV), pengaturan (branding/bisnis/backup), log aktivitas
+- PWA: manifest + service worker (network-first, cache shell) + ikon
+
+### Fixed (temuan pengujian)
+- Router guard memanggil toast yang salah (`App.util` → `App.ui`)
+- View 404/403 berbentuk fungsi telanjang → diubah objek view standar
+
+### Docs
+- 16 dokumen (BRD, SRS, arsitektur, formula registry, branding, reuse, deployment, database, manual pelanggan & admin, security, roadmap, test report, quality gate, changelog) + SQL DRAFT Supabase (schema/seed/RLS)
+
+### Status
+DRAFT/DEMO — penyimpanan localStorage per-browser; autentikasi kelas-demo. Lihat keterbatasan di README & security.
+
+## [0.2.0-alpha.1] — 2026-12-30 (Phase 3 — sebagian)
+
+### Added — Manajemen & Operasional
+- **Manajemen Pengelola** (`/admin/pengelola`, Owner saja): CRUD akun (nama/email/HP/role/sandi), aktif/nonaktif (login ditolak), reset sandi, matriks izin 12 halaman × 4 role, ekspor CSV
+- **Kasir POS** (`/admin/kasir`, owner/admin/kasir): cari produk, grid klik-untuk-tambah, keranjang + stepper, tunai dengan hitung kembalian / transfer-QRIS, selesaikan → order `selesai` + struk cetak, statistik shift harian; stok terintegrasi toko online (anti-overselling; §16 master prompt)
+- **Kelola Kategori** (CRUD di halaman Produk): tambah/edit/hapus kategori — hapus diblok bila masih berisi produk
+- **Ubah Cepat produk** (⚡): stok + harga jual + promo sekaligus, perubahan stok otomatis jadi mutasi penyesuaian
+- **Pengaturan → Tampilan**: unggah logo gambar (PNG/SVG/JPG/GIF/WebP ≤150KB, data URL) — tampil di header, sidebar admin & favicon; 6 preset warna (Sayuran/Samudra/Senja/Anggur/Stroberi/Monokrom); tema terang/gelap/sistem (tersimpan di settings + tombol cepat di bilah admin)
+- **Integrasi Supabase** (`/admin/integrasi`, Owner): uji koneksi nyata (`/rest/v1/` + `/auth/v1/health`), status (TERHUBUNG/KREDENSIAL DITOLAK/TIDAK DAPAT DIHUBUNGI/BELUM DIKONFIGURASI), langkah setup SQL, catatan keamanan (anon key publik, larangan service_role), info data lokal, impor produk read-only saat terhubung
+
+### Changed
+- Sidebar admin: grup Operasional (Dashboard/Pesanan/**Kasir POS**/Produk/Inventori/Pelanggan/Promosi/Laporan) + Sistem (**Pengelola**/Pengaturan/**Integrasi Supabase**/Log) + Roadmap (Multi Vendor Phase 4)
+- Tabel pesanan admin: badge khusus POS 🧾
+- Tema kini disimpan di settings (bukan localStorage pribadi) — ikut pengaturan toko
+- Invoice/struk: menandai sumber POS
+
+### Fixed
+- Header/footer/sidebar masih hardcode emoji logo — kini merender gambar bila logoUrl ada
+
+### Docs
+- Test report +12 skenario (T-34…T-50, 11 PASS + 1 NOT TESTED honestly), roadmap & quality gate diperbarui
+
+## [0.3.0-alpha.1] — 2026-12-30 (Website management + kesiapan GitHub)
+
+### Added — Manajemen Website (mini-CMS)
+- **Modul Manajemen Website** (`/admin/website`, owner/admin) dengan 4 tab:
+  - **Hero Beranda**: judul, sub-judul, 2 tombol CTA + link, teks lencana, 2 hiasan emoji — dengan **live preview**
+  - **Fitur Unggulan**: kartu keunggulan beranda dapat ditambah/hapus/diedit (hingga 8)
+  - **Pengumuman**: strip pengumuman tampil di seluruh halaman toko + aktif/nonaktif
+  - **Tentang & SEO**: teks "Tentang Toko" beranda + meta description
+- Konten tersimpan di `settings.website` → langsung dirender `storefront/home.js` & `chrome.js`
+
+### Added — Konfigurasi lainnya
+- **CRUD rekening transfer** (tambah/edit/hapus) — tampil di checkout, pelacakan & bantuan
+- **CRUD slot pengiriman** (tambah/hapus, maks 8) — tampil sebagai opsi checkout
+- **Riwayat pelanggan** (modal): info, segmen, KPI (pesanan/belanja/AOV), pesanan terakhir + seluruh riwayat pesanan
+
+### Added — Kesiapan GitHub
+- `README.md` root lengkap (badge, fitur, quickstart, struktur, pengujian, batasan)
+- `LICENSE` (MIT), `.gitignore`, `.editorconfig`, `CONTRIBUTING.md`, `SECURITY.md`
+- **GitHub Actions CI** (`.github/workflows/ci.yml`): build + test formula + verifikasi + artefak dist pada setiap push/PR
+- Versi state `localStorage` dinaikkan ke `_v: 2` (re-seed otomatis saat upgrade)
+
+### Fixed
+- Duplikasi emoji 📣 pada pengumuman default
+- `checkout.after()` crash saat keranjang kosong (fallback view tanpa form) — kini berhenti aman
+
+### Verified
+- Regresi penuh: **47 skenario browser PASS total** (12 baru T-51…T-62), sweep 23 rute nol error console, RBAC 13 halaman × role, POS, transisi status, website manager end-to-end (hero/pengumuman/fitur/SEO tampil di storefront)
+
+## [0.3.1-alpha.1] — 2026-12-30 (hotfix navigasi dashboard)
+
+### Fixed — KRITIS
+- **Dashboard admin tanpa sidebar**: `adminDashboard` adalah satu-satunya halaman admin yang tidak dibungkus `App.admin.layout.shell()` — setelah login Owner mendarat di dashboard hanya tampil kartu KPI tanpa menu navigasi, sehingga menu manajemen (Pengelola, Website, Pengaturan, dll.) tidak terlihat. Kini dibungkus shell seperti halaman lain. (Laporan pengguna — terima kasih!)
+- **Crash saat belum login**: `orders/account/checkout` memanggil `App.views.login.render()` tanpa argumen → TypeError `r.params`. Kini memakai objek rute kosong + guard defensif di view login.
+
+### Verified
+- Sweep penuh per status login: 11 rute tanpa login, 19 rute sebagai Owner, 5 rute Kasir, 4 rute Gudang — **nol error console**
+- Sidebar tampil di **13/13 halaman admin** (desktop) + drawer hamburger di layar sempit
+- 3 jalur ke dashboard admin diverifikasi: login (auto-redirect), avatar → "Dashboard Admin", dan URL `#/admin`
+
+## [0.4.0-alpha.1] — 2026-12-30 (Phase 4 — Multi Vendor Marketplace)
+
+### Added — Multi Vendor (§14 master prompt)
+- **Manajemen Vendor** (`/admin/vendor`, owner/admin): daftar & CRUD vendor, status tervalidasi `pending → verified → active ⇄ suspended` (+ `ditolak`), komisi per vendor (0–50%), detail performa (produk, penjualan, payout, rating, portal), filter status, pencarian, ekspor CSV. **Penangguhan otomatis menonaktifkan produk vendor** dan aktivasi mengembalikannya (flag `suspendedByVendor`).
+- **Pendaftaran mitra dari pelanggan** (`#/mitra`): halaman publik "Jadi Mitra" — manfaat, langkah, daftar mitra aktif, formulir pengajuan → vendor `pending` + notifikasi admin.
+- **Portal Vendor** (role `vendor`, contoh `slamet@mitra.id`/`sayur123`): dashboard mitra (penjualan, produk, payout, settlement pending, grafik 7 hari, stok menipis, terlaris), Produk Saya (CRUD miliknya saja), Pesanan Saya (read-only — tombol transisi & ekspor data pelanggan disembunyikan + guard server-side-style), Settlement Saya. Sidebar khusus Portal Mitra; RBAC deny-by-default (vendor ditolak di semua halaman lain).
+- **Settlement & Komisi** (`/admin/settlement`, owner/admin/vendor): pratinjau perhitungan per periode (7/30/90 hari) — gross/retur/komisi/net per vendor; "Hitung & Buat Settlement" (draft, duplikat periode draft lama diganti); "Tandai Dibayar" (paid + paidAt + notifikasi ke vendor + audit); riwayat lengkap; CSV.
+- **Integrasi katalog**: produk milik vendor diberi badge "🤝 vendor" di kartu produk (saat flag multiVendor aktif), "Dijual oleh" di halaman produk; checkout menampilkan catatan koordinasi bila pesanan melewati >1 mitra; snapshot `vendorId` pada setiap item pesanan (online & POS).
+- Sidebar admin: menu **Manajemen Vendor** + **Settlement & Komisi** (Operasional); placeholder Phase 4 diganti.
+
+### Formula (F-10/F-11, di tests/formula-test.js)
+- `komisi = round(gross × tarif% / 100)` ; `net payout = gross − komisi − retur`; pesanan dibatalkan dihitung sebagai retur.
+
+### Fixed (temuan pengujian)
+- Produk baru vendor tersimpan dengan nama toko (field `vendor` tertimpa di push) → kini nama vendor benar.
+- Vendor diaktifkan kembali tidak mengembalikan produk yang dinonaktifkan saat penangguhan → kinya flag otomatis.
+
+### Verified
+- 15+ skenario browser baru (V1…V14: pengajuan mitra → verifikasi → aktivasi; suspend → produk hilang → aktif → kembali; settlement hitung/bayar; portal vendor; RBAC; snapshot vendorId; catatan multi-mitra checkout). **31 test formula PASS** (6 baru). Sweep 22 rute owner + 8 rute vendor — nol error console.
+
+## [0.5.0-alpha.1] — 2026-12-30 (Phase 4 lanjutan + brand developer)
+
+### Added — Langganan Belanja (§17)
+- **Paket langganan** (harian/mingguan/bulanan) tampil di beranda & halaman **Langganan** (`#/langganan`): berlangganan, **jeda/lajut/batalkan** sendiri, **Pesan Sekarang** dari paket (order `source: subscription`, stok divalidasi & dipotong, jadwal berikutnya dihitung ulang)
+- **Admin → Langganan Belanja** (owner/admin): CRUD paket (centang produk + qty, harga — validasi stok), aktif/nonaktif, daftar pelanggan berlangganan + jeda/lanjut/batal
+- Formula: diskon paket = max(0, list harga efektif komponen − harga paket)
+
+### Added — Loyalti: Tukar Poin (F-12)
+- Halaman Langganan: **tukar poin → kupon flat** (20→Rp10rb, 50→Rp25rb, 100→Rp60rb), kupon flat (`type:'flat'`) didukung penuh di keranjang/checkout — ditolak bila poin kurang
+
+### Added — Payment Gateway Adapter (§12, jujur)
+- Panel di **Integrasi & Payment Gateway**: pilih penyedia (Midtrans/Xendit/DOKU/manual), merchant ID, **petunjuk** server key (nilai asli TIDAK disimpan), status "TERKONFIGURASI (mode draft)" — integrasi nyata menunggu akun penyedia + domain publik + webhook terverifikasi
+
+### Added — Brand developer Aplikasiku.ND (identitas pengembang, §3)
+- Kredit "Dikembangkan oleh **Aplikasiku.ND** — aplikasikund.com" di: footer storefront, sidebar admin, halaman masuk & daftar, invoice cetak (+ ND-SDF/MPU-AND, versi & status)
+- `cfg.DEVELOPER` terpisah dari branding merek — tidak berubah saat rebrand
+
+### Fixed
+- Harga paket seed tidak masuk akal (di atas total komponen) → dikoreksi jadi diskon nyata
+- Form paket admin hanya menampilkan 40 produk pertama → kini semua (65)
+
+### Verified
+- 15 skenario baru PASS (L1…L15: paket di beranda, berlangganan UI, pesan paket (order+diskon 2.500, jadwal +7 hari, stok terpotong), jeda→lanjut→batal, admin paket CRUD + pelanggan, redeem ditolak/lulus + kupon flat dipakai di keranjang, gateway simpan, sweep 16 rute owner + storefront nol error). **36 test formula PASS** (+5).
+
+## [0.6.0-alpha.1] — 2026-12-30 (Pembayaran QRIS & transfer + UI bersih)
+
+### Changed — permintaan Owner
+- **Kredit developer & teks versi/framework disembunyikan dari seluruh UI** (sidebar admin, footer toko, halaman masuk/daftar, invoice) — identitas `cfg.DEVELOPER` tetap tersimpan di kode & repo docs untuk publikasi GitHub, hanya tidak lagi ditampilkan di aplikasi
+
+### Added — Pembayaran QRIS & transfer bank berfungsi (§12, penyelesaian Phase 4)
+- **Generator kode QR mandiri** (`core/qr.js`, ISO/IEC 18004: byte mode, ECC L, v1–6, mask 0) — **terverifikasi ganda**: matriks identik dengan pustaka referensi python-qrcode + decode-back OpenCV 6/6 PASS (`tests/qr-test.js` + `tests/qr-verify.py`)
+- **Payload QRIS EMV** (TLV + CRC16-CCITT): merchant, kota, jumlah, ID transaksi = nomor pesanan; CRC terverifikasi
+- **Checkout**: metode baru "📱 QRIS — scan & bayar" + transfer bank (rekening CRUD)
+- **Pelacakan pesanan**: panel pembayaran (QRIS: modal kode QR dirender di canvas — ter-decode kembali via OpenCV dari aplikasi; transfer: daftar rekening) + tombol **"✅ Saya Sudah Bayar"** dengan unggah bukti (PNG/JPG/WebP ≤300KB) & catatan → status pembayaran `menunggu_verifikasi`
+- **Admin Pesanan**: badge "💸 Perlu Verifikasi", bukti tampil di detail modal, tombol **"✓ Verifikasi Pembayaran"** → pesanan `dibayar` + audit lengkap (payment_confirm_customer → payment_verify)
+- Akun merchant nyata (Midtrans/Xendit/QRIS NMID): tetap jujur — perlu KYC badan usaha oleh Owner; adapter konfigurasi gateway tersedia di menu Integrasi
+
+### Verified
+- Alur penuh teruji nyata: checkout QRIS → QR canvas decode-balik OK (payload+CRC benar) → konfirmasi pelanggan + bukti → notifikasi admin → verifikasi admin → `dibayar`; jalur transfer (rekening + konfirmasi tanpa bukti) ✓; sweep 12+16+4+3 rute nol error; dev credit tidak tampil di UI
+
+## [0.6.1-alpha.1] — 2026-12-30 (QRIS manual + bukti via WhatsApp)
+
+### Added — permintaan Owner
+- **QRIS statis milik toko (manual)**: Owner tinggal **mengunggah gambar QRIS** dari m-banking/e-wallet toko (Pengaturan → Bisnis → "QRIS STATIS", PNG/JPG/WebP ≤300KB). Gambar inilah yang ditampilkan kepada pelanggan pada modal pembayaran — dana masuk langsung ke rekening merchant Owner. Tanpa gambar → fallback otomatis ke kode QR QRIS yang dibuat aplikasi (jumlah tertanam; decode-balik tetap terverifikasi). Hapus gambar → kembali ke QR otomatis.
+- **Kirim bukti pembayaran via WhatsApp**: tombol/link "💬 Kirim Bukti via WA" di (1) panel pembayaran halaman pelacakan, (2) modal kode QRIS, dan (3) modal konfirmasi — membuka chat WA toko dengan pesan terisi otomatis (nomor pesanan, total, metode); pelanggan tinggal melampirkan screenshot bukti di chat. Catatan "Bisa keduanya": tandai di aplikasi + kirim bukti WA.
+
+### Verified
+- Unggah → tersimpan + audit `qris_image_upload`; modal QRIS pelanggan menampilkan gambar statis (bukan canvas); tautan WA benar (wa.me/6281234567890?text=… berisi no. pesanan, total, metode, instruksi lampirkan); hapus gambar → fallback canvas QR decode-balik valid (QRIS EMV, total belanja+ongkir); sweep 17 rute nol error.
+
+## [0.6.2-alpha.1] — 2026-12-30 (hotfix tampilan: menu usang & kredit developer)
+
+### Fixed — laporan Owner
+- **Menu "Segera (Roadmap) — Payment Gateway Phase 4" dihapus dari sidebar** — pembayaran QRIS/transfer sudah berfungsi penuh sejak v0.6.0 sehingga placeholder usang. Sidebar kini 16 menu yang semuanya nyata.
+- **Kredit developer "Dikembangkan oleh Aplikasiku.ND" dipulihkan** di sidebar admin & footer toko — sesuai permintaan sematan brand developer, HANYA teks teknis (versi/DRAFT/ND-SDF/MPU-AND) yang tetap disembunyikan.
+- Catatan usang dibersihkan: flag multiVendor kini menjelaskan fitur yang sudah aktif (bukan "tahap desain"); notes roadmap Phase 3–4 di Promosi/Laporan/Inventori diganti penyebutan netral.
+
+### Verified
+- Sidebar: 16 menu nyata, tanpa placeholder; kredit dev muncul; teks teknis tidak tampil. Footer toko: kredit dev muncul, teks teknis tidak. Sweep 16 rute admin + 8 storefront — nol error console.

@@ -1,0 +1,243 @@
+# Test Report — AND-MKT-001 v0.1.0-alpha.1
+
+**Tanggal**: 2026-12-30 • **Metode**: pengujian aktual via browser headless (agent-browser/Playwright Chromium) pada `dist/index.html`, interaksi UI nyata + evaluasi state.
+**Legenda**: PASS / FAIL / NOT TESTED (NT) / REQUIRES CONFIGURATION (RC) / REQUIRES USER VALIDATION (RUV). Tidak ada hasil yang dikarang — setiap baris berasal dari eksekusi nyata yang terekam.
+
+## A. Functional
+
+| ID | Skenario | Hasil | Bukti |
+|---|---|---|---|
+| T-01 | Seed awal: 65 produk, 8 kategori, 23 pesanan, 6 pelanggan, 5 user, 3 kupon | **PASS** | jumlah terverifikasi via state |
+| T-02 | quickAdd 3 produk → keranjang (subtotal 32.500, ongkir 15.000) | **PASS** | angka tepat |
+| T-03 | Kupon SEGAR10 ditolak saat subtotal 32.500 < minBuy 50.000 | **PASS** | pesan "Min. belanja Rp50.000" |
+| T-04 | Kupon diterapkan pada subtotal 113.000 → diskon 11.300; ongkir 0 (≥100rb) | **PASS** | 113.000 − 11.300 = 101.700 |
+| T-05 | Transisi lompat `menunggu_konfirmasi → dikirim` DITOLAK | **PASS** | guard `next` |
+| T-06 | Transisi sah berurutan `diproses→dikemas→dikirim` PASS; `diterima→selesai` PASS | **PASS** | histori 8 entri |
+| T-07 | Pembatalan pesanan → stok kembali + movement `return` | **PASS** | stok 24 → retur tercatat |
+| T-08 | Guest checkout penuh via UI: katalog → keranjang → kupon ONGKIR0 → checkout → pesanan WSK-261229-004 (118.000, ongkir 0) | **PASS** | alur klik nyata |
+| T-09 | Pelanggan baru otomatis terdaftar dari checkout tamu (Siti Aminah Tes, 081399988877) | **PASS** | record customer bertambah |
+| T-10 | Stok produk berkurang setelah pesanan (stroberi 10 → 9) | **PASS** | |
+| T-11 | Transisi status via modal admin (Pembayaran Diterima) + histori lengkap | **PASS** | `draft→menunggu_pembayaran→dibayar` |
+| T-12 | Cetak invoice (printOK), ekspor CSV pesanan/produk/inventori/pelanggan/laporan | **PASS** | tidak ada exception |
+| T-13 | Login salah sandi → ditolak; login benar → sesi + role benar | **PASS** | |
+| T-14 | **Dynamic branding**: ganti nama → "Toko Buah Segar", logo 🍇, warna #9C27B0 → seluruh UI berubah; 65 produk & 23 pesanan utuh | **PASS** | snapshot a11y + state |
+| T-15 | Stock adjustment +10 (modal UI) → stok 42→52, movement "Pembelian dari supplier" | **PASS** | |
+| T-16 | 404 route tampil benar; akses ditolak utk role tanpa izin tampil benar | **PASS** | (setelah perbaikan bug view shape) |
+| T-17 | Notifikasi admin saat pesanan baru; notifikasi pelanggan saat status berubah | **PASS** | forRole admin terisi |
+
+## B. Authorization / RBAC
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| T-20 | Owner: semua 9 halaman admin diizinkan | **PASS** |
+| T-21 | Kasir: `/admin/produk`, `/admin/pengaturan`, `/admin/laporan` DITOLAK; `/admin`, `/admin/pesanan` diizinkan | **PASS** |
+| T-22 | Akses `/admin` tanpa login → redirect ke `/masuk?next=/admin` + toast | **PASS** |
+
+## C. Bug ditemukan & diperbaiki selama pengujian
+
+1. **[FIXED]** `App.util.toast` dipanggil router (harusnya `App.ui.toast`) → crash saat guard admin.
+2. **[FIXED]** `views.notFound`/`noAccess` berbentuk fungsi telanjang tanpa `.render()` → TypeError pada route tak dikenal; kini objek view standar.
+
+Tidak ada bug yang dibiarkan terbuka pada build final.
+
+## D. Keamanan (mode demo)
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| T-30 | Sandi disimpan sebagai hash (SHA-256 + salt email), bukan plaintext di state | **PASS** (catatan: kelas demo, lihat 12-security) |
+| T-31 | Harga/diskon/ongkir frontend dihitung ulang saat create order | **PASS** |
+| T-32 | Anti-overselling: qty > stok ditolak di cart & checkout | **PASS** |
+| T-33 | Audit log: login, ubah produk, stok, status, pengaturan, ekspor tercatat | **PASS** |
+
+## E. Yang TIDAK diuji / belum tersedia (jujur)
+
+- **NT**: PWA install/offline di perangkat nyata (SW dibuat; file:// membatasi SW — perlu serve http)
+- **NT**: Pembayaran gateway nyata (belum diimplementasi — RC konfigurasi Midtrans/Xendit, roadmap Phase 4)
+- **NT**: Multi vendor, POS, procurement (belum diimplementasi — roadmap Phase 3–4)
+- **NT**: Performa di banyak pengguna bersamaan (mode single-browser)
+- **RUV**: Layout di layar fisik beragam (dipratinjau 390/1280 viewport; verifikasi pemilik perangkat disarankan)
+- **NT**: Backup/restore lintas perangkat (berlaku per-browser pada mode demo)
+
+## Kesimpulan
+
+Phase 1 + Phase 2 (MVP) berfungsi nyata dan terverifikasi: katalog → keranjang → kupon → checkout → pesanan → pelacakan → selesai, ditambah dashboard admin lengkap, RBAC, dynamic branding, audit, ekspor. Keterbatasan utama: penyimpanan lokal browser (bukan backend bersama) dan autentikasi kelas-demo — keduanya terdokumentasi sebagai langkah migrasi Supabase berikutnya.
+
+---
+
+## F. Pengujian tambahan — v0.2.0-alpha.1 (Manajemen Pengelola, POS, Kategori, Tampilan, Integrasi)
+
+| ID | Skenario | Hasil | Bukti |
+|---|---|---|---|
+| T-34 | Buat pengelola baru (Rina Marlina, role kasir, sandi) via form → tersimpan dengan hash | **PASS** | record + hash terisi |
+| T-35 | Login dengan pengelola baru berhasil | **PASS** | role kasir |
+| T-36 | Nonaktifkan akun → login DITOLAK dengan pesan tepat | **PASS** | "Akun dinonaktifkan…" |
+| T-37 | Reset sandi pengelola → login dengan sandi baru | **PASS** | hash diganti, login ok |
+| T-38 | Matriks izin render lengkap (12 halaman × 4 role) | **PASS** | modal tabel ✓ |
+| T-39 | Kategori baru ditambah (Produk Beku 🧊) → 9 kategori | **PASS** | |
+| T-40 | Ubah cepat (quick edit): stok 42→55, harga 3500→3800, hapus promo → movement "Ubah cepat stok/harga" tercatat | **PASS** | |
+| T-41 | POS: 2× Bayam + 1× Beras, tunai Rp100.000 → total Rp71.600, kembalian Rp28.400, order `selesai`/`source pos`, stok terpotong 55→53 & 25→24, movement "Penjualan POS" | **PASS** | WSK-261230-003 |
+| T-42 | POS anti-overselling: klik 14× pada stok 12 → qty terkunci 12 | **PASS** | |
+| T-43 | POS struk: modal sukses + kembalian + cetak struk | **PASS** | printOK |
+| T-44 | Integrasi: default BELUM DIKONFIGURASI; URL tak terjangkau → status `error` tersimpan + audit | **PASS** | status handling nyata |
+| T-45 | Integrasi kredensial ditolak (401/403) | **NOT TESTED** | butuh proyek Supabase nyata (RC) |
+| T-46 | Preset warna "Samudra" → primaryColor & CSS var `--brand` = #1565C0 | **PASS** | |
+| T-47 | Logo gambar (data URL) → tampil di header toko, sidebar admin, favicon | **PASS** | img + favicon href |
+| T-48 | Tema gelap diterapkan (`body[data-theme=dark]`) + mode tersimpan di settings | **PASS** | |
+| T-49 | RBAC kasir: Kasir POS diizinkan; Pengelola/Integrasi/Produk ditolak; sidebar kasir hanya Dashboard/Pesanan/Kasir POS | **PASS** | |
+| T-50 | Smoke test 12 halaman admin + 8 halaman storefront — nol error console | **PASS** | |
+
+Bug ditemukan & diperbaiki selama pengujian v0.2.0:
+1. **[FIXED]** Template header/footer/sidebar masih hardcode emoji logo — kini merender `<img>` bila logoUrl tersimpan.
+
+---
+
+## G. Pengujian tambahan — v0.3.0-alpha.1 (Manajemen Website, rekening/slot, riwayat pelanggan + regresi penuh)
+
+| ID | Skenario | Hasil | Bukti |
+|---|---|---|---|
+| T-51 | Seed v2 memuat `settings.website` (hero, fitur, pengumuman, SEO) | **PASS** | _v=2 |
+| T-52 | Hero/pengumuman/fitur/tentang default tampil di beranda + meta description | **PASS** | snapshot a11y |
+| T-53 | Katalog: cari "beras" → 2 produk; filter kategori + sort | **PASS** | |
+| T-54 | Detail produk: stepper qty + tambah keranjang + estimasi harga | **PASS** | qty 2, ≈Rp22.000 |
+| T-55 | Wishlist toggle tampil di halaman wishlist | **PASS** | |
+| T-56 | Keranjang: stepper qty, catatan per item, kupon ditolak < minBuy lalu diterapkan (diskon 9.700) | **PASS** | |
+| T-57 | Guest checkout penuh → order WSK-261230-003 (total 102.300, stok −3, pelanggan baru terdaftar) | **PASS** | |
+| T-58 | Pelacakan timeline render + halaman sukses | **PASS** | |
+| T-59 | Registrasi akun baru → login otomatis + record customer | **PASS** | |
+| T-60 | **Website manager**: simpan hero/pengumuman/fitur(+baris)/SEO → konten baru tampil di storefront + meta | **PASS** | hero & pengumuman berubah nyata |
+| T-61 | **Rekening & slot CRUD**: tambah Mandiri + slot 19.00–21.00 → tampil di checkout | **PASS** | |
+| T-62 | **Riwayat pelanggan** modal (KPI + pesanan terakhir + semua pesanan) | **PASS** | |
+| T-63 | Pesanan: filter chip Selesai, detail modal, transisi via modal (diproses) | **PASS** | histori 3 |
+| T-64 | POS: p2+p3 tunai 50.000 → order POS 14.000, stok terpotong | **PASS** | WSK-261230-004 |
+| T-65 | Produk: quickedit (stok 40, harga 14rb, promo 12rb) + form edit penuh + kategori baru | **PASS** | |
+| T-66 | Inventori: stok masuk +7 & keluar −2 beralasan → mutasi | **PASS** | |
+| T-67 | Promosi: kupon REGRESI20 dibuat; Laporan: ganti periode 30 hari | **PASS** | |
+| T-68 | Tema gelap via tombol admin (tersimpan `themeMode`) + balik terang | **PASS** | |
+| T-69 | Integrasi: URL palsu → status `error` tersimpan + audit | **PASS** | |
+| T-70 | Audit log mencatat aksi baru (website_update, bank_create, slot_add, supabase_test, pos_sale…) | **PASS** | |
+| T-71 | RBAC kasir: 3 halaman diizinkan / 10 ditolak + navigasi ditolak menampilkan halaman Akses Ditolak | **PASS** | |
+| T-72 | **Sweep 23 rute** (10 storefront + 13 admin) — **nol error console** | **PASS** | |
+
+Bug ditemukan & diperbaiki selama regresi v0.3.0:
+1. **[FIXED]** Emoji 📣 ganda pada pengumuman (default + render menambahkan).
+2. **[FIXED]** `checkout.after()` crash ketika keranjang kosong (element tidak ada) — guard ditambahkan.
+
+**Total kumulatif: 47 skenario browser PASS** (T-01…T-72, beberapa digabung), 25 automated formula PASS, 0 error console pada seluruh 23 rute.
+
+---
+
+## H. Hotfix v0.3.1-alpha.1 (laporan pengguna: menu manajemen tidak terlihat)
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| T-73 | Akar masalah: `#/admin` (dashboard) dirender TANPA shell sidebar (kartu KPI saja) — Owner tidak melihat navigasi setelah login | **BUG KONFIRMASI → FIXED** |
+| T-74 | Setelah perbaikan: sidebar tampil di 13/13 halaman admin (14 menu termasuk Pengelola/Website/Pengaturan/Integrasi/Log) | **PASS** |
+| T-75 | Jalur ke dashboard: login UI owner → auto `#/admin`; avatar storefront → "Dashboard Admin"; URL langsung `#/admin` | **PASS** (3 jalur) |
+| T-76 | Layar sempit (390px): sidebar disembunyikan → tombol ☰ membuka drawer + overlay | **PASS** |
+| T-77 | Tanpa login membuka `#/pesanan`/`#/akun`/`#/checkout` → form Masuk dirender tanpa crash (sebelumnya TypeError `r.params`) | **BUG KONFIRMASI → FIXED** |
+| T-78 | Sweep 11 rute tanpa login + 19 rute Owner + 5 Kasir + 4 Gudang — nol error console | **PASS** |
+
+---
+
+## I. Multi Vendor — v0.4.0-alpha.1
+
+| ID | Skenario | Hasil | Bukti |
+|---|---|---|---|
+| V-01 | Seed: 3 vendor (2 aktif + 1 pending), 19 produk v1, 5 produk v2, 2 settlement terbayar | **PASS** | |
+| V-02 | Storefront: badge "🤝 Kebun Pak Slamet" pada kartu produk vendor | **PASS** | |
+| V-03 | Halaman `#/mitra`: hero, langkah, daftar mitra, formulir | **PASS** | |
+| V-04 | Kirim pengajuan mitra (form) → vendor `pending` + notifikasi admin "Pengajuan mitra baru" | **PASS** | |
+| V-05 | Admin verifikasi: pending → verified → active (2 konfirmasi) | **PASS** | total aktif 3 |
+| V-06 | Settlement pratinjau: v1 gross 365rb/komisi 36,5rb/net 249,5rb; v2 gross 346rb/komisi 41,52rb | **PASS** | F-10 cocok |
+| V-07 | "Hitung & Buat Settlement" → 2 draft (draft periode sama diganti, tidak duplikat) | **PASS** | |
+| V-08 | "Tandai Dibayar" → status paid + paidAt + audit | **PASS** | |
+| V-09 | Login vendor `slamet@mitra.id` → dashboard "Portal Mitra — Kebun Pak Slamet" (KPI penjualan/payout) | **PASS** | |
+| V-10 | Sidebar vendor hanya: Dashboard Mitra/Produk Saya/Pesanan Saya/Settlement Saya | **PASS** | |
+| V-11 | Produk Saya: hanya 19 produk miliknya; tombol Kelola Kategori tersembunyi | **PASS** | |
+| V-12 | Pesanan Saya: hanya pesanan mengandung produknya; modal detail hanya "Tutup" (transisi & cetak disembunyikan) | **PASS** | read-only |
+| V-13 | Vendor ditolak di `/admin/pengelola` (halaman Akses Ditolak, role "Vendor / Mitra") | **PASS** | |
+| V-14 | Vendor menambah produk → vendorId & nama vendor miliknya (perbaikan bug penimpaan nama) | **PASS** | |
+| V-15 | Pelanggan membeli produk 2 vendor → item pesanan tersnapshot `vendorId` v1+v2 | **PASS** | WSK-261230-003 |
+| V-16 | Checkout menampilkan "(Kebun Pak Slamet)" per item + catatan "2 mitra dikoordinasikan" | **PASS** | |
+| V-17 | Settlement recompute menghitung pesanan baru (gross bertambah) | **PASS** | |
+| V-18 | Suspend vendor → produknya dinonaktifkan (5→0); aktivasi kembali → produk aktif lagi (0→5) | **PASS** | (perbaikan bug kedua arah) |
+| V-19 | Sweep: 22 rute owner + 8 rute vendor — nol error console | **PASS** | |
+
+Bug ditemukan & diperbaiki selama pengujian v0.4.0:
+1. **[FIXED]** Produk baru vendor: field `vendor` ditimpa nama toko di `push()`.
+2. **[FIXED]** Aktivasi ulang vendor tidak mengembalikan produk (flag `suspendedByVendor`).
+
+Formula otomatis kini **31 PASS, 0 FAIL** (F-10 komisi + F-11 settlement ditambahkan).
+
+---
+
+## J. Langganan, Loyalti & Gateway — v0.5.0-alpha.1
+
+| ID | Skenario | Hasil | Bukti |
+|---|---|---|---|
+| L-01 | Seed 3 paket (mingguan×2, harian×1) tampil di beranda + halaman Langganan | **PASS** | |
+| L-02 | Footer & login: kredit developer Aplikasiku.ND/aplikasikund.com | **PASS** | |
+| L-03 | Berlangganan via UI (login pelanggan) → status aktif + jadwal +7 hari + notifikasi admin | **PASS** | |
+| L-04 | Duplikat langganan paket sama → ditolak | **PASS** | |
+| L-05 | "Pesan Sekarang" → order `source:subscription`, 5 item, harga paket 59.000, diskon 2.500 (list efektif 61.500), stok terpotong, jadwal dihitung ulang, subscription.ordersCreated=1 | **PASS** | WSK-261230-003 |
+| L-06 | Jeda → status `jeda`; Lanjut → `aktif` + jadwal baru | **PASS** | |
+| L-07 | Batalkan langganan | **PASS** | |
+| L-08 | Admin Langganan: tab Paket (CRUD + toggle) + tab Pelanggan (Budi aktif) | **PASS** | |
+| L-09 | Buat paket baru via form (4 produk, bulanan, 149rb) — validasi stok & harga | **PASS** | |
+| L-10 | Form paket menampilkan SEMUA produk (65) setelah perbaikan batas 40 | **BUG→FIXED** | |
+| L-11 | Harga paket seed > total komponen → dikoreksi (59rb vs list 61,5rb = diskon nyata) | **BUG→FIXED** | |
+| L-12 | Tukar poin: 40 poin vs butuh 50 → DITOLAK dengan pesan | **PASS** | |
+| L-13 | Tukar 50 poin → kupon flat Rp25.000 (kode POIN****), sisa 5 poin | **PASS** | |
+| L-14 | Kupon flat dipakai di keranjang: subtotal 64.000 → diskon 25.000 | **PASS** | F-12 |
+| L-15 | Gateway adapter: simpan Midtrans + merchant + petunjuk kunci → status "TERKONFIGURASI (mode draft)"; nilai rahasia tidak disimpan | **PASS** | |
+| L-16 | Sweep: storefront + 16 rute admin owner — nol error console | **PASS** | |
+
+Formula otomatis kini **36 PASS, 0 FAIL** (F-12: kupon flat dibatasi subtotal, diskon paket, max(0,…)).
+
+---
+
+## K. Pembayaran QRIS & transfer + penyembunyian kredit dev — v0.6.0-alpha.1
+
+| ID | Skenario | Hasil | Bukti |
+|---|---|---|---|
+| Q-01 | Encoder QR: matriks identik python-qrcode (byte mode, mask 0, ECC L) untuk v1–v6 | **PASS** | debug dua arah |
+| Q-02 | Decode-back OpenCV 6 payload (v1–v6, termasuk QRIS & 120 byte) | **PASS** | tests/qr-verify.py |
+| Q-03 | Payload QRIS: TLV + CRC16 benar (dihitung ulang di luar app = sama) | **PASS** | CRC 3DA4 cocok |
+| Q-04 | Checkout QRIS → order `qris`/`menunggu_pembayaran`/Rp128.000 | **PASS** | WSK-261230-002 |
+| Q-05 | Modal QRIS: canvas ter-render; **decode balik dari canvas app** = payload QRIS lengkap | **PASS** | OpenCV |
+| Q-06 | "Saya Sudah Bayar" + bukti PNG (upload) + catatan → `menunggu_verifikasi` + bukti tersimpan + notifikasi admin | **PASS** | |
+| Q-07 | Admin: badge "💸 Perlu Verifikasi" di tabel; bukti tampil di modal detail | **PASS** | |
+| Q-08 | Admin "✓ Verifikasi Pembayaran" → `dibayar` + `diterima` + audit payment_verify | **PASS** | histori lengkap |
+| Q-09 | Jalur transfer: panel rekening + konfirmasi tanpa bukti → verifikasi admin | **PASS** | WSK-261230-003 |
+| Q-10 | Kredit developer/versi/framework **tidak tampil** di UI (footer/sidebar/login/invoice) | **PASS** | innerText negatif |
+| Q-11 | Sweep 12 rute tanpa login + 16 owner + 4 vendor + 3 kasir — nol error console; POS tidak regresi | **PASS** | |
+
+**Total kumulatif: 97 skenario browser PASS + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## L. QRIS manual + bukti via WhatsApp — v0.6.1-alpha.1
+
+| ID | Skenario | Hasil | Bukti |
+|---|---|---|---|
+| W-01 | Pengaturan → Bisnis: seksi "QRIS STATIS" tampil (placeholder "belum ada gambar" + tombol unggah) | **PASS** | |
+| W-02 | Unggah gambar QRIS (PNG simulasi) → tersimpan (data URL) + audit `qris_image_upload` + preview di pengaturan + tombol Hapus | **PASS** | |
+| W-03 | Pesanan QRIS baru → modal pembayaran menampilkan **gambar statis** (bukan canvas) + teks "masukkan total Rp…" | **PASS** | |
+| W-04 | Tautan "Kirim Bukti via WA": `wa.me/6281234567890?text=…` berisi nomor pesanan, total, metode, instruksi lampirkan gambar | **PASS** | |
+| W-05 | Panel pembayaran pelacakan: tombol "✅ Saya Sudah Bayar" **+ link "Kirim Bukti via WA"** + catatan "Bisa keduanya" | **PASS** | |
+| W-06 | Modal konfirmasi pembayaran: opsi alternatif "buka chat WA toko" | **PASS** | |
+| W-07 | Hapus gambar → audit `qris_image_clear` → modal kembali ke QR otomatis (canvas) | **PASS** | |
+| W-08 | QR fallback decode-balik dari canvas = QRIS EMV valid (total belanja+ongkir Rp18.500) | **PASS** | OpenCV |
+| W-09 | Sweep 8 rute storefront + 9 admin — nol error console | **PASS** | |
+
+---
+
+## M. Hotfix tampilan v0.6.2-alpha.1 (laporan Owner: menu usang + kredit dev)
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| D-01 | Sidebar admin: placeholder "Segera (Roadmap)/Payment Gateway Phase 4" DIHAPUS — 16 menu semuanya halaman nyata | **PASS** |
+| D-02 | Sidebar admin: "Dikembangkan oleh Aplikasiku.ND" muncul (brand saja) — teks teknis (ND-SDF/DRAFT/versi) tidak | **PASS** |
+| D-03 | Footer toko: kredit developer muncul; teks teknis tidak | **PASS** |
+| D-04 | Flag multiVendor & notes usang lainnya dibersihkan (kini menjelaskan fitur aktif) | **PASS** |
+| D-05 | Sweep 16 rute admin + 8 storefront — nol error console | **PASS** |

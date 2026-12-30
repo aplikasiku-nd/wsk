@@ -1,0 +1,117 @@
+/* ============================================================
+   admin.css — dashboard pengelola (desktop-first sidebar)
+   ============================================================ */
+.adm{display:grid;grid-template-columns:1fr;min-height:100vh;background:var(--bg)}
+@media(min-width:900px){.adm{grid-template-columns:242px 1fr}}
+.adm-side{background:#132B18;color:#E3EFE4;display:none;position:fixed;inset:0 auto 0 0;width:260px;z-index:70;flex-direction:column}
+@media(min-width:900px){.adm-side{display:flex;position:sticky;top:0;height:100vh}}
+.adm-side.open{display:flex}
+.adm-brand{display:flex;align-items:center;gap:11px;padding:20px 18px 16px}
+.adm-brand .logo{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:22px}
+.adm-brand .b-name{font-weight:800;font-size:15.5px;color:#fff;line-height:1.2}
+.adm-brand .b-code{font-size:10.5px;color:#9DBFA3;letter-spacing:.6px}
+.adm-nav{flex:1;overflow-y:auto;padding:6px 12px 12px}
+.adm-sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:#7FA98A;padding:14px 10px 6px}
+.adm-link{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;color:#C7DCC9;cursor:pointer;width:100%;text-align:left;transition:.14s}
+.adm-link:hover{background:rgba(255,255,255,.07);color:#fff}
+.adm-link.active{background:var(--brand);color:#fff}
+.adm-link svg{width:18px;height:18px;flex:none}
+.adm-link .soon{margin-left:auto;font-size:9.5px;background:rgba(255,255,255,.15);padding:2px 7px;border-radius:99px}
+.adm-foot{padding:14px 18px;border-top:1px solid rgba(255,255,255,.1);font-size:11px;color:#7FA98A}
+.adm-main{display:flex;flex-direction:column;min-width:0}
+.adm-top{position:sticky;top:0;z-index:60;background:var(--surface);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:12px;padding:12px 18px}
+.adm-top .hamb{display:flex}
+@media(min-width:900px){.adm-top .hamb{display:none}}
+.adm-top .crumb{font-size:14px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-content{padding:20px 18px 40px;max-width:1100px;width:100%;margin:0 auto}
+.adm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:65}
+@media(min-width:900px){.adm-overlay{display:none}}
+
+/* dashboard */
+.kpi-grid{margin-bottom:18px}
+.dash-grid{display:grid;gap:16px;margin-top:16px}
+@media(min-width:960px){.dash-grid{grid-template-columns:1.4fr 1fr}}
+.chart-panel{padding:18px}
+.chart-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.chart-head h3{font-size:15px}
+.chart-head span{font-size:12px;color:var(--muted)}
+.svg-chart{width:100%;height:auto}
+.recent-list .ord-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.recent-list .ord-row:last-child{border-bottom:none}
+.low-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.low-item:last-child{border-bottom:none}
+.low-item .li-art{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none;overflow:hidden}
+.low-item .li-art img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* thumbnail produk (tabel admin) & upload gambar produk */
+.pthumb{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:19px;
+  overflow:hidden;background:var(--surface2);vertical-align:middle;flex:none}
+.pthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.img-up{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.img-up .img-prev{width:112px;height:112px;border-radius:14px;background:var(--surface2);display:flex;align-items:center;justify-content:center;
+  text-align:center;overflow:hidden;flex:none;border:1.5px dashed var(--line);padding:4px}
+.img-up .img-prev img{width:100%;height:100%;object-fit:cover;border-radius:11px;display:block}
+.pdet-art{width:150px;height:150px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:64px;flex:none;overflow:hidden}
+.pdet-art img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* admin tables */
+.tbl-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.tbl-tools .input{width:auto;min-width:200px}
+.tbl-tools .spacer{flex:1}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 14px;font-size:13px}
+.pager button{border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:var(--surface)}
+.pager button:disabled{opacity:.4}
+
+/* settings */
+.set-tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.set-grid{display:grid;gap:16px}
+@media(min-width:980px){.set-grid{grid-template-columns:1fr 380px;align-items:start}}
+.brand-preview{position:sticky;top:80px}
+.bpv{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
+.bpv-hero{background:linear-gradient(120deg,var(--brand),var(--brand-dark));color:#fff;padding:16px}
+.bpv-hero .bph-name{font-weight:800;font-size:16px}
+.bpv-hero .bph-tag{font-size:11px;opacity:.9}
+.bpv-search{background:var(--surface);padding:10px;display:flex;gap:8px;align-items:center}
+.bpv-search .bps{flex:1;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:12px;color:var(--muted)}
+.bpv-card{background:var(--surface);padding:12px;display:grid;gap:10px;grid-template-columns:64px 1fr auto;align-items:center}
+.bpv-art{width:64px;height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:30px}
+.bpv-info .bpi-n{font-weight:600;font-size:12.5px}
+.bpv-info .bpi-p{font-weight:800;color:var(--brand);font-size:13px}
+.bpv-info .bpi-u{font-size:10.5px;color:var(--muted)}
+.flag-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.flag-row:last-child{border-bottom:none}
+.flag-row .fi{flex:1}
+.flag-row .fi .fn{font-weight:600;font-size:13.5px}
+.flag-row .fi .fd{font-size:11.5px;color:var(--muted)}
+
+/* stats misc */
+.stat-line{display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.stat-line:last-child{border-bottom:none}
+.audit-ico{width:30px;height:30px;border-radius:8px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+
+/* ---------- POS kasir ---------- */
+.pos-layout{display:grid;gap:16px}
+@media(min-width:900px){.pos-layout{grid-template-columns:1fr 350px;align-items:start}}
+.pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:6px}
+.pos-card{border:1.5px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center;cursor:pointer;background:var(--surface);transition:.15s}
+.pos-card:hover{border-color:var(--brand);transform:translateY(-2px)}
+.pos-card .pc-qty{font-size:11px;color:var(--muted);margin-top:2px}
+.pos-cart-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.pos-cart-item:last-of-type{border-bottom:none}
+
+/* ---------- Tampilan: preset warna & logo ---------- */
+.preset-btn{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--surface);transition:.15s;width:100%;text-align:left}
+.preset-btn:hover{border-color:var(--brand)}
+.preset-btn .sw{width:18px;height:18px;border-radius:5px;display:inline-block;border:1px solid rgba(0,0,0,.08)}
+.logo-prev{width:72px;height:72px;border-radius:16px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:34px;overflow:hidden;flex:none;border:1px dashed var(--line)}
+.logo-prev img{width:100%;height:100%;object-fit:contain}
+.sp-stat{background:var(--surface2);border-radius:10px;padding:8px 12px;font-size:13px}
+
+/* ---------- Manajemen Website: baris fitur ---------- */
+.feat-row{display:grid;grid-template-columns:74px 1fr 2fr 44px;gap:8px;margin-bottom:8px;align-items:center}
+@media(max-width:640px){.feat-row{grid-template-columns:54px 1fr 44px}.feat-row .fdsc{grid-column:span 2}}
+
+/* ---------- Manajemen Website: baris fitur ---------- */
+.feat-row{display:grid;grid-template-columns:74px 1fr 2fr 44px;gap:8px;margin-bottom:8px;align-items:center}
+@media(max-width:640px){.feat-row{grid-template-columns:54px 1fr 44px}.feat-row .fdsc{grid-column:span 2}}

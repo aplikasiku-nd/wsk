@@ -1,0 +1,14 @@
+{
+  "name": "Warung Sayur Kita",
+  "short_name": "WarungSayur",
+  "description": "Marketplace sayur, buah, dan kebutuhan dapur segar setiap hari.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#F8FAF8",
+  "theme_color": "#2E7D32",
+  "lang": "id",
+  "icons": [
+    { "src": "icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

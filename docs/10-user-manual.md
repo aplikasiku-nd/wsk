@@ -1,0 +1,25 @@
+# Panduan Pelanggan — Warung Sayur Kita (demo)
+
+## Mulai belanja
+Tanpa perlu login kamu sudah bisa melihat katalog dan memesan. Masuk (`#/masuk`) bila ingin riwayat pesanan, wishlist permanen, dan poin loyalti. Akun demo pelanggan: `budi@contoh.id` / `sayur123`.
+
+## Alur belanja
+1. **Cari produk** — ketik di kolom pencarian atas (mis. "sayur", "beras") atau pilih kategori.
+2. **Buka produk** — tekan kartu produk untuk detail: harga, stok, satuan, tanggal panen, grade, dan produk serupa.
+3. **Masukkan keranjang** — tombol **+ Keranjang**. Di halaman produk atur jumlah lewat stepper (− / +), estimasi harga tampil langsung.
+4. **Keranjang** (`#/keranjang`) — ubah jumlah, tulis catatan khusus per item (mis. "pilih yang segar"), hapus item.
+5. **Kupon** — masukkan kode, mis. `SEGAR10` (10% maks Rp20rb, min. Rp50rb) atau `ONGKIR0` (gratis ongkir, min. Rp30rb). Diskon langsung terlihat di ringkasan.
+6. **Checkout** — isi nama, nomor HP (WA), alamat; pilih **Diantar kurir** (pilih slot waktu) atau **Ambil di toko**; pilih **COD** (bayar saat tiba) atau **Transfer** (nomor rekening tampil setelah pesanan dibuat). Tekan **Buat Pesanan** lalu konfirmasi.
+7. **Sukses** — catat nomor pesanan (format `WSK-YYMMDD-NNN`). Untuk **QRIS**: buka halaman Pelacakan → **📱 Lihat Kode QRIS** → pindai dengan e-wallet/m-banking apa pun (bila toko mengunggah QRIS statisnya, masukkan totalnya sesuai yang tertera), lalu tekan **✅ Saya Sudah Bayar**. Untuk **transfer**: transfer ke rekening yang tertera di halaman pelacakan, lalu tekan tombol yang sama — admin akan memverifikasi dan pesananmu langsung diproses.
+8. **Kirim bukti lewat WhatsApp** — setelah bayar (QRIS/transfer), kamu juga bisa menekan **💬 Kirim Bukti via WA**: chat WhatsApp toko terbuka dengan pesan yang sudah terisi (nomor pesanan, total, metode) — tinggal **lampirkan screenshot bukti pembayaran** di chat itu. Bisa keduanya: tekan "Saya Sudah Bayar" di aplikasi *dan* kirim buktinya via WA.
+8. **Lacak pesanan** (`#/pesanan`) — timeline 8 tahap: dibuat → diproses → dikemas → dikirim → diterima → selesai. Saat kurir datang, tekan **Pesanan sudah saya terima**.
+9. **Poin loyalti** — 1 poin per Rp10.000; tampil di halaman Akun Saya.
+
+## Butuh bantuan?
+Halaman **Bantuan** (`#/bantuan`): FAQ pengiriman/pembayaran/retur + tombol chat WhatsApp langsung ke toko. Komplain produk segar maksimal 2×24 jam sejak barang diterima.
+
+> Data pada mode demo tersimpan di browser kamu sendiri; tombol "Reset Data Demo" ada di dashboard owner.
+
+
+## Jadi Mitra (penjual)
+Buka halaman **Jadi Mitra** (`#/mitra`) dari footer toko: lihat manfaat & mitra yang sudah bergabung, lalu isi formulir (nama usaha, pemilik, WhatsApp, email, asal produk, deskripsi). Pengajuan berstatus *Menunggu Verifikasi* — admin menghubungi via WhatsApp. Setelah disetujui kamu dapat **portal mitra** (login role Vendor): kelola produk sendiri, pantau pesanan & penjualan, dan lihat settlement/payout periodemu (komisi marketplace transparan per penjualan).
