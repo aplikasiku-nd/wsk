@@ -2,7 +2,7 @@
   "name": "Warung Sayur Kita",
   "short_name": "WarungSayur",
   "description": "Marketplace sayur, buah, dan kebutuhan dapur segar setiap hari.",
-  "start_url": "/index.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#F8FAF8",
   "theme_color": "#2E7D32",

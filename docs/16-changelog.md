@@ -22,6 +22,7 @@ Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep 
 ### Fixed
 - **Pulihkan Backup selalu gagal** — validasi format backup memeriksa `_v === 1` padahal state saat ini `_v === 5`; kini validasi berbasis struktur data (products + settings)
 - Ikon log aktivitas dilengkapi untuk semua aksi baru (hapus produk/pelanggan/kupon/vendor/paket/langganan/pesanan/settlement, dll.)
+- **PWA**: versi cache service worker dinaikkan ke v0.7.0 (sesuai aturan docs/08) dan `start_url` manifest dibuat relatif (`./index.html`) agar tetap berfungsi saat di-host di subdirektori (mis. GitHub Pages project site)
 
 ## [0.1.0-alpha.1] — 2026-12-30
 

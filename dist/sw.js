@@ -1,5 +1,5 @@
 /* Service Worker AND-MKT-001 — cache app shell versi 1 (offline fallback) */
-const CACHE = 'and-mkt-001-v0.1.0';
+const CACHE = 'and-mkt-001-v0.7.0';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon-192.svg', './icon-512.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -9,7 +9,7 @@ Terima kasih tertarik berkontribusi! Proyek ini mengikuti standar pengembangan *
 3. **Bangun & uji** sebelum commit:
    ```bash
    python3 build.py              # harus "OK dist/index.html"
-   node tests/formula-test.js    # harus 25 PASS, 0 FAIL
+   node tests/formula-test.js    # harus 36 PASS, 0 FAIL
    ```
 4. **Uji manual** alur yang kamu sentuh di browser (buka `dist/index.html`) — pastikan nol error console.
 5. **Commit** dengan pesan jelas (bahasa Indonesia ok): `Fitur: tambah filter tanggal laporan`.
@@ -26,7 +26,7 @@ Terima kasih tertarik berkontribusi! Proyek ini mengikuti standar pengembangan *
 
 ## Struktur
 
-Lihat [README.md](README.md) — `src/` (3 CSS + 32 JS modular), `database/` (SQL DRAFT Supabase), `docs/` (16 dokumen), `tests/`.
+Lihat [README.md](README.md) — `src/` (3 CSS + 39 JS modular), `database/` (SQL DRAFT Supabase), `docs/` (16 dokumen), `tests/`.
 
 ## Pelaporan bug
 

@@ -21,10 +21,14 @@ KPI harian (penjualan, pesanan, GMV/AOV, laba kotor & margin), grafik 7 hari, ri
   `menunggu → (dibayar) → diproses → dikemas → dikirim → diterima → selesai`
   `dibayar` otomatis menandai pembayaran diterima. **Batalkan** mengembalikan stok + tercatat sebagai retur.
 - **Cetak Invoice** — siap print/struk.
+- **🗑 Hapus pesanan dibatalkan** (v0.7.0) — dari detail pesanan berstatus Dibatalkan; catatan mutasinya ikut dibersihkan. Pesanan valid tidak dapat dihapus (riwayat transaksi harus utuh).
 - **Ekspor CSV** — seluruh pesanan (audit tercatat).
 
 ## Produk
 - **Produk Baru/Edit** — nama, emoji ikon, kategori, satuan (kg/ikat/buah/…), grade, harga modal (tidak pernah tampil ke pelanggan), harga jual, harga promo (harus < jual), stok/min, kelipatan, tanggal panen & kedaluwarsa, deskripsi, tanda BARU/TERLARIS/FLASH.
+- **Upload Gambar Produk** (v0.7.0) — unggah PNG/JPG/WebP/GIF/SVG maks 5 MB; ada pratinjau + tombol **Hapus Gambar**; gambar otomatis diperkecil & dikompresi (maks 900 px, JPEG ±82%) agar hemat penyimpanan. Gambar tampil di katalog & beranda pelanggan, detail produk, keranjang, Kasir POS, dashboard, laporan terlaris, daftar promosi, produk vendor, dan rincian item pesanan. Tanpa gambar → produk tampil dengan emoji ikon seperti biasa.
+- **👁 Detail** — modal lengkap: gambar/emoji besar, badge, harga jual & promo, kategori, vendor, stok/min/kelipatan, harga modal, terjual, panen/kedaluwarsa, dan 5 mutasi terakhir. Tombol pintas Edit tersedia.
+- **🗑 Hapus** — hapus permanen produk **tanpa** riwayat pesanan (beserta gambarnya; otomatis dikeluarkan dari paket langganan, wishlist, keranjang, dan mutasi). Produk yang sudah pernah terjual **tidak bisa dihapus** — nonaktifkan saja agar riwayat transaksi tetap utuh.
 - Perubahan stok lewat form tercatat sebagai movement penyesuaian.
 - **Nonaktifkan** menyembunyikan produk dari katalog tanpa menghapus data.
 
@@ -32,10 +36,10 @@ KPI harian (penjualan, pesanan, GMV/AOV, laba kotor & margin), grafik 7 hari, ri
 KPI nilai persediaan; **Stok Masuk** (pembelian supplier/retur/opname) dan **Stok Keluar** (rusak/susut/opname) dengan alasan → semua tercatat di **Mutasi Stok**. Stok tidak bisa jadi negatif.
 
 ## Pelanggan
-Tabel dengan segmen (Loyal ≥3 pesanan, Repeat, Baru), total belanja, poin; **modal Riwayat** per pelanggan (info, KPI pesanan/belanja/AOV, pesanan terakhir, seluruh riwayat); ekspor CSV.
+Tabel dengan segmen (Loyal ≥3 pesanan, Repeat, Baru), total belanja, poin; **modal Riwayat** per pelanggan (info, KPI pesanan/belanja/AOV, pesanan terakhir, seluruh riwayat); ekspor CSV. **CRUD lengkap (v0.7.0)**: **Tambah** pelanggan (nama/HP/email/alamat/poin — HP harus unik), **Edit**, dan **Hapus** — pelanggan yang sudah punya riwayat pesanan tidak dapat dihapus (data transaksi harus tetap utuh).
 
 ## Promosi
-Kelola kupon: aktifkan/matikan, tambah baru (persen dengan maks & min. belanja, atau gratis ongkir). Ringkasan produk flash/promo aktif.
+Kelola kupon dengan **CRUD penuh (v0.7.0)**: **Tambah** & **Edit** lewat modal (kode 4–12 karakter, tipe persen/gratis ongkir, nilai, maks diskon, min. belanja, status aktif), **aktifkan/matikan**, dan **Hapus** (kupon yang sudah terpakai tetap tersimpan di riwayat pesanan). Ringkasan produk flash/promo aktif — lengkap dengan gambar produk bila diunggah.
 
 ## Laporan
 Pilih periode 7/30/90/365 hari: pendapatan, AOV, laba kotor, margin, tingkat pembatalan, penjualan per hari, 10 produk terlaris. **Ekspor CSV** / cetak. Semua dari data transaksi nyata.
@@ -52,7 +56,7 @@ Pesanan QRIS/transfer yang sudah dikonfirmasi pelanggan tampil dengan badge **�
 Alur: cari/scan produk → klik kartu produk untuk menambah → atur qty (stepper) → pilih **Tunai** (isi uang diterima — kembalian dihitung otomatis) atau **Transfer/QRIS** → **Bayar & Selesaikan**. Struk bisa dicetak. Stok langsung terpotong dan tercatat di mutasi; penjualan POS tampil di daftar pesanan dengan badge 🧾 POS. Statistik shift (jumlah transaksi & total hari ini) tampil di atas.
 
 ## Manajemen Pengelola (Owner)
-Tambah pengelola (nama/email/HP/role/sandi), edit, **nonaktifkan** (login ditolak), **reset sandi**, dan lihat **Matriks Izin** (12 halaman × 4 role, deny-by-default). Role tersedia: Owner, Administrator, Kasir, Gudang, Pelanggan. Semua perubahan tercatat di audit log. Ekspor CSV tersedia.
+Tambah pengelola (nama/email/HP/role/sandi), edit, **nonaktifkan** (login ditolak), **reset sandi**, dan lihat **Matriks Izin** (12 halaman × 4 role, deny-by-default). **v0.7.0**: **👁 Detail akun** (profil, akses menu, aktivitas terakhir dari audit) dan **🗑 Hapus akun** — diblok untuk akun sendiri, Owner aktif terakhir, dan akun yang masih terhubung ke vendor. Role tersedia: Owner, Administrator, Kasir, Gudang, Pelanggan. Semua perubahan tercatat di audit log. Ekspor CSV tersedia.
 
 ## Kelola Kategori & Ubah Cepat (Produk)
 - **📂 Kelola Kategori**: tambah/edit/rename kategori (nama + emoji); hapus hanya bila kosong dari produk.
@@ -71,21 +75,22 @@ Semua perubahan langsung tampil di storefront dan tercatat di audit log.
 - **Daftar vendor** dengan KPI (aktif/pending/suspended), filter status & pencarian; **detail** per vendor (pemilik, kontak, komisi, rating, portal, produk, penjualan, settlement, payout).
 - **Status tervalidasi**: `Menunggu Verifikasi → Terverifikasi → Aktif ⇄ Ditangguhkan` (+ Tolak). Menangguhkan otomatis menonaktifkan produk vendor; mengaktifkan mengembalikannya.
 - **Vendor Baru/Edit**: nama toko, pemilik, HP, email, alamat, komisi %, rating awal, status — plus opsi **buat akun portal mitra** (email + sandi).
+- **🗑 Hapus vendor** (v0.7.0) — hanya bila vendor sudah tidak memiliki produk; akun portal mitranya otomatis dinonaktifkan; riwayat settlement lama tetap tersimpan sebagai arsip.
 - Pengajuan dari pelanggan masuk lewat halaman publik `#/mitra` (Jadi Mitra) → notifikasi admin.
 - Komisi per vendor dipakai otomatis oleh settlement.
 
 ## Settlement & Komisi (owner/admin)
 1. Pilih periode (7/30/90 hari) — pratinjau langsung: gross, retur, komisi, net payout per vendor.
 2. **Hitung & Buat Settlement** → draft per vendor (draft periode sama diganti otomatis).
-3. **💸 Tandai Dibayar** setelah transfer payout dilakukan → paid + notifikasi vendor + audit.
+3. **💸 Tandai Dibayar** setelah transfer payout dilakukan → paid + notifikasi vendor + audit. **🗑 Hapus draft** (v0.7.0) — settlement yang sudah dibayar tidak dapat dihapus.
 4. Riwayat lengkap + ekspor CSV. Formula: komisi = round(gross×tarif%) • net = gross − komisi − retur.
 
 ## Portal Vendor (role vendor — contoh `slamet@mitra.id` / `sayur123`)
 Sidebar khusus **Portal Mitra**: Dashboard Mitra (penjualan, produk, payout, settlement pending, grafik, stok menipis) • Produk Saya (CRUD hanya miliknya) • Pesanan Saya (read-only) • Settlement Saya. Halaman lain ditolak (deny-by-default).
 
 ## Langganan Belanja (owner/admin)
-- Tab **🧺 Paket**: CRUD paket (nama, emoji, frekuensi harian/mingguan/bulanan, harga — idealnya di bawah total komponen supaya jadi diskon; centang produk + qty — stok divalidasi), aktif/nonaktif.
-- Tab **📅 Pelanggan Berlangganan**: status (aktif/jeda/batal), jadwal berikutnya, jumlah pesanan, aksi jeda/lanjut/batal.
+- Tab **🧺 Paket**: CRUD paket (nama, emoji, frekuensi harian/mingguan/bulanan, harga — idealnya di bawah total komponen supaya jadi diskon; centang produk + qty — stok divalidasi), aktif/nonaktif. **🗑 Hapus paket** (v0.7.0) — diblok bila masih ada langganan aktif/jeda; catatan langganan batal tetap tersimpan sebagai arsip.
+- Tab **📅 Pelanggan Berlangganan**: status (aktif/jeda/batal), jadwal berikutnya, jumlah pesanan, aksi jeda/lanjut/batal, plus **🗑 hapus catatan langganan** (v0.7.0) — riwayat pesanan dari paket tetap tersimpan.
 - Pelanggan dapat mengelola langganan sendiri di halaman `#/langganan` (berlangganan, jeda, lanjut, batal, "Pesan Sekarang" — order bertanda 📅 Langganan).
 
 ## Pengaturan (Owner)

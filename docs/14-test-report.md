@@ -241,3 +241,63 @@ Formula otomatis kini **36 PASS, 0 FAIL** (F-12: kupon flat dibatasi subtotal, d
 | D-03 | Footer toko: kredit developer muncul; teks teknis tidak | **PASS** |
 | D-04 | Flag multiVendor & notes usang lainnya dibersihkan (kini menjelaskan fitur aktif) | **PASS** |
 | D-05 | Sweep 16 rute admin + 8 storefront — nol error console | **PASS** |
+
+---
+
+## N. Upload Gambar Produk + CRUD Semua Menu — v0.7.0-alpha.1
+
+Pengujian di `dist/index.html` (server lokal, Chromium headless via agent-browser; Playwright-grade akses DOM nyata), seed segar + seed upgrade-in-place dari v0.6.2.
+
+### Upload gambar produk
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| G-01 | Form Produk Baru: blok "Unggah Gambar" + pratinjau + tombol Hapus tampil benar | **PASS** |
+| G-02 | Unggah JPEG 1200×1000 → pratinjau langsung, tombol Hapus muncul | **PASS** |
+| G-03 | Kompresi otomatis: data URL hasil ±7,5 KB (dari ±30 KB) — hemat localStorage | **PASS** |
+| G-04 | Unggah PNG (jalur transparansi) → dikonversi JPEG latar putih, ukuran turun | **PASS** |
+| G-05 | Validasi ditolak: format selain gambar & file > 5 MB | **PASS** (kode) |
+| G-06 | Simpan produk baru + gambar → `imageUrl` tersimpan, tabel produk menampilkan thumbnail | **PASS** |
+| G-07 | Kartu katalog pelanggan menampilkan `<img>` gambar (bukan emoji) | **PASS** |
+| G-08 | Halaman detail produk menampilkan gambar besar `.pd-art` | **PASS** |
+| G-09 | Keranjang menampilkan gambar produk (`.ci-art img`) | **PASS** |
+| G-10 | Kartu Kasir POS menampilkan gambar produk | **PASS** |
+| G-11 | Edit produk: pratinjau gambar lama tampil; Hapus Gambar → pratinjau kembali ke emoji; unggah ulang → tersimpan | **PASS** |
+| G-12 | Checkout tamu end-to-end: snapshot item pesanan menyertakan `imageUrl`, stok terpotong (42 → 40) | **PASS** |
+| G-13 | Detail pesanan admin menampilkan thumbnail per item (gambar snapshot) | **PASS** |
+| G-14 | Dashboard/laporan/promosi/produk-vendor menampilkan gambar bila tersedia (fallback emoji) | **PASS** |
+
+### CRUD semua menu
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| C-01 | Produk: modal Detail (spesifikasi lengkap + 5 mutasi terakhir + tombol Edit) | **PASS** |
+| C-02 | Produk: hapus produk tanpa riwayat → terhapus (kembali 65 produk), keluar dari paket/wishlist/keranjang/mutasi | **PASS** |
+| C-03 | Produk: hapus produk **diblok** bila sudah ada di pesanan (toast + data utuh) | **PASS** |
+| C-04 | Pelanggan: tambah (validasi HP unik/email) → edit → hapus | **PASS** |
+| C-05 | Pelanggan: hapus **diblok** bila punya riwayat pesanan | **PASS** |
+| C-06 | Kupon: tambah (UJI50) → edit (nilai 50→25, aturan ringkas ikut berubah) → hapus | **PASS** |
+| C-07 | Pengelola: modal Detail (profil + akses menu + aktivitas audit terakhir) | **PASS** |
+| C-08 | Pengelola: hapus akun kasir berhasil (dipulihkan utk demo) | **PASS** |
+| C-09 | Pengelola: hapus **diblok** — akun sendiri, Owner aktif terakhir, akun terhubung vendor | **PASS** |
+| C-10 | Vendor: hapus **diblok** bila masih memiliki produk | **PASS** |
+| C-11 | Vendor: hapus vendor tanpa produk berhasil | **PASS** |
+| C-12 | Paket langganan: hapus **diblok** bila ada langganan aktif; berhasil setelah pelanggan batal | **PASS** |
+| C-13 | Catatan langganan: hapus berhasil | **PASS** |
+| C-14 | Pesanan: hapus pesanan **dibatalkan** berhasil + mutasi terkait ikut bersih | **PASS** |
+| C-15 | Pesanan: hapus pesanan valid **diblok** | **PASS** |
+| C-16 | Settlement: generate 2 draft → hapus draft berhasil; hapus yang sudah dibayar **diblok** | **PASS** |
+| C-17 | Log Aktivitas: ikon aksi baru tampil (🗑️ product_delete, coupon_delete, user_delete, vendor_delete, package_delete, order_delete, dll.) | **PASS** |
+
+### Regresi & perbaikan
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| R-01 | **Fix**: Pulihkan Backup dari file JSON berhasil (sebelumnya selalu gagal — validasi versi `_v` keliru) | **PASS** |
+| R-02 | RBAC: login vendor (slamet@mitra.id) → Portal Mitra, hanya produk miliknya, tanpa tombol Kelola Kategori | **PASS** |
+| R-03 | Sweep 16 rute admin + 8 storefront pada seed segar — nol error console | **PASS** |
+| R-04 | Kategori, Ubah Cepat (⚡), aktif/nonaktif produk (via dialog konfirmasi nyata) tetap berfungsi | **PASS** |
+| R-05 | Data v0.6.2 di browser lama tetap terbaca (tanpa reset seed) — kompatibel mundur | **PASS** |
+| R-06 | File hasil build tunggal dibuka via `file://` — boot normal, semua fungsi baru tersedia | **PASS** |
+
+**Total kumulatif: 134 skenario browser PASS (97 + 37 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**

@@ -1,7 +1,7 @@
 # AND-MKT-001 — Warung Sayur Kita
 
 **Universal Marketplace & E-Commerce Management System**
-Aplikasiku.ND • Kode Aplikasi: AND-MKT-001 • Versi: v0.5.0-alpha.1 • Status: DRAFT
+Aplikasiku.ND • Kode Aplikasi: AND-MKT-001 • Versi: v0.7.0-alpha.1 • Status: DRAFT
 
 Marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, rebrandable** — dirancang sebagai *Universal Marketplace Engine* yang dapat dipakai ulang untuk jenis usaha lain tanpa membangun ulang aplikasi (lihat `docs/07-reuse`).
 
@@ -55,10 +55,14 @@ Checkout sebagai **tamu** juga didukung (dapat dimatikan di Pengaturan → Bisni
 - **Pengaturan → Tampilan**: unggah logo gambar, 6 preset warna, tema terang/gelap/sistem
 - **Integrasi Supabase**: uji koneksi nyata + status + impor produk read-only
 
+**Dashboard pengelola — baru v0.7.0:**
+- **Upload gambar produk** (form Tambah/Edit Produk): pratinjau + hapus gambar, otomatis diperkecil & dikompresi (maks 900 px JPEG); tampil di katalog, detail, keranjang, POS, dashboard, laporan, dan snapshot item pesanan
+- **CRUD pelengkap semua menu**: Detail + Hapus produk (dengan proteksi riwayat pesanan) • Tambah/Edit/Hapus pelanggan • Edit/Hapus kupon • Detail/Hapus akun pengelola (proteksi self, owner terakhir, akun vendor) • Hapus vendor • Hapus paket & catatan langganan • Hapus pesanan dibatalkan • Hapus draft settlement
+
 **Dashboard pengelola:**
 - **Dashboard**: KPI (penjualan hari ini, GMV, AOV, laba kotor, margin, repeat rate, stok menipis, kedaluwarsa), grafik 7 hari (SVG), pesanan terbaru
 - **Pesanan**: filter status, pencarian, pagination, detail modal, aksi transisi status tervalidasi, cetak invoice, ekspor CSV
-- **Produk**: CRUD penuh (harga modal/promo, satuan, grade, panen/kedaluwarsa, flash/badge), aktif/nonaktif
+- **Produk**: CRUD penuh + **upload gambar** (harga modal/promo, satuan, grade, panen/kedaluwarsa, flash/badge), aktif/nonaktif, detail (view), hapus permanen (dengan proteksi)
 - **Inventori**: KPI nilai persediaan, stok masuk/keluar + alasan, mutasi stok, peringatan
 - **Pelanggan**: segmen loyal/repeat/baru, total belanja, poin
 - **Promosi**: kelola kupon (persen/ongkir, min. belanja, batas), ringkasan flash sale
