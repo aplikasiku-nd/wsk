@@ -1,24 +1,28 @@
 -- ============================================================
 -- AND-MKT-001 — SEED (DRAFT) — data sintetis untuk DEV/STAGING
 -- JANGAN menjalankan di production. Data = contoh fiktif, bukan transaksi nyata.
+-- Idempoten: aman dijalankan berulang (ON CONFLICT + guard keberadaan).
+-- Jalankan SETELAH schema.sql dan rls.sql.
 -- ============================================================
 insert into and_mkt.app_registry (app_code, engine, version, status)
-values ('AND-MKT-001', 'AND Marketplace Engine', '0.1.0-alpha.1', 'DRAFT')
-on conflict (app_code) do nothing;
+values ('AND-MKT-001', 'AND Marketplace Engine', '0.7.1-alpha.1', 'DRAFT')
+on conflict (app_code) do update set version = excluded.version;
 
 insert into and_mkt.roles (code, label) values
   ('owner','Owner'), ('admin','Administrator'), ('kasir','Kasir'),
   ('gudang','Gudang'), ('customer','Pelanggan')
 on conflict (code) do nothing;
 
--- tenant & toko demo
-insert into and_mkt.organizations (name, legal_name) values ('CV Segar Nusantara (contoh)', 'CV Segar Nusantara') returning id;
--- gunakan output id utk tenants/stores — pada praktiknya gunakan DO block:
-
+-- tenant, toko demo, branding, kupon, kategori — hanya bila belum ada (idempoten)
 do $$
 declare v_org uuid; v_tenant uuid; v_store uuid;
 begin
-  insert into and_mkt.organizations (name) values ('CV Segar Nusantara (contoh)') returning id into v_org;
+  if exists (select 1 from and_mkt.stores where name = 'Warung Sayur Kita') then
+    raise notice 'Seed demo sudah ada — lewati (idempoten).';
+    return;
+  end if;
+
+  insert into and_mkt.organizations (name, legal_name) values ('CV Segar Nusantara (contoh)', 'CV Segar Nusantara') returning id into v_org;
   insert into and_mkt.tenants (org_id, name) values (v_org, 'Warung Sayur Kita') returning id into v_tenant;
   insert into and_mkt.stores (tenant_id, name, address, whatsapp, email) values (
     v_tenant, 'Warung Sayur Kita',
@@ -34,8 +38,8 @@ begin
       "whatsapp":"6281234567890","email":"hello@warungsayurkita.id",
       "address":"Jl. Pasar Segar No. 12","invoicePrefix":"WSK"}$json$),
     ('AND-MKT-001', v_tenant, 'biz', 'features', $json${
-      "multiVendor":false,"guestCheckout":true,"codPayment":true,"transferPayment":true,
-      "flashSale":true,"wishlist":true,"loyalty":true,"posModule":false}$json$),
+      "multiVendor":true,"guestCheckout":true,"codPayment":true,"transferPayment":true,
+      "flashSale":true,"wishlist":true,"loyalty":true,"posModule":true}$json$),
     ('AND-MKT-001', v_tenant, 'delivery', 'policy', $json${
       "flatFee":15000,"freeOngkirMin":100000,"minOrder":0,
       "cutoffNote":"Pesan sebelum pukul 15.00 WIB, dikirim hari yang sama.",
@@ -43,7 +47,8 @@ begin
 
   -- kupon
   insert into and_mkt.coupons (code, used_count, max_use, active) values
-    ('SEGAR10', 0, null, true), ('ONGKIR0', 0, null, true), ('BARU15', 0, null, true);
+    ('SEGAR10', 0, null, true), ('ONGKIR0', 0, null, true), ('BARU15', 0, null, true)
+  on conflict (code) do nothing;
 
   -- kategori (8)
   insert into and_mkt.categories (store_id, name, slug, emoji) values

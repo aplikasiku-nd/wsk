@@ -28,7 +28,7 @@ Cloudflare Pages → *Create project → Connect to Git* → pilih repo →
 
 ## 3. Supabase setup
 
-1. SQL Editor → jalankan berurutan: `database/schema.sql` → `database/rls.sql` → (opsional demo) `database/seed.sql`
+1. SQL Editor → **cara cepat: tempel seluruh `database/all-in-one.sql` sekali lalu Run** (schema + RLS + seed, urutan sudah benar). Alternatif bertahap: jalankan berurutan `database/schema.sql` → `database/rls.sql` → (opsional demo) `database/seed.sql` — semua idempoten, aman dijalankan ulang.
 2. Auth → Providers: aktifkan Email; konfirmasi via OTP/WhatsApp (roadmap)
 3. Storage → bucket `product-images` (public, policy: hanya owner/vendor tulis), `invoices` (private)
 4. Buat akun owner pertama via SQL seed; nonaktifkan sign-up publik jika perlu

@@ -1,13 +1,14 @@
 -- ============================================================
 -- AND-MKT-001 — SQL SCHEMA (DRAFT) — Supabase / PostgreSQL
 -- Status: DRAFT — belum dieksekusi pada production (REQUIRES CONFIGURATION)
+-- Idempoten: aman dijalankan berulang (IF NOT EXISTS + ON CONFLICT).
 -- Konvensi: schema and_mkt, UUID, timestamptz, app_id, tenant_id,
 --           created_at/updated_at, RLS aktif (lihat rls.sql)
 -- ============================================================
 create schema if not exists and_mkt;
 
 -- ---------- identitas & organisasi ----------
-create table and_mkt.organizations (
+create table if not exists and_mkt.organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   legal_name text,
@@ -15,21 +16,21 @@ create table and_mkt.organizations (
   updated_at timestamptz default now()
 );
 
-create table and_mkt.tenants (
+create table if not exists and_mkt.tenants (
   id uuid primary key default gen_random_uuid(),
   org_id uuid references and_mkt.organizations(id),
   name text not null,
   created_at timestamptz default now()
 );
 
-create table and_mkt.app_registry (
+create table if not exists and_mkt.app_registry (
   app_code text primary key,             -- 'AND-MKT-001' (stabil saat rebrand)
   engine text not null default 'AND Marketplace Engine',
   version text not null default '0.1.0-alpha.1',
   status text not null default 'DRAFT'
 );
 
-create table and_mkt.app_settings (
+create table if not exists and_mkt.app_settings (
   id uuid primary key default gen_random_uuid(),
   app_code text references and_mkt.app_registry(app_code),
   tenant_id uuid references and_mkt.tenants(id),
@@ -43,7 +44,7 @@ create table and_mkt.app_settings (
 );
 
 -- ---------- pengguna & akses ----------
-create table and_mkt.users (
+create table if not exists and_mkt.users (
   id uuid primary key default gen_random_uuid(),   -- = auth.users.id saat Supabase Auth
   tenant_id uuid references and_mkt.tenants(id),
   email text unique not null,
@@ -53,12 +54,12 @@ create table and_mkt.users (
   created_at timestamptz default now()
 );
 
-create table and_mkt.roles (
+create table if not exists and_mkt.roles (
   code text primary key,                  -- owner/admin/kasir/gudang/customer
   label text not null
 );
 
-create table and_mkt.role_memberships (
+create table if not exists and_mkt.role_memberships (
   user_id uuid references and_mkt.users(id),
   role_code text references and_mkt.roles(code),
   tenant_id uuid references and_mkt.tenants(id),
@@ -67,7 +68,7 @@ create table and_mkt.role_memberships (
 );
 
 -- ---------- toko, gudang, vendor, supplier ----------
-create table and_mkt.stores (
+create table if not exists and_mkt.stores (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid references and_mkt.tenants(id),
   name text not null,
@@ -77,14 +78,14 @@ create table and_mkt.stores (
   created_at timestamptz default now()
 );
 
-create table and_mkt.warehouses (
+create table if not exists and_mkt.warehouses (
   id uuid primary key default gen_random_uuid(),
   store_id uuid references and_mkt.stores(id),
   name text not null,
   is_default boolean default false
 );
 
-create table and_mkt.vendors (
+create table if not exists and_mkt.vendors (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid references and_mkt.tenants(id),
   owner_user_id uuid references and_mkt.users(id),
@@ -94,7 +95,7 @@ create table and_mkt.vendors (
   created_at timestamptz default now()
 );
 
-create table and_mkt.suppliers (
+create table if not exists and_mkt.suppliers (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid references and_mkt.tenants(id),
   name text not null, contact text, phone text,
@@ -103,7 +104,7 @@ create table and_mkt.suppliers (
 );
 
 -- ---------- katalog ----------
-create table and_mkt.categories (
+create table if not exists and_mkt.categories (
   id uuid primary key default gen_random_uuid(),
   store_id uuid references and_mkt.stores(id),
   parent_id uuid references and_mkt.categories(id),   -- subkategori
@@ -111,7 +112,7 @@ create table and_mkt.categories (
   sort int default 0
 );
 
-create table and_mkt.products (
+create table if not exists and_mkt.products (
   id uuid primary key default gen_random_uuid(),
   store_id uuid references and_mkt.stores(id),
   vendor_id uuid references and_mkt.vendors(id),       -- null = milik toko sendiri
@@ -136,10 +137,10 @@ create table and_mkt.products (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
-create index on and_mkt.products (store_id, category_id) where active;
-create index on and_mkt.products (name);
+create index if not exists idx_products_store_cat_active on and_mkt.products (store_id, category_id) where active;
+create index if not exists idx_products_name on and_mkt.products (name);
 
-create table and_mkt.product_batches (
+create table if not exists and_mkt.product_batches (
   id uuid primary key default gen_random_uuid(),
   product_id uuid references and_mkt.products(id),
   batch_no text, received_at timestamptz,
@@ -149,7 +150,7 @@ create table and_mkt.product_batches (
 );
 
 -- ---------- inventori ----------
-create table and_mkt.inventory (
+create table if not exists and_mkt.inventory (
   id uuid primary key default gen_random_uuid(),
   product_id uuid references and_mkt.products(id),
   warehouse_id uuid references and_mkt.warehouses(id),
@@ -161,7 +162,7 @@ create table and_mkt.inventory (
   unique (product_id, warehouse_id)
 );
 
-create table and_mkt.inventory_reservations (
+create table if not exists and_mkt.inventory_reservations (
   id uuid primary key default gen_random_uuid(),
   inventory_id uuid references and_mkt.inventory(id),
   order_id uuid,                            -- FK ditambah setelah orders
@@ -170,7 +171,7 @@ create table and_mkt.inventory_reservations (
   created_at timestamptz default now()
 );
 
-create table and_mkt.stock_movements (
+create table if not exists and_mkt.stock_movements (
   id uuid primary key default gen_random_uuid(),
   product_id uuid references and_mkt.products(id),
   warehouse_id uuid references and_mkt.warehouses(id),
@@ -182,10 +183,10 @@ create table and_mkt.stock_movements (
   by_user_id uuid references and_mkt.users(id),
   at timestamptz default now()
 );
-create index on and_mkt.stock_movements (product_id, at desc);
+create index if not exists idx_movements_product_at on and_mkt.stock_movements (product_id, at desc);
 
 -- ---------- pelanggan & keranjang ----------
-create table and_mkt.customers (
+create table if not exists and_mkt.customers (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references and_mkt.users(id),          -- null = tamu
   tenant_id uuid references and_mkt.tenants(id),
@@ -196,7 +197,7 @@ create table and_mkt.customers (
   unique (tenant_id, phone)
 );
 
-create table and_mkt.customer_addresses (
+create table if not exists and_mkt.customer_addresses (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid references and_mkt.customers(id) on delete cascade,
   label text, address text not null,
@@ -204,7 +205,7 @@ create table and_mkt.customer_addresses (
   is_default boolean default false
 );
 
-create table and_mkt.carts (
+create table if not exists and_mkt.carts (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid references and_mkt.customers(id),
   session_key text,                          -- tamu
@@ -212,7 +213,7 @@ create table and_mkt.carts (
   updated_at timestamptz default now()
 );
 
-create table and_mkt.cart_items (
+create table if not exists and_mkt.cart_items (
   cart_id uuid references and_mkt.carts(id) on delete cascade,
   product_id uuid references and_mkt.products(id),
   qty int not null check (qty > 0),
@@ -221,7 +222,7 @@ create table and_mkt.cart_items (
 );
 
 -- ---------- pesanan ----------
-create table and_mkt.orders (
+create table if not exists and_mkt.orders (
   id uuid primary key default gen_random_uuid(),
   order_no text not null unique,             -- PREFIX-YYMMDD-NNN
   customer_id uuid references and_mkt.customers(id),
@@ -240,10 +241,10 @@ create table and_mkt.orders (
   note text, address_snapshot jsonb,
   created_at timestamptz default now()
 );
-create index on and_mkt.orders (customer_id, created_at desc);
-create index on and_mkt.orders (status, created_at);
+create index if not exists idx_orders_customer_created on and_mkt.orders (customer_id, created_at desc);
+create index if not exists idx_orders_status_created on and_mkt.orders (status, created_at);
 
-create table and_mkt.order_items (
+create table if not exists and_mkt.order_items (
   id uuid primary key default gen_random_uuid(),
   order_id uuid references and_mkt.orders(id) on delete cascade,
   product_id uuid references and_mkt.products(id),
@@ -254,7 +255,7 @@ create table and_mkt.order_items (
   note text
 );
 
-create table and_mkt.order_status_history (
+create table if not exists and_mkt.order_status_history (
   id uuid primary key default gen_random_uuid(),
   order_id uuid references and_mkt.orders(id) on delete cascade,
   status text not null,
@@ -264,7 +265,7 @@ create table and_mkt.order_status_history (
 );
 
 -- state machine tervalidasi (transisi sah)
-create table and_mkt.order_transitions (
+create table if not exists and_mkt.order_transitions (
   from_status text, to_status text, primary key (from_status, to_status)
 );
 insert into and_mkt.order_transitions values
@@ -274,10 +275,11 @@ insert into and_mkt.order_transitions values
   ('diproses','dikemas'),
   ('dikemas','dikirim'),
   ('dikirim','diterima'),
-  ('diterima','selesai');
+  ('diterima','selesai')
+on conflict (from_status, to_status) do nothing;
 
 -- ---------- pembayaran & pengiriman ----------
-create table and_mkt.payments (
+create table if not exists and_mkt.payments (
   id uuid primary key default gen_random_uuid(),
   order_id uuid references and_mkt.orders(id),
   method text not null check (method in ('cod','transfer','qris','va','gateway','tempo')),
@@ -288,7 +290,7 @@ create table and_mkt.payments (
   created_at timestamptz default now()
 );
 
-create table and_mkt.payment_events (
+create table if not exists and_mkt.payment_events (
   id uuid primary key default gen_random_uuid(),
   payment_id uuid references and_mkt.payments(id),
   event_type text, payload jsonb,
@@ -296,7 +298,7 @@ create table and_mkt.payment_events (
   received_at timestamptz default now()
 );
 
-create table and_mkt.delivery_zones (
+create table if not exists and_mkt.delivery_zones (
   id uuid primary key default gen_random_uuid(),
   store_id uuid references and_mkt.stores(id),
   name text, radius_km numeric(6,2),
@@ -304,7 +306,7 @@ create table and_mkt.delivery_zones (
   min_order numeric(14,2), free_ongkir_min numeric(14,2)
 );
 
-create table and_mkt.shipments (
+create table if not exists and_mkt.shipments (
   id uuid primary key default gen_random_uuid(),
   order_id uuid references and_mkt.orders(id),
   courier_name text, slot text,
@@ -313,14 +315,14 @@ create table and_mkt.shipments (
 );
 
 -- ---------- promosi & engagement ----------
-create table and_mkt.promotions (
+create table if not exists and_mkt.promotions (
   id uuid primary key default gen_random_uuid(),
   name text, type text, value numeric, max_discount numeric,
   min_buy numeric, period_start timestamptz, period_end timestamptz,
   active boolean default true
 );
 
-create table and_mkt.coupons (
+create table if not exists and_mkt.coupons (
   code text primary key,
   promotion_id uuid references and_mkt.promotions(id),
   used_count int default 0,
@@ -328,7 +330,7 @@ create table and_mkt.coupons (
   active boolean default true
 );
 
-create table and_mkt.reviews (
+create table if not exists and_mkt.reviews (
   id uuid primary key default gen_random_uuid(),
   product_id uuid references and_mkt.products(id),
   customer_id uuid references and_mkt.customers(id),
@@ -336,13 +338,13 @@ create table and_mkt.reviews (
   at timestamptz default now()
 );
 
-create table and_mkt.loyalty_transactions (
+create table if not exists and_mkt.loyalty_transactions (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid references and_mkt.customers(id),
   delta int not null, ref text, at timestamptz default now()
 );
 
-create table and_mkt.notifications (
+create table if not exists and_mkt.notifications (
   id uuid primary key default gen_random_uuid(),
   for_user_id uuid, for_role text,
   title text not null, body text, ico text,
@@ -350,7 +352,7 @@ create table and_mkt.notifications (
 );
 
 -- ---------- keuangan & audit ----------
-create table and_mkt.financial_transactions (
+create table if not exists and_mkt.financial_transactions (
   id uuid primary key default gen_random_uuid(),
   kind text not null,                        -- revenue/cogs/fee/refund/commission/settlement
   order_id uuid references and_mkt.orders(id),
@@ -358,7 +360,7 @@ create table and_mkt.financial_transactions (
   at timestamptz default now()
 );
 
-create table and_mkt.vendor_settlements (
+create table if not exists and_mkt.vendor_settlements (
   id uuid primary key default gen_random_uuid(),
   vendor_id uuid references and_mkt.vendors(id),
   period_start date, period_end date,
@@ -366,19 +368,20 @@ create table and_mkt.vendor_settlements (
   payout numeric(14,2), status text
 );
 
-create table and_mkt.audit_logs (
+create table if not exists and_mkt.audit_logs (
   id uuid primary key default gen_random_uuid(),
   by_user_id uuid references and_mkt.users(id),
   action text not null, detail jsonb,
   at timestamptz default now()
 );
-create index on and_mkt.audit_logs (at desc);
+create index if not exists idx_audit_logs_at on and_mkt.audit_logs (at desc);
 
 -- ---------- trigger audit & updated_at ----------
 create or replace function and_mkt.touch_updated_at() returns trigger
 language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
 
+drop trigger if exists trg_products_touch on and_mkt.products;
 create trigger trg_products_touch before update on and_mkt.products
   for each row execute function and_mkt.touch_updated_at();
 
@@ -398,7 +401,7 @@ begin
 end $$;
 
 -- ---------- langganan belanja (§17, v0.5.0) ----------
-create table and_mkt.packages (
+create table if not exists and_mkt.packages (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   emoji text,
@@ -410,7 +413,7 @@ create table and_mkt.packages (
   created_at timestamptz default now()
 );
 
-create table and_mkt.subscriptions (
+create table if not exists and_mkt.subscriptions (
   id uuid primary key default gen_random_uuid(),
   package_id uuid references and_mkt.packages(id),
   customer_id uuid references and_mkt.customers(id),
@@ -421,7 +424,7 @@ create table and_mkt.subscriptions (
   cancelled_at timestamptz,
   orders_created int default 0
 );
-create index on and_mkt.subscriptions (customer_id, status);
+create index if not exists idx_subs_customer_status on and_mkt.subscriptions (customer_id, status);
 
 -- payment gateway adapter (§12): hanya petunjuk, kunci rahasia di server
 -- konfigurasi disimpan di app_settings scope='payments'

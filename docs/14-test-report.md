@@ -324,3 +324,21 @@ Dua produk disetel stok 0 (p3 Sawi, p22 Jeruk) dan satu dinonaktifkan (p21 Apel)
 | S-14 | Guard lama tetap berlaku (regresi): validasi stok di pembuatan pesanan, POS, dan pesanan paket langganan tidak berubah | **PASS** |
 
 **Total kumulatif: 147 skenario browser PASS (97 + 37 + 13 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## P. Validasi SQL Supabase — v0.7.2-alpha.1
+
+Perbaikan error `42P01: relation "vendors" does not exist` yang dilaporkan Owner dari Supabase SQL Editor. Divalidasi dengan parser PostgreSQL asli (libpg_query via pglast v8) — statis + semantik.
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| Q-01 | Akar masalah ditemukan: policy `products_vendor` & `orders_vendor_read` merujuk `vendors`/`order_items`/`products` TANPA prefix `and_mkt.` → Postgres cari di `public` → 42P01 | **PASS (diperbaiki)** |
+| Q-02 | Seluruh 46 rujukan tabel di `rls.sql` kini berprefix `and_mkt.` — nol rujukan tanpa prefix | **PASS** |
+| Q-03 | Parse sintaks: `schema.sql` 52 stmt, `rls.sql` 50 stmt, `seed.sql` 3 stmt, `all-in-one.sql` 105 stmt — semua valid | **PASS** |
+| Q-04 | Urutan dependensi FK di `schema.sql` benar (39 tabel — semua rujukan FK sudah dibuat sebelumnya) | **PASS** |
+| Q-05 | 15 policy RLS menarget tabel yang valid | **PASS** |
+| Q-06 | Idempoten: re-run simulasi — `if not exists`, `on conflict do nothing`, drop-policy-guard, guard trigger, seed guard keberadaan | **PASS (kode)** |
+| Q-07 | `seed.sql`: insert organization liar di luar blok DO (duplikat saat re-run) dihapus | **PASS (diperbaiki)** |
+| Q-08 | `all-in-one.sql`: gabungan 3 berkas urutan benar, nol rujukan tanpa prefix | **PASS** |
+| Q-09 | Eksploitasi policy publik dirapikan: `products_public_read` kini `using (active)` (sebelumnya `or true` — selalu benar) | **PASS (diperbaiki)** |

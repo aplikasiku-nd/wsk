@@ -2,7 +2,7 @@
 
 **Universal Marketplace & E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
 
-![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.7.1--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-147%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
+![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.7.2--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-147%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
 
 > Dibangun sebagai *Universal Marketplace Engine*: satu fondasi kode yang dapat **di-rebrand** menjadi 11+ jenis usaha (Warung Sembako Kita, Grosir Kita, Frozen Food Kita, dll.) tanpa membangun ulang — lihat [docs/07-reuse.md](docs/07-reuse.md).
 
@@ -124,4 +124,4 @@ Dikembangkan oleh **Aplikasiku.ND** — [aplikasikund.com](https://aplikasikund.
 MIT — lihat [LICENSE](LICENSE). © 2026 Aplikasiku.ND.
 
 ---
-**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.7.1-alpha.1 • Status DRAFT
+**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.7.2-alpha.1 • Status DRAFT

@@ -2,6 +2,19 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.7.2-alpha.1] — 2026-12-30
+
+### Fixed — SQL Supabase (error 42P01 di SQL Editor, dilaporkan Owner)
+- **`database/rls.sql`: policy vendor merujuk tabel tanpa prefix schema** (`vendors`, `order_items`, `products`) sehingga PostgreSQL mencarinya di schema `public` → `ERROR 42P01: relation "vendors" does not exist`. Semua rujukan kini berprefix `and_mkt.` (policy `products_vendor`, `orders_vendor_read`, fungsi helper `my_role()`/`my_customer_id()`)
+- Ekspresi policy `products_public_read` dirapikan (`using (active)` — sebelumnya `or true` selalu-true)
+- **Idempoten penuh**: `schema.sql` memakai `create table if not exists` + nama eksplisit untuk semua index (perbaikan `syntax error at or near "on"` — nama index wajib saat `IF NOT EXISTS`) + `on conflict do nothing` + guard trigger; `rls.sql` drop policy sebelum buat ulang + `create or replace view`; `seed.sql` tidak lagi menduplikasi organization (insert liar di luar blok DO dihapus) + guard keberadaan
+- RLS kini juga mengaktifkan tabel `vendors` & `vendor_settlements` + policy `vendors_self`
+- Policy cek keamanan: 15 policy menarget tabel valid; seluruh rujukan tervalidasi parser PostgreSQL asli (pglast) — nol rujukan tanpa prefix
+
+### Added
+- **`database/all-in-one.sql`**: schema + RLS + seed dalam SATU file urutan benar — tempel sekali di Supabase SQL Editor lalu Run
+- `database/README.md`: panduan cara cepat + troubleshooting (42P01, syntax error CREATE INDEX, already exists)
+
 ## [0.7.1-alpha.1] — 2026-12-30
 
 ### Added — SOLD OUT & anti-pesan saat stok habis (permintaan Owner)
