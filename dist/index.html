@@ -911,7 +911,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.7.3-alpha.1',
+  VERSION: 'v0.7.4-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -1037,6 +1037,21 @@ App.cfg = {
   },
   /* urutan visual timeline */
   TRACK_ORDER: ['menunggu_pembayaran', 'menunggu_konfirmasi', 'dibayar', 'diproses', 'dikemas', 'dikirim', 'diterima', 'selesai'],
+
+  /* Label status menyesuaikan metode pengiriman: pesanan "Ambil di Toko"
+     (pickup) tidak melalui kurir — "Dalam Pengiriman" tampil sebagai
+     "Siap Diambil di Toko", dst. Alur transisi state machine TETAP SAMA. */
+  ORDER_STATUS_PICKUP: {
+    dikemas:  { label: 'Sedang Disiapkan',      ico: '📦' },
+    dikirim:  { label: 'Siap Diambil di Toko', ico: '🏬' },
+    diterima: { label: 'Sudah Diambil',         ico: '🤝' }
+  },
+  /* helper tampilan status per pesanan: App.cfg.statusView(deliveryMethod, status) */
+  statusView(deliveryMethod, status){
+    const base = this.ORDER_STATUS[status] || { label: status, ico: '•', kind: 'run', next: [] };
+    const ov = deliveryMethod === 'pickup' ? this.ORDER_STATUS_PICKUP[status] : null;
+    return ov ? Object.assign({}, base, { label: ov.label, ico: ov.ico }) : base;
+  },
 
   UNITS: ['ikat','kg','buah','butir','liter','bungkus','pack','pcs','dus','botol','kaleng','karung'],
 
@@ -1768,7 +1783,7 @@ App.orders = (function(){
     }
     const custUser = S().customers.find(c => c.id === o.customerId);
     if (custUser && (to === 'dikirim' || to === 'selesai' || to === 'dibatalkan')){
-      const label = ST()[to].label;
+      const label = CFG.statusView(o.deliveryMethod, to).label;
       const uid2 = S().users.find(u => u.id === custUser.userId);
       if (uid2) App.auth.notify(uid2.id, 'Pesanan ' + o.orderNo + ': ' + label,
         to === 'dibatalkan' ? 'Pesanan dibatalkan, dana dikembalikan sesuai kebijakan.' : 'Status pesanan kamu kini: ' + label, ST()[to].ico);
@@ -1815,7 +1830,8 @@ App.orders = (function(){
     const doneIdx = shown.indexOf(o.status);
     return shown.map((st, i) => {
       const h = hist.find(x => x.status === st);
-      return { status: st, label: ST()[st].label, ico: ST()[st].ico,
+      const v = CFG.statusView(o.deliveryMethod, st);
+      return { status: st, label: v.label, ico: v.ico,
         done: i <= doneIdx || o.status === 'dibatalkan', cur: i === doneIdx,
         at: h ? U.dt(h.at) : null };
     });
@@ -2737,7 +2753,7 @@ App.views.orders = (function(){
         <div class="ord-item">
           <div class="oi-top">
             <span class="oi-no">${o.orderNo}</span>
-            ${statusBadge(o.status)}
+            ${statusBadge(o.status, o.deliveryMethod)}
           </div>
           <div class="oi-items">${o.items.map(i => `${i.emoji} ${U.esc(i.name)} ×${i.qty}`).join(' • ')}</div>
           <div class="oi-bot">
@@ -2750,15 +2766,15 @@ App.views.orders = (function(){
         <a class="btn btn-primary" href="#/katalog">Mulai Belanja</a></div>`}
     </div>`;
   }
-  function statusBadge(st){
-    const k = ST[st].kind;
-    const cls = { wait: 'b-amber', paid: 'b-green', run: 'b-brand', done: 'b-green', bad: 'b-red' }[k] || 'b-gray';
-    return `<span class="badge ${cls}">${ST[st].ico} ${ST[st].label}</span>`;
+  function statusBadge(st, deliveryMethod){
+    const v = App.cfg.statusView(deliveryMethod, st);
+    const cls = { wait: 'b-amber', paid: 'b-green', run: 'b-brand', done: 'b-green', bad: 'b-red' }[v.kind] || 'b-gray';
+    return `<span class="badge ${cls}">${v.ico} ${v.label}</span>`;
   }
   function trackPage(o){
     const st = App.db.state.settings;
     const tl = App.orders.timeline(o);
-    const cur = ST[o.status];
+    const cur = App.cfg.statusView(o.deliveryMethod, o.status);
     return `
     <div class="wrap" style="max-width:860px">
       <div class="breadcrumb"><a href="#/pesanan">Pesanan</a><span class="sep">›</span><span>${o.orderNo}</span></div>
@@ -2774,7 +2790,7 @@ App.views.orders = (function(){
             <div style="font-size:22px;font-weight:800">${U.rp(o.total)}</div>
           </div>
         </div>
-        ${o.status === 'dikirim' ? `<button class="btn btn-accent mt8" onclick="App.storefront.receiveOrder('${o.orderNo}')">🤝 Pesanan sudah saya terima</button>` : ''}
+        ${o.status === 'dikirim' ? `<button class="btn btn-accent mt8" onclick="App.storefront.receiveOrder('${o.orderNo}')">${o.deliveryMethod === 'pickup' ? '🤝 Pesanan sudah saya ambil' : '🤝 Pesanan sudah saya terima'}</button>` : ''}
       </div>
       <div class="cart-layout">
         <div class="panel">
@@ -3114,7 +3130,7 @@ App.storefront.doConfirmPay = function(orderNo){
           <h3 style="font-size:15px;margin-bottom:10px">Pesanan Terakhir</h3>
           ${orders.slice(0, 3).map(o => `
             <div class="ord-item" style="margin-bottom:8px">
-              <div class="oi-top"><span class="oi-no">${o.orderNo}</span>${App.views.orders.statusBadge(o.status)}</div>
+              <div class="oi-top"><span class="oi-no">${o.orderNo}</span>${App.views.orders.statusBadge(o.status, o.deliveryMethod)}</div>
               <div class="oi-bot"><span class="small muted">${U.dt(o.createdAt)}</span><span><b>${U.rp(o.total)}</b></span></div>
               <a class="btn btn-outline btn-sm mt8" href="#/pesanan/${o.orderNo}">Lihat detail →</a>
             </div>`).join('') || '<p class="muted small">Belum ada pesanan.</p>'}
@@ -3377,7 +3393,7 @@ App.views.adminDashboard = (function(){
         <div class="chart-head"><h3>Pesanan Terbaru</h3><a class="link-all small" href="#/admin/pesanan">Semua →</a></div>
         <div class="recent-list">
         ${recent.map(o => `<div class="ord-row">
-          <span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${App.cfg.ORDER_STATUS[o.status].ico} ${App.cfg.ORDER_STATUS[o.status].label}</span>
+          <span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${App.cfg.statusView(o.deliveryMethod, o.status).ico} ${App.cfg.statusView(o.deliveryMethod, o.status).label}</span>
           <b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.orderNo} — ${U.esc(o.customerName)}</b>
           <span class="muted small" style="flex:none">${U.dtShort(o.createdAt)}</span>
           <b class="num" style="flex:none">${U.rp(o.total)}</b></div>`).join('') || '<p class="muted small">Belum ada pesanan.</p>'}
@@ -3505,7 +3521,7 @@ App.views.adminOrders = (function(){
         <td class="small">${U.dtShort(o.createdAt)} ${U.dtTime(o.createdAt)}</td>
         <td>${o.paymentStatus === 'menunggu_verifikasi' ? '<span class="badge b-amber">💸 Perlu Verifikasi</span>' : o.source === 'pos' ? '<span class="badge b-accent">POS 🧾</span>' : o.source === 'subscription' ? '<span class="badge b-brand">📅 Langganan</span>' : o.paymentMethod === 'qris' ? '<span class="badge b-gray">📱 QRIS</span>' : o.paymentMethod === 'cod' ? '<span class="badge b-amber">COD</span>' : '<span class="badge b-gray">Transfer</span>'}</td>
         <td class="num"><b>${U.rp(o.total)}</b></td>
-        <td><span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${ST[o.status].ico} ${ST[o.status].label}</span></td>
+        <td><span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${App.cfg.statusView(o.deliveryMethod, o.status).ico} ${App.cfg.statusView(o.deliveryMethod, o.status).label}</span></td>
         <td><button class="btn btn-outline btn-sm" onclick="App.adminOrders.detail('${o.orderNo}')">Detail</button></td>
       </tr>`).join('') || `<tr><td colspan="7" class="center muted" style="padding:30px">Tidak ada pesanan cocok.</td></tr>`}
       </tbody></table></div>
@@ -3527,10 +3543,10 @@ App.views.adminOrders = (function(){
       ${nexts.includes('dibatalkan') ? `<button class="btn btn-soft-danger" onclick="App.adminOrders.move('${o.orderNo}','dibatalkan')">✖ Batalkan</button>` : ''}
       ${o.status === 'dibatalkan' ? `<button class="btn btn-soft-danger" onclick="App.adminOrders.del('${o.orderNo}')">${U.icon('trash')} Hapus</button>` : ''}
       ${nexts.filter(x => x !== 'dibatalkan').map(x =>
-        `<button class="btn btn-primary" onclick="App.adminOrders.move('${o.orderNo}','${x}')">→ ${ST[x].label}</button>`).join('')}`;
+        `<button class="btn btn-primary" onclick="App.adminOrders.move('${o.orderNo}','${x}')">→ ${App.cfg.statusView(o.deliveryMethod, x).label}</button>`).join('')}`;
     App.ui.open('Pesanan ' + o.orderNo, `
       <div class="pd-meta" style="margin-bottom:10px">
-        <span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${ST[o.status].ico} ${ST[o.status].label}</span>
+        <span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${App.cfg.statusView(o.deliveryMethod, o.status).ico} ${App.cfg.statusView(o.deliveryMethod, o.status).label}</span>
         <span class="badge b-gray">${o.source === 'pos' ? '🧾 POS ' + (o.paymentMethod === 'tunai' ? 'tunai' : 'transfer/QRIS') : o.source === 'subscription' ? '📅 Paket Langganan' : o.paymentMethod === 'cod' ? '💵 COD' : '🏦 Transfer'} • ${o.paymentStatus === 'diterima' ? 'sudah dibayar' : 'menunggu'}</span>
         <span class="badge b-gray">${o.deliveryMethod === 'pickup' ? '🏬 Pickup' : '🛵 ' + U.esc(o.deliverySlot || '')}</span>
       </div>
@@ -3555,7 +3571,7 @@ App.views.adminOrders = (function(){
       </div>
       <h4 style="font-size:13px;margin:14px 0 8px">Riwayat Status</h4>
       <div class="track">${o.statusHistory.map(h => `<div class="tl-item done"><span class="dot"></span>
-        <div class="tl-t" style="font-size:13px">${(ST[h.status] ? ST[h.status].ico : '•')} ${ST[h.status] ? ST[h.status].label : U.esc(h.status)}</div>
+        <div class="tl-t" style="font-size:13px">${(() => { const v = App.cfg.statusView(o.deliveryMethod, h.status); return v.ico + ' ' + U.esc(v.label); })()}</div>
         <div class="tl-d">${U.dt(h.at)} — ${U.esc(h.by)}${h.note ? ' • ' + U.esc(h.note) : ''}</div></div>`).join('')}</div>`, foot, true);
   }
   async function verifyPay(orderNo){
@@ -3573,8 +3589,9 @@ App.views.adminOrders = (function(){
   }
   async function move(orderNo, to){
     if (App.auth.role() === 'vendor') return App.ui.toast('Vendor tidak dapat mengubah status pesanan.', 'err');
-    const label = ST[to].label;
-    const ok = await App.ui.confirm({ title: 'Ubah status', message: `Ubah pesanan ke status <b>${label}</b>?`, okLabel: 'Ya, ubah', danger: to === 'dibatalkan' });
+    const o0 = App.orders.byNo(orderNo);
+    const label = (o0 ? App.cfg.statusView(o0.deliveryMethod, to).label : ST[to].label);
+    const ok = await App.ui.confirm({ title: 'Ubah status', message: `Ubah pesanan ke status <b>${label}</b>?${o0 && o0.deliveryMethod === 'pickup' && to === 'dikirim' ? '<br><span class="tiny muted">Pesanan ambil di toko — pelanggan datang mengambil (tanpa kurir).</span>' : ''}`, okLabel: 'Ya, ubah', danger: to === 'dibatalkan' });
     if (!ok) return;
     const res = App.orders.transition(orderNo, to, 'Diubah admin');
     if (!res.ok) return App.ui.toast(res.msg, 'err');
@@ -3622,7 +3639,7 @@ App.views.adminOrders = (function(){
         <tr class="inv-tot"><td>Ongkir</td><td>Rp${U.rpPlain(o.deliveryFee)}</td></tr>
         <tr class="inv-tot"><td><b>TOTAL</b></td><td><b>Rp${U.rpPlain(o.total)}</b></td></tr>
       </table>
-      <p style="font-size:11px;margin-top:14px">Metode: ${o.source === 'subscription' ? 'Paket Langganan — ' : ''}${o.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Transfer'} — Status: ${ST[o.status].label}<br>${U.esc(s.storeName)} • ${U.esc(s.companyName)} • Terima kasih 🙏</p>
+      <p style="font-size:11px;margin-top:14px">Metode: ${o.source === 'subscription' ? 'Paket Langganan — ' : ''}${o.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Transfer'} — Status: ${App.cfg.statusView(o.deliveryMethod, o.status).label}<br>${U.esc(s.storeName)} • ${U.esc(s.companyName)} • Terima kasih 🙏</p>
     </div>`;
     document.body.classList.add('printing');
     window.print();
@@ -4340,7 +4357,7 @@ App.views.adminCustomers = (function(){
       </div>` : ''}
       <h4 style="font-size:13.5px;margin-bottom:8px">Semua pesanan (${orders.length})</h4>
       ${orders.slice(0, 12).map(o => `<div class="ord-item" style="margin-bottom:8px">
-        <div class="oi-top"><span class="oi-no">${o.orderNo} ${o.source === 'pos' ? '<span class="badge b-accent">POS</span>' : ''}</span>${App.views.orders.statusBadge(o.status)}</div>
+        <div class="oi-top"><span class="oi-no">${o.orderNo} ${o.source === 'pos' ? '<span class="badge b-accent">POS</span>' : ''}</span>${App.views.orders.statusBadge(o.status, o.deliveryMethod)}</div>
         <div class="oi-items">${o.items.map(i => `${i.emoji} ${U.esc(i.name)} ×${i.qty}`).join(' • ')}</div>
         <div class="oi-bot"><span class="small muted">${U.dt(o.createdAt)}</span><span><b>${U.rp(o.total)}</b></span></div>
       </div>`).join('') || '<p class="muted small">Belum ada pesanan.</p>'}`,
@@ -4556,7 +4573,7 @@ App.views.adminReports = (function(){
     const rows = [['No Pesanan','Tanggal','Pelanggan','Status','Metode','Subtotal','Diskon','Ongkir','Total','Laba Kotor']];
     for (const o of orders){
       const cogs = o.items.reduce((t, i) => t + i.cost * i.qty, 0);
-      rows.push([o.orderNo, o.createdAt, o.customerName, App.cfg.ORDER_STATUS[o.status].label, o.paymentMethod,
+      rows.push([o.orderNo, o.createdAt, o.customerName, App.cfg.statusView(o.deliveryMethod, o.status).label, o.paymentMethod,
         o.subtotal, o.discountTotal, o.deliveryFee, o.total, o.subtotal - cogs]);
     }
     U.downloadFile(`laporan-penjualan-${period}h.csv`, U.toCsv(rows), 'text/csv;charset=utf-8');

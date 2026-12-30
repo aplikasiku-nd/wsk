@@ -71,7 +71,7 @@ App.views.adminDashboard = (function(){
         <div class="chart-head"><h3>Pesanan Terbaru</h3><a class="link-all small" href="#/admin/pesanan">Semua →</a></div>
         <div class="recent-list">
         ${recent.map(o => `<div class="ord-row">
-          <span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${App.cfg.ORDER_STATUS[o.status].ico} ${App.cfg.ORDER_STATUS[o.status].label}</span>
+          <span class="badge ${o.status === 'dibatalkan' ? 'b-red' : o.status === 'selesai' ? 'b-green' : 'b-brand'}">${App.cfg.statusView(o.deliveryMethod, o.status).ico} ${App.cfg.statusView(o.deliveryMethod, o.status).label}</span>
           <b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.orderNo} — ${U.esc(o.customerName)}</b>
           <span class="muted small" style="flex:none">${U.dtShort(o.createdAt)}</span>
           <b class="num" style="flex:none">${U.rp(o.total)}</b></div>`).join('') || '<p class="muted small">Belum ada pesanan.</p>'}

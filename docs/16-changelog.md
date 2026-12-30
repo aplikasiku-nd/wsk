@@ -2,6 +2,20 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.7.4-alpha.1] — 2026-12-30
+
+### Fixed — Pesanan "Ambil di Toko" (pickup) masih berlabel "Dalam Pengiriman" (dilaporkan Owner)
+- **Akar masalah**: state machine pesanan memakai SATU set label untuk semua metode pengiriman — padahal pesanan *Ambil di Toko* (termasuk COD-pickup) tidak melalui kurir, sehingga label "🛵 Dalam Pengiriman" menyesatkan
+- **Label kini adaptif per metode** (alur transisi state machine TETAP SAMA — hanya tampilan):
+  | Status | Diantar kurir | Ambil di Toko |
+  |---|---|---|
+  | dikemas | Sedang Dikemas | Sedang Disiapkan |
+  | dikirim | Dalam Pengiriman | **🏬 Siap Diambil di Toko** |
+  | diterima | Pesanan Diterima | Sudah Diambil |
+- Diterapkan di SEMUA titik tampilan: tabel Pesanan admin, modal detail (badge + riwayat status + tombol aksi berikutnya), dialog konfirmasi ubah status (menampilkan catatan "pesanan ambil di toko — tanpa kurir"), halaman pelacakan pelanggan (hero + timeline), daftar pesanan pelanggan & riwayat pelanggan (admin), dashboard, invoice cetak, CSV laporan, dan notifikasi pelanggan otomatis
+- Tombol konfirmasi pelanggan untuk pickup: "🤝 Pesanan sudah saya **ambil**" (bukan "terima")
+- Terverifikasi end-to-end: pesanan COD-pickup dibuat → transisi admin → label "🏬 Siap Diambil di Toko" di tabel/detail/pelacakan; pesanan diantar tetap "🛵 Dalam Pengiriman" + inspeksi visual
+
 ## [0.7.3-alpha.1] — 2026-12-30
 
 ### Fixed — Uji koneksi Supabase selalu gagal 401 pada proyek baru (dilaporkan Owner)

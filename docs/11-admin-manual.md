@@ -19,6 +19,7 @@ KPI harian (penjualan, pesanan, GMV/AOV, laba kotor & margin), grafik 7 hari, ri
 - **Detail** → rincian item + alamat + histori lengkap.
 - **Aksi transisi** — tombol hanya menampilkan status yang SAH berikutnya (state machine, lompatan ditolak):
   `menunggu → (dibayar) → diproses → dikemas → dikirim → diterima → selesai`
+  Khusus pesanan **Ambil di Toko** (pickup), tampilan label menyesuaikan: *Sedang Disiapkan* → **🏬 Siap Diambil di Toko** → *Sudah Diambil* (alur transisi tetap sama — hanya label yang sesuai metode).
   `dibayar` otomatis menandai pembayaran diterima. **Batalkan** mengembalikan stok + tercatat sebagai retur.
 - **Cetak Invoice** — siap print/struk.
 - **🗑 Hapus pesanan dibatalkan** (v0.7.0) — dari detail pesanan berstatus Dibatalkan; catatan mutasinya ikut dibersihkan. Pesanan valid tidak dapat dihapus (riwayat transaksi harus utuh).

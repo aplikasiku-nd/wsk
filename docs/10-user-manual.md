@@ -12,7 +12,7 @@ Tanpa perlu login kamu sudah bisa melihat katalog dan memesan. Masuk (`#/masuk`)
 6. **Checkout** — isi nama, nomor HP (WA), alamat; pilih **Diantar kurir** (pilih slot waktu) atau **Ambil di toko**; pilih **COD** (bayar saat tiba) atau **Transfer** (nomor rekening tampil setelah pesanan dibuat). Tekan **Buat Pesanan** lalu konfirmasi.
 7. **Sukses** — catat nomor pesanan (format `WSK-YYMMDD-NNN`). Untuk **QRIS**: buka halaman Pelacakan → **📱 Lihat Kode QRIS** → pindai dengan e-wallet/m-banking apa pun (bila toko mengunggah QRIS statisnya, masukkan totalnya sesuai yang tertera), lalu tekan **✅ Saya Sudah Bayar**. Untuk **transfer**: transfer ke rekening yang tertera di halaman pelacakan, lalu tekan tombol yang sama — admin akan memverifikasi dan pesananmu langsung diproses.
 8. **Kirim bukti lewat WhatsApp** — setelah bayar (QRIS/transfer), kamu juga bisa menekan **💬 Kirim Bukti via WA**: chat WhatsApp toko terbuka dengan pesan yang sudah terisi (nomor pesanan, total, metode) — tinggal **lampirkan screenshot bukti pembayaran** di chat itu. Bisa keduanya: tekan "Saya Sudah Bayar" di aplikasi *dan* kirim buktinya via WA.
-8. **Lacak pesanan** (`#/pesanan`) — timeline 8 tahap: dibuat → diproses → dikemas → dikirim → diterima → selesai. Saat kurir datang, tekan **Pesanan sudah saya terima**.
+8. **Lacak pesanan** (`#/pesanan`) — timeline 8 tahap: dibuat → diproses → dikemas → dikirim → diterima → selesai. Saat kurir datang, tekan **Pesanan sudah saya terima**. Khusus pesanan **Ambil di Toko**, label menyesuaikan: "Siap Diambil di Toko" → "Sudah Diambil" dengan tombol **Pesanan sudah saya ambil**.
 9. **Poin loyalti** — 1 poin per Rp10.000; tampil di halaman Akun Saya.
 
 ## Butuh bantuan?

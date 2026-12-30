@@ -146,7 +146,7 @@ App.orders = (function(){
     }
     const custUser = S().customers.find(c => c.id === o.customerId);
     if (custUser && (to === 'dikirim' || to === 'selesai' || to === 'dibatalkan')){
-      const label = ST()[to].label;
+      const label = CFG.statusView(o.deliveryMethod, to).label;
       const uid2 = S().users.find(u => u.id === custUser.userId);
       if (uid2) App.auth.notify(uid2.id, 'Pesanan ' + o.orderNo + ': ' + label,
         to === 'dibatalkan' ? 'Pesanan dibatalkan, dana dikembalikan sesuai kebijakan.' : 'Status pesanan kamu kini: ' + label, ST()[to].ico);
@@ -193,7 +193,8 @@ App.orders = (function(){
     const doneIdx = shown.indexOf(o.status);
     return shown.map((st, i) => {
       const h = hist.find(x => x.status === st);
-      return { status: st, label: ST()[st].label, ico: ST()[st].ico,
+      const v = CFG.statusView(o.deliveryMethod, st);
+      return { status: st, label: v.label, ico: v.ico,
         done: i <= doneIdx || o.status === 'dibatalkan', cur: i === doneIdx,
         at: h ? U.dt(h.at) : null };
     });

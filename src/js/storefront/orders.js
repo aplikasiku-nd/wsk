@@ -21,7 +21,7 @@ App.views.orders = (function(){
         <div class="ord-item">
           <div class="oi-top">
             <span class="oi-no">${o.orderNo}</span>
-            ${statusBadge(o.status)}
+            ${statusBadge(o.status, o.deliveryMethod)}
           </div>
           <div class="oi-items">${o.items.map(i => `${i.emoji} ${U.esc(i.name)} ×${i.qty}`).join(' • ')}</div>
           <div class="oi-bot">
@@ -34,15 +34,15 @@ App.views.orders = (function(){
         <a class="btn btn-primary" href="#/katalog">Mulai Belanja</a></div>`}
     </div>`;
   }
-  function statusBadge(st){
-    const k = ST[st].kind;
-    const cls = { wait: 'b-amber', paid: 'b-green', run: 'b-brand', done: 'b-green', bad: 'b-red' }[k] || 'b-gray';
-    return `<span class="badge ${cls}">${ST[st].ico} ${ST[st].label}</span>`;
+  function statusBadge(st, deliveryMethod){
+    const v = App.cfg.statusView(deliveryMethod, st);
+    const cls = { wait: 'b-amber', paid: 'b-green', run: 'b-brand', done: 'b-green', bad: 'b-red' }[v.kind] || 'b-gray';
+    return `<span class="badge ${cls}">${v.ico} ${v.label}</span>`;
   }
   function trackPage(o){
     const st = App.db.state.settings;
     const tl = App.orders.timeline(o);
-    const cur = ST[o.status];
+    const cur = App.cfg.statusView(o.deliveryMethod, o.status);
     return `
     <div class="wrap" style="max-width:860px">
       <div class="breadcrumb"><a href="#/pesanan">Pesanan</a><span class="sep">›</span><span>${o.orderNo}</span></div>
@@ -58,7 +58,7 @@ App.views.orders = (function(){
             <div style="font-size:22px;font-weight:800">${U.rp(o.total)}</div>
           </div>
         </div>
-        ${o.status === 'dikirim' ? `<button class="btn btn-accent mt8" onclick="App.storefront.receiveOrder('${o.orderNo}')">🤝 Pesanan sudah saya terima</button>` : ''}
+        ${o.status === 'dikirim' ? `<button class="btn btn-accent mt8" onclick="App.storefront.receiveOrder('${o.orderNo}')">${o.deliveryMethod === 'pickup' ? '🤝 Pesanan sudah saya ambil' : '🤝 Pesanan sudah saya terima'}</button>` : ''}
       </div>
       <div class="cart-layout">
         <div class="panel">

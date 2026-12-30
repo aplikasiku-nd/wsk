@@ -1,4 +1,4 @@
-# Quality Gate Report — AND-GOV-007 — AND-MKT-001 v0.7.3-alpha.1
+# Quality Gate Report — AND-GOV-007 — AND-MKT-001 v0.7.4-alpha.1
 
 > Sesuai master prompt §29: skor **bukan** alasan klaim Production Ready. Kategori kontrol wajib dan pengujian kritis harus PASS, tanpa release blocker kritis, plus bukti UAT, konfigurasi produksi, backup/restore, dan persetujuan rilis — yang untuk fase DRAFT ini **belum ada**.
 

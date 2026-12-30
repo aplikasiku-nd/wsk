@@ -127,7 +127,7 @@ App.views.adminCustomers = (function(){
       </div>` : ''}
       <h4 style="font-size:13.5px;margin-bottom:8px">Semua pesanan (${orders.length})</h4>
       ${orders.slice(0, 12).map(o => `<div class="ord-item" style="margin-bottom:8px">
-        <div class="oi-top"><span class="oi-no">${o.orderNo} ${o.source === 'pos' ? '<span class="badge b-accent">POS</span>' : ''}</span>${App.views.orders.statusBadge(o.status)}</div>
+        <div class="oi-top"><span class="oi-no">${o.orderNo} ${o.source === 'pos' ? '<span class="badge b-accent">POS</span>' : ''}</span>${App.views.orders.statusBadge(o.status, o.deliveryMethod)}</div>
         <div class="oi-items">${o.items.map(i => `${i.emoji} ${U.esc(i.name)} ×${i.qty}`).join(' • ')}</div>
         <div class="oi-bot"><span class="small muted">${U.dt(o.createdAt)}</span><span><b>${U.rp(o.total)}</b></span></div>
       </div>`).join('') || '<p class="muted small">Belum ada pesanan.</p>'}`,

@@ -1,7 +1,7 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.7.3-alpha.1',
+  VERSION: 'v0.7.4-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -127,6 +127,21 @@ App.cfg = {
   },
   /* urutan visual timeline */
   TRACK_ORDER: ['menunggu_pembayaran', 'menunggu_konfirmasi', 'dibayar', 'diproses', 'dikemas', 'dikirim', 'diterima', 'selesai'],
+
+  /* Label status menyesuaikan metode pengiriman: pesanan "Ambil di Toko"
+     (pickup) tidak melalui kurir — "Dalam Pengiriman" tampil sebagai
+     "Siap Diambil di Toko", dst. Alur transisi state machine TETAP SAMA. */
+  ORDER_STATUS_PICKUP: {
+    dikemas:  { label: 'Sedang Disiapkan',      ico: '📦' },
+    dikirim:  { label: 'Siap Diambil di Toko', ico: '🏬' },
+    diterima: { label: 'Sudah Diambil',         ico: '🤝' }
+  },
+  /* helper tampilan status per pesanan: App.cfg.statusView(deliveryMethod, status) */
+  statusView(deliveryMethod, status){
+    const base = this.ORDER_STATUS[status] || { label: status, ico: '•', kind: 'run', next: [] };
+    const ov = deliveryMethod === 'pickup' ? this.ORDER_STATUS_PICKUP[status] : null;
+    return ov ? Object.assign({}, base, { label: ov.label, ico: ov.ico }) : base;
+  },
 
   UNITS: ['ikat','kg','buah','butir','liter','bungkus','pack','pcs','dus','botol','kaleng','karung'],
 

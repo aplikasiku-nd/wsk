@@ -113,7 +113,7 @@
           <h3 style="font-size:15px;margin-bottom:10px">Pesanan Terakhir</h3>
           ${orders.slice(0, 3).map(o => `
             <div class="ord-item" style="margin-bottom:8px">
-              <div class="oi-top"><span class="oi-no">${o.orderNo}</span>${App.views.orders.statusBadge(o.status)}</div>
+              <div class="oi-top"><span class="oi-no">${o.orderNo}</span>${App.views.orders.statusBadge(o.status, o.deliveryMethod)}</div>
               <div class="oi-bot"><span class="small muted">${U.dt(o.createdAt)}</span><span><b>${U.rp(o.total)}</b></span></div>
               <a class="btn btn-outline btn-sm mt8" href="#/pesanan/${o.orderNo}">Lihat detail →</a>
             </div>`).join('') || '<p class="muted small">Belum ada pesanan.</p>'}

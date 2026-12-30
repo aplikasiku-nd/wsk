@@ -61,7 +61,7 @@ App.views.adminReports = (function(){
     const rows = [['No Pesanan','Tanggal','Pelanggan','Status','Metode','Subtotal','Diskon','Ongkir','Total','Laba Kotor']];
     for (const o of orders){
       const cogs = o.items.reduce((t, i) => t + i.cost * i.qty, 0);
-      rows.push([o.orderNo, o.createdAt, o.customerName, App.cfg.ORDER_STATUS[o.status].label, o.paymentMethod,
+      rows.push([o.orderNo, o.createdAt, o.customerName, App.cfg.statusView(o.deliveryMethod, o.status).label, o.paymentMethod,
         o.subtotal, o.discountTotal, o.deliveryFee, o.total, o.subtotal - cogs]);
     }
     U.downloadFile(`laporan-penjualan-${period}h.csv`, U.toCsv(rows), 'text/csv;charset=utf-8');

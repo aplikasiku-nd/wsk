@@ -9,7 +9,7 @@ Eksekusi pengujian aktual dilakukan pada `dist/index.html` dengan browser headle
 
 Jalankan: `node tests/formula-test.js`
 
-## Hasil eksekusi (2026-12-30, v0.7.3-alpha.1)
+## Hasil eksekusi (2026-12-30, v0.7.4-alpha.1)
 
 **36 PASS, 0 FAIL** — mencakup:
 - F-01 unitPrice (promo ?? price) • F-02 subtotal • F-03 diskon kupon (minBuy, persen, maks, shipping)
