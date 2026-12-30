@@ -2,6 +2,17 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.7.3-alpha.1] — 2026-12-30
+
+### Fixed — Uji koneksi Supabase selalu gagal 401 pada proyek baru (dilaporkan Owner)
+- **Akar masalah**: uji koneksi lama memanggil root `GET /rest/v1/` — per [dokumentasi Supabase](https://supabase.com/docs/guides/getting-started/api-keys), endpoint root tersebut **hanya menerima secret key**; publishable key (`sb_publishable_…`, format baru yang dipakai proyek Supabase 2025+) mendapat **401 di situ by design** meski key-nya valid. Key anon legacy JWT lama masih 200 di root — makanya bug ini baru muncul di proyek baru
+- Uji koneksi kini memakai **`GET /auth/v1/health`** (menerima semua jenis key valid: anon legacy, publishable, bahkan secret) sebagai penentu utama; root REST menjadi probe info saja, dengan penjelasan "401 di root itu normal untuk publishable key"
+- **Deteksi jenis key** di UI: badge menampilkan "Publishable key baru (sb_publishable_…)" / "Anon key legacy (eyJ…)" / **"⚠️ SECRET key — TIDAK boleh di aplikasi!"** (secret key ditolak sebelum diuji/disimpan)
+- Header panggilan API menyesuaikan jenis key: key baru cukup header `apikey` (bukan JWT — tidak dipaksa sebagai `Authorization: Bearer`); legacy JWT tetap apikey + Bearer
+- **Impor Produk**: kini memetakan `image_url` → foto produk, dan pesan jelas untuk HTTP 404 (tambahkan `and_mkt` di Settings → API → **Exposed schemas**) & 401 (uji ulang / cek RLS)
+- Panduan setup di halaman Integrasi diperbarui: gunakan `all-in-one.sql`, langkah **Exposed schemas** ditambahkan, instruksi memilih **Publishable key** (bukan secret)
+- Verifikasi: 4 skenario mock fetch (publishable+root-401 → TERHUBUNG; key salah → invalid; jaringan → error; secret → ditolak) + inspeksi visual
+
 ## [0.7.2-alpha.1] — 2026-12-30
 
 ### Fixed — SQL Supabase (error 42P01 di SQL Editor, dilaporkan Owner)

@@ -124,4 +124,4 @@ Dikembangkan oleh **Aplikasiku.ND** — [aplikasikund.com](https://aplikasikund.
 MIT — lihat [LICENSE](LICENSE). © 2026 Aplikasiku.ND.
 
 ---
-**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.7.2-alpha.1 • Status DRAFT
+**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.7.3-alpha.1 • Status DRAFT
