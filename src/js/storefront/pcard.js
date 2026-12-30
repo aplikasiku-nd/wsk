@@ -19,15 +19,15 @@ App.pcard = (function(){
           ${p.isNew && !off ? '<span class="badge-new">BARU</span>' : ''}
         </div>
         ${s.features.wishlist ? `<button class="p-fav ${fav ? 'on' : ''}" aria-label="Wishlist" onclick="App.storefront.wishlist.toggle('${p.id}');event.stopPropagation()">${fav ? '❤️' : '🤍'}</button>` : ''}
-        ${out ? '<div style="position:absolute;inset:0;background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font-weight:800;color:#4B5563;font-size:13px">Stok Habis</div>' : ''}
+        ${out ? '<div class="soldout-ov"><span>SOLD OUT</span></div>' : ''}
       </div>
       <div class="p-body">
         <div class="p-name">${U.esc(p.name)}</div>
         <div class="p-price">${p.promoPrice ? `<span class="old">${U.rp(p.price)}</span>` : ''}${U.rp(p.promoPrice || p.price)}</div>
         <div class="p-unit">per ${U.esc(p.unit)}${cat ? ` • ${U.esc(cat.name)}` : ''}${(App.db.state.settings.features.multiVendor && p.vendorId) ? ` • <b style="color:var(--brand)">🤝 ${U.esc(p.vendor)}</b>` : ''}</div>
-        <div class="p-stock ${out ? 'out' : p.stock <= p.minStock ? 'low' : 'in'}">${out ? 'Habis' : p.stock <= p.minStock ? `Sisa ${p.stock} ${p.unit}` : 'Stok tersedia'}</div>
-        <div class="p-add"><button class="btn btn-primary" ${out ? 'disabled' : ''}
-          onclick="App.storefront.quickAdd('${p.id}');event.stopPropagation()">${U.icon('cart')}+ Keranjang</button></div>
+        <div class="p-stock ${out ? 'out' : p.stock <= p.minStock ? 'low' : 'in'}">${out ? '❌ SOLD OUT — stok habis' : p.stock <= p.minStock ? `Sisa ${p.stock} ${p.unit}` : 'Stok tersedia'}</div>
+        <div class="p-add"><button class="btn btn-primary" ${out ? 'disabled aria-disabled="true"' : ''}
+          onclick="App.storefront.quickAdd('${p.id}');event.stopPropagation()">${out ? 'SOLD OUT' : U.icon('cart') + '+ Keranjang'}</button></div>
       </div>
     </article>`;
   }

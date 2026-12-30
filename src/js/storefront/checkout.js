@@ -15,6 +15,9 @@ App.views.checkout = (function(){
     const vendorSet = new Set(items.map(i => { const pr = s.products.find(x => x.id === i.productId); return pr && pr.vendorId; }).filter(Boolean));
     const multiNote = (st.features.multiVendor && vendorSet.size > 1)
       ? `<div class="panel mt8" style="background:var(--brand-softer);padding:10px 13px"><span class="small">🤝 Pesanan berisi produk dari <b>${vendorSet.size} mitra</b> — pengiriman &amp; penyiapan dikoordinasikan marketplace.</span></div>` : '';
+    /* item SOLD OUT / tidak tersedia → pesanan diblokir */
+    const deadItems = items.filter(i => { const pr = s.products.find(x => x.id === i.productId); return !pr || !pr.active || pr.stock < i.qty; });
+    const blocked = deadItems.length > 0 || t.subtotal <= 0;
     const fee = deliveryMethod === 'pickup' ? 0 : ((t.subtotal >= st.delivery.freeOngkirMin || (c && c.type === 'shipping' && t.subtotal >= c.minBuy)) ? 0 : st.delivery.flatFee);
     const total = t.subtotal - t.discount + fee;
     return `
@@ -70,15 +73,22 @@ App.views.checkout = (function(){
         <div class="panel sum-card">
           <h3 style="font-size:16px;margin-bottom:10px">Ringkasan Pesanan</h3>
           ${items.map(i => { const p = s.products.find(x => x.id === i.productId);
+            if (!p) return `<div class="sum-row" style="color:var(--danger)"><span>Produk tidak tersedia ×${i.qty} <span class="badge b-red">SOLD OUT</span></span></div>`;
+            const dead = !p.active || p.stock < i.qty;
             const up = p.promoPrice || p.price;
-            return `<div class="sum-row"><span>${p.emoji} ${U.esc(p.name)} ×${i.qty}${(p.vendorId && st.features.multiVendor) ? ` <span class="tiny muted">(${U.esc(p.vendor)})</span>` : ''}</span><b>${U.rp(up * i.qty)}</b></div>`; }).join('')}
+            return `<div class="sum-row" style="${dead ? 'color:var(--danger)' : ''}"><span>${p.emoji} ${U.esc(p.name)} ×${i.qty}${dead ? ' <span class="badge b-red">SOLD OUT</span>' : ''}${(p.vendorId && st.features.multiVendor && !dead) ? ` <span class="tiny muted">(${U.esc(p.vendor)})</span>` : ''}</span>${dead ? '' : `<b>${U.rp(up * i.qty)}</b>`}</div>`; }).join('')}
           ${multiNote}
+          ${blocked ? `<div class="panel" style="background:var(--danger-soft,#FDECEC);border:1px solid var(--danger);border-radius:10px;padding:9px 12px;margin-top:8px">
+            <b class="small" style="color:var(--danger)">🚫 Pesanan tidak dapat dibuat</b>
+            <div class="tiny muted" style="margin-top:4px">Ada produk SOLD OUT / stok tidak mencukupi di keranjang. Kembali ke <a href="#/keranjang" style="font-weight:700">Keranjang</a>, hapus produk tersebut, lalu lanjutkan.</div></div>` : ''}
           <div class="sum-row" style="margin-top:8px"><span>Subtotal</span><b>${U.rp(t.subtotal)}</b></div>
           ${t.discount ? `<div class="sum-row disc"><span>Diskon ${U.esc((c && c.code) || '')}</span><b>−${U.rp(t.discount)}</b></div>` : ''}
           <div class="sum-row"><span>Ongkir</span><span>${fee === 0 ? 'Gratis 🎉' : U.rp(fee)}</span></div>
           ${s.settings.features.loyalty ? `<p class="tiny muted">💚 Kamu mendapat ~${Math.floor(total / App.cfg.LOYALTY_DIVISOR)} poin dari pesanan ini</p>` : ''}
           <div class="sum-row tot"><span>Total bayar</span><span>${U.rp(total)}</span></div>
-          <button class="btn btn-primary btn-block mt16" id="co-submit">✅ Buat Pesanan</button>
+          ${blocked
+            ? `<button class="btn btn-primary btn-block mt16" style="opacity:.5" aria-disabled="true" onclick="App.ui.toast('Hapus produk SOLD OUT dari keranjang terlebih dahulu.','err')">🚫 Pesanan diblokir — ada produk SOLD OUT</button>`
+            : `<button class="btn btn-primary btn-block mt16" id="co-submit">✅ Buat Pesanan</button>`}
           <p class="tiny muted mt8 center">Dengan membuat pesanan kamu menyetujui ketentuan ${U.esc(st.storeName)}.</p>
         </div>
       </div>

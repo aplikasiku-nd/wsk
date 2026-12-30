@@ -2,6 +2,16 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.7.1-alpha.1] — 2026-12-30
+
+### Added — SOLD OUT & anti-pesan saat stok habis (permintaan Owner)
+- **Label SOLD OUT** tampil jelas di seluruh halaman web bila produk habis/stok 0: overlay merah "SOLD OUT" pada gambar kartu produk (katalog, beranda, flash sale, wishlist, produk serupa), badge + keterangan "SOLD OUT — stok habis, pesanan tidak dapat dibuat" pada detail produk, tombol keranjang dinonaktifkan (bertuliskan SOLD OUT), stepper jumlah disembunyikan
+- **Keranjang**: item yang produknya habis/nonaktif ditandai SOLD OUT (tanpa stepper, redup) + banner peringatan + tombol checkout **diblokir**; item yang jumlahnya melebihi sisa stok diberi badge "Sisa stok X" dan ikut memblokir checkout sampai dikurangi; keranjang dengan produk yang sudah dihapus tidak lagi membuat halaman error
+- **Checkout**: ringkasan menandai baris SOLD OUT merah + panel "Pesanan tidak dapat dibuat" + tombol "Buat Pesanan" diganti tombol diblokir — ditolak lebih awal, sebelum validasi akhir
+- **Kasir POS**: kartu produk habis bertuliskan SOLD OUT (merah) dan tetap tidak bisa diklik
+- **Admin Produk**: sel stok menampilkan badge merah "SOLD OUT" menggantikan angka 0
+- Pengaman yang sudah ada tetap berlaku: penambahan keranjang, validasi checkout, pembuatan pesanan, POS, dan pesanan paket langganan semuanya memvalidasi ulang stok (anti-overselling, tidak percaya angka frontend)
+
 ## [0.7.0-alpha.1] — 2026-12-30
 
 ### Added — Upload Gambar Produk (fitur utama)
@@ -23,6 +33,9 @@ Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep 
 - **Pulihkan Backup selalu gagal** — validasi format backup memeriksa `_v === 1` padahal state saat ini `_v === 5`; kini validasi berbasis struktur data (products + settings)
 - Ikon log aktivitas dilengkapi untuk semua aksi baru (hapus produk/pelanggan/kupon/vendor/paket/langganan/pesanan/settlement, dll.)
 - **PWA**: versi cache service worker dinaikkan ke v0.7.0 (sesuai aturan docs/08) dan `start_url` manifest dibuat relatif (`./index.html`) agar tetap berfungsi saat di-host di subdirektori (mis. GitHub Pages project site)
+
+### Added — Deploy GitHub Pages
+- Workflow `.github/workflows/pages.yml`: build + terbitkan `dist/` ke GitHub Pages otomatis setiap push ke `main` (Source: GitHub Actions). Panduan aktifasi sekali (Settings → Pages) ditambahkan ke README; tervalidasi aplikasi berjalan penuh di subdirektori (hash-routing + aset relatif)
 
 ## [0.1.0-alpha.1] — 2026-12-30
 

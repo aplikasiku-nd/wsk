@@ -300,4 +300,27 @@ Pengujian di `dist/index.html` (server lokal, Chromium headless via agent-browse
 | R-05 | Data v0.6.2 di browser lama tetap terbaca (tanpa reset seed) — kompatibel mundur | **PASS** |
 | R-06 | File hasil build tunggal dibuka via `file://` — boot normal, semua fungsi baru tersedia | **PASS** |
 
-**Total kumulatif: 134 skenario browser PASS (97 + 37 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+---
+
+## O. SOLD OUT & blokir pesanan stok habis — v0.7.1-alpha.1
+
+Dua produk disetel stok 0 (p3 Sawi, p22 Jeruk) dan satu dinonaktifkan (p21 Apel) untuk pengujian; verifikasi DOM headless + inspeksi visual tangkapan layar (AI vision).
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| S-01 | Kartu katalog: produk stok 0 tampil dengan overlay merah "SOLD OUT" + label stok "❌ SOLD OUT — stok habis" + tombol "SOLD OUT" (disabled); produk flash/terbaru/wishlist/serupa ikut | **PASS** |
+| S-02 | Produk nonaktif tidak tampil di katalog sama sekali | **PASS** |
+| S-03 | Detail produk habis: badge SOLD OUT + keterangan "stok habis, pesanan tidak dapat dibuat" + tombol "🚫 SOLD OUT — tidak bisa dipesan" (disabled) + stepper disembunyikan | **PASS** |
+| S-04 | quickAdd/tambah keranjang produk habis ditolak: "Stok tersedia 0 ikat" | **PASS** |
+| S-05 | Keranjang berisi produk habis: baris redup + badge SOLD OUT + tanpa stepper + banner merah "Pesanan tidak dapat diproses" + tombol checkout diblokir | **PASS** |
+| S-06 | Keranjang berisi produk nonaktif/terhapus: tampil "produk sudah tidak tersedia" — halaman tidak error | **PASS** |
+| S-07 | Keranjang: jumlah diminta > sisa stok → badge amber "Sisa stok X" + checkout tetap diblokir sampai jumlah dikurangi | **PASS** |
+| S-08 | Pemulihan: hapus produk SOLD OUT / kurangi jumlah → banner hilang, tombol checkout aktif kembali (`#/checkout`) | **PASS** |
+| S-09 | Checkout: baris item SOLD OUT bertanda merah + panel "🚫 Pesanan tidak dapat dibuat" + tombol "Buat Pesanan" diganti tombol blokir | **PASS** |
+| S-10 | Checkout normal (setelah produk bermasalah dibereskan) tetap berhasil — pesanan dibuat, stok terpotong 42→40 | **PASS** |
+| S-11 | Kasir POS: kartu produk habis menampilkan "SOLD OUT" merah dan tombolnya disabled (tidak bisa diklik) | **PASS** |
+| S-12 | Admin Produk: sel stok produk habis menampilkan badge merah "SOLD OUT" | **PASS** |
+| S-13 | Inspeksi visual tangkapan layar (katalog, keranjang, checkout) via AI vision — label terbaca jelas, layout utuh | **PASS** |
+| S-14 | Guard lama tetap berlaku (regresi): validasi stok di pembuatan pesanan, POS, dan pesanan paket langganan tidak berubah | **PASS** |
+
+**Total kumulatif: 147 skenario browser PASS (97 + 37 + 13 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**

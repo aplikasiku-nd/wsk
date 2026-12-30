@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build (gabungkan src/ → dist/)
+        run: python3 build.py
+
+      - name: Test formula (36 kasus)
+        run: node tests/formula-test.js
+
+      - name: Test QR generator (6 payload)
+        run: node tests/qr-test.js
+
+      - name: Verifikasi hasil build
+        run: |
+          test -f dist/index.html
+          grep -q "AND-MKT-001" dist/index.html
+          echo "Build OK"
+
+      - name: Unggah artefak dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 14

@@ -46,7 +46,9 @@ App.views.adminProducts = (function(){
         <td class="num small">${U.rp(p.costPrice)}</td>
         <td class="num"><b>${U.rp(p.price)}</b></td>
         <td class="num">${p.promoPrice ? '<b style="color:var(--ok)">' + U.rp(p.promoPrice) + '</b>' : '—'}</td>
-        <td class="num"><b class="${p.stock <= 0 ? 'b-red' : p.stock <= p.minStock ? 'b-amber' : ''}" style="padding:2px 6px;border-radius:6px">${p.stock}</b><br><span class="tiny muted">min ${p.minStock}</span></td>
+        <td class="num">${p.stock <= 0
+          ? '<span class="badge b-red">SOLD OUT</span><br><span class="tiny muted">stok 0</span>'
+          : `<b class="${p.stock <= p.minStock ? 'b-amber' : ''}" style="padding:2px 6px;border-radius:6px">${p.stock}</b><br><span class="tiny muted">min ${p.minStock}</span>`}</td>
         <td>${p.active ? '<span class="badge b-green">Aktif</span>' : '<span class="badge b-gray">Nonaktif</span>'}</td>
         <td><div style="display:flex;gap:5px">
           <button class="btn btn-ghost btn-sm" title="Detail produk" onclick="App.adminProducts.detail('${p.id}')">${U.icon('search')}</button>

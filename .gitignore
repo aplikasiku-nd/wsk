@@ -1,0 +1,28 @@
+# Berkas sistem & OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+
+# Log & sementara
+*.log
+*.tmp
+/tmp/
+
+# Data lokal pengguna (tidak untuk repo)
+*.local.json
+backup-and-mkt-001-*.json
+
+# Catatan: dist/ DAN dibawa di repo agar bisa langsung dipakai tanpa build.

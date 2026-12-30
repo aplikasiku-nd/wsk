@@ -72,10 +72,11 @@ App.views.product = (function(){
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span>
         <a href="#/katalog?cat=${p.categoryId}">${cat ? U.esc(cat.name) : 'Katalog'}</a><span class="sep">›</span><span>${U.esc(p.name)}</span></div>
       <div class="pdetail">
-        <div class="pd-art cgrad-${catIdx}">
+        <div class="pd-art cgrad-${catIdx}" style="${out ? 'position:relative' : ''}">
           ${p.imageUrl ? `<img class="p-img" src="${p.imageUrl}" alt="${U.esc(p.name)}">` : `<span class="pe">${p.emoji}</span>`}
           ${p.isFlash && s.settings.features.flashSale ? '<span class="badge-flash" style="position:absolute;top:12px;left:12px">⚡ FLASH SALE</span>' : ''}
           ${off ? `<span class="badge-off" style="position:absolute;top:44px;left:12px">-${off}%</span>` : ''}
+          ${out ? '<div class="soldout-ov"><span>SOLD OUT</span></div>' : ''}
         </div>
         <div class="pd-info">
           <div class="pd-meta">
@@ -83,11 +84,12 @@ App.views.product = (function(){
             ${p.isBest ? '<span class="badge b-accent">Terlaris</span>' : ''}
             <span class="badge b-green">Grade ${U.esc(p.grade || 'A')}</span>
             <span class="badge b-gray">SKU ${U.esc(p.sku)}</span>
+            ${out ? '<span class="badge b-red">SOLD OUT</span>' : ''}
           </div>
           <h1>${U.esc(p.name)}</h1>
           <div class="pd-price">${p.promoPrice ? `<span class="old">${U.rp(p.price)}</span>` : ''}${U.rp(p.promoPrice || p.price)} <span class="muted" style="font-size:14px;font-weight:600">/ ${U.esc(p.unit)}</span></div>
           <div class="p-stock ${out ? 'out' : p.stock <= p.minStock ? 'low' : 'in'}" style="font-size:13.5px">
-            ${out ? '❌ Stok habis' : p.stock <= p.minStock ? `⚠️ Hampir habis — sisa ${p.stock} ${p.unit}` : `✅ Stok tersedia: ${p.stock} ${p.unit}`}</div>
+            ${out ? '❌ SOLD OUT — stok habis, pesanan tidak dapat dibuat' : p.stock <= p.minStock ? `⚠️ Hampir habis — sisa ${p.stock} ${p.unit}` : `✅ Stok tersedia: ${p.stock} ${p.unit}`}</div>
           <p class="pd-desc">${U.esc(p.description)}</p>
           <div class="pd-specs">
             <div class="sp"><div class="l">Dijual oleh</div><div class="v">${p.vendorId && s.settings.features.multiVendor ? '🤝 ' + U.esc(p.vendor) : U.esc(s.settings.storeName)}</div></div>
@@ -97,11 +99,11 @@ App.views.product = (function(){
             ${p.expiryDate ? `<div class="sp"><div class="l">Baik digunakan s.d.</div><div class="v">${U.dtShort(p.expiryDate)}</div></div>` : ''}
           </div>
           <div class="qty-row">
-            ${App.ui.stepper('pd', qty, { min: 0, step: p.step })}
-            <span class="qty-unit" id="pd-estim">≈ ${U.rp((p.promoPrice || p.price) * qty)}</span>
+            ${out ? '<span class="badge b-red" style="font-size:12.5px">Produk tidak dapat dipesan</span>' : App.ui.stepper('pd', qty, { min: 0, step: p.step })}
+            ${out ? '' : `<span class="qty-unit" id="pd-estim">≈ ${U.rp((p.promoPrice || p.price) * qty)}</span>`}
           </div>
           <div class="pd-actions">
-            <button class="btn btn-primary" id="pd-add" ${out ? 'disabled' : ''} style="flex:1;min-width:170px">${U.icon('cart')} Masukkan Keranjang</button>
+            <button class="btn btn-primary" id="pd-add" ${out ? 'disabled aria-disabled="true"' : ''} style="flex:1;min-width:170px">${out ? '🚫 SOLD OUT — tidak bisa dipesan' : U.icon('cart') + ' Masukkan Keranjang'}</button>
             ${s.settings.features.wishlist ? `<button class="btn btn-outline" onclick="App.storefront.wishlist.toggle('${p.id}');App.router.render()">${fav ? '❤️ Wishlist' : '🤍 Wishlist'}</button>` : ''}
             <a class="btn btn-ghost" href="${U.waLink(s.settings.whatsapp, 'Halo, saya mau tanya produk ' + p.name)}" target="_blank" rel="noopener">${U.waIcon()} Tanya</a>
           </div>

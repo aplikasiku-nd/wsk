@@ -31,6 +31,7 @@ KPI harian (penjualan, pesanan, GMV/AOV, laba kotor & margin), grafik 7 hari, ri
 - **🗑 Hapus** — hapus permanen produk **tanpa** riwayat pesanan (beserta gambarnya; otomatis dikeluarkan dari paket langganan, wishlist, keranjang, dan mutasi). Produk yang sudah pernah terjual **tidak bisa dihapus** — nonaktifkan saja agar riwayat transaksi tetap utuh.
 - Perubahan stok lewat form tercatat sebagai movement penyesuaian.
 - **Nonaktifkan** menyembunyikan produk dari katalog tanpa menghapus data.
+- **SOLD OUT (v0.7.1)**: produk berstok 0 otomatis tampil **SOLD OUT** (overlay merah) di katalog/beranda/wishlist, tombol pesan dinonaktifkan, dan di tabel admin muncul badge merah SOLD OUT. Pesanan tidak mungkin dibuat: keranjang menandai item habis + memblokir checkout, POS menolak, dan validasi stok ulang tetap berjalan saat pesanan dibuat (anti-overselling).
 
 ## Inventori
 KPI nilai persediaan; **Stok Masuk** (pembelian supplier/retur/opname) dan **Stok Keluar** (rusak/susut/opname) dengan alasan → semua tercatat di **Mutasi Stok**. Stok tidak bisa jadi negatif.

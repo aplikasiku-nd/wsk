@@ -263,6 +263,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 .p-art{aspect-ratio:1/0.85;display:flex;align-items:center;justify-content:center;font-size:52px;position:relative}
 .p-art .pe{filter:drop-shadow(0 6px 10px rgba(0,0,0,.18))}
 .p-img{width:100%;height:100%;object-fit:cover;display:block}
+/* overlay SOLD OUT pada gambar kartu produk */
+.soldout-ov{position:absolute;inset:0;background:rgba(55,65,81,.55);backdrop-filter:grayscale(.65);display:flex;align-items:center;justify-content:center}
+.soldout-ov span{background:var(--danger);color:#fff;font-size:12.5px;font-weight:800;letter-spacing:1.2px;padding:5px 14px;border-radius:8px;transform:rotate(-6deg);box-shadow:0 6px 14px rgba(0,0,0,.28)}
+.p-art:has(.soldout-ov) .p-badges{display:none}   /* sembunyikan badge promo bila SOLD OUT */
 .pcard .p-badges{position:absolute;top:9px;left:9px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .badge-flash{background:var(--accent);color:#3d2e00;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:6px;letter-spacing:.3px}
 .badge-off{background:var(--danger);color:#fff;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:6px}
@@ -333,7 +337,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 @media(min-width:900px){.cart-layout{grid-template-columns:1fr 360px;align-items:start}}
 .cart-item{display:flex;gap:12px;padding:14px;border-bottom:1px solid var(--line);align-items:center}
 .cart-item:last-child{border-bottom:none}
-.cart-item .ci-art{width:64px;height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:32px;flex:none;overflow:hidden}
+.cart-item .ci-art{width:64px;height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:32px;flex:none;overflow:hidden;position:relative}
 .cart-item .ci-art img{width:100%;height:100%;object-fit:cover;display:block}
 .cart-item .ci-mid{flex:1;min-width:0}
 .cart-item .ci-name{font-weight:600;font-size:14px;line-height:1.3}
@@ -907,7 +911,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.7.0-alpha.1',
+  VERSION: 'v0.7.1-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -2242,15 +2246,15 @@ App.pcard = (function(){
           ${p.isNew && !off ? '<span class="badge-new">BARU</span>' : ''}
         </div>
         ${s.features.wishlist ? `<button class="p-fav ${fav ? 'on' : ''}" aria-label="Wishlist" onclick="App.storefront.wishlist.toggle('${p.id}');event.stopPropagation()">${fav ? '❤️' : '🤍'}</button>` : ''}
-        ${out ? '<div style="position:absolute;inset:0;background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font-weight:800;color:#4B5563;font-size:13px">Stok Habis</div>' : ''}
+        ${out ? '<div class="soldout-ov"><span>SOLD OUT</span></div>' : ''}
       </div>
       <div class="p-body">
         <div class="p-name">${U.esc(p.name)}</div>
         <div class="p-price">${p.promoPrice ? `<span class="old">${U.rp(p.price)}</span>` : ''}${U.rp(p.promoPrice || p.price)}</div>
         <div class="p-unit">per ${U.esc(p.unit)}${cat ? ` • ${U.esc(cat.name)}` : ''}${(App.db.state.settings.features.multiVendor && p.vendorId) ? ` • <b style="color:var(--brand)">🤝 ${U.esc(p.vendor)}</b>` : ''}</div>
-        <div class="p-stock ${out ? 'out' : p.stock <= p.minStock ? 'low' : 'in'}">${out ? 'Habis' : p.stock <= p.minStock ? `Sisa ${p.stock} ${p.unit}` : 'Stok tersedia'}</div>
-        <div class="p-add"><button class="btn btn-primary" ${out ? 'disabled' : ''}
-          onclick="App.storefront.quickAdd('${p.id}');event.stopPropagation()">${U.icon('cart')}+ Keranjang</button></div>
+        <div class="p-stock ${out ? 'out' : p.stock <= p.minStock ? 'low' : 'in'}">${out ? '❌ SOLD OUT — stok habis' : p.stock <= p.minStock ? `Sisa ${p.stock} ${p.unit}` : 'Stok tersedia'}</div>
+        <div class="p-add"><button class="btn btn-primary" ${out ? 'disabled aria-disabled="true"' : ''}
+          onclick="App.storefront.quickAdd('${p.id}');event.stopPropagation()">${out ? 'SOLD OUT' : U.icon('cart') + '+ Keranjang'}</button></div>
       </div>
     </article>`;
   }
@@ -2420,10 +2424,11 @@ App.views.product = (function(){
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span>
         <a href="#/katalog?cat=${p.categoryId}">${cat ? U.esc(cat.name) : 'Katalog'}</a><span class="sep">›</span><span>${U.esc(p.name)}</span></div>
       <div class="pdetail">
-        <div class="pd-art cgrad-${catIdx}">
+        <div class="pd-art cgrad-${catIdx}" style="${out ? 'position:relative' : ''}">
           ${p.imageUrl ? `<img class="p-img" src="${p.imageUrl}" alt="${U.esc(p.name)}">` : `<span class="pe">${p.emoji}</span>`}
           ${p.isFlash && s.settings.features.flashSale ? '<span class="badge-flash" style="position:absolute;top:12px;left:12px">⚡ FLASH SALE</span>' : ''}
           ${off ? `<span class="badge-off" style="position:absolute;top:44px;left:12px">-${off}%</span>` : ''}
+          ${out ? '<div class="soldout-ov"><span>SOLD OUT</span></div>' : ''}
         </div>
         <div class="pd-info">
           <div class="pd-meta">
@@ -2431,11 +2436,12 @@ App.views.product = (function(){
             ${p.isBest ? '<span class="badge b-accent">Terlaris</span>' : ''}
             <span class="badge b-green">Grade ${U.esc(p.grade || 'A')}</span>
             <span class="badge b-gray">SKU ${U.esc(p.sku)}</span>
+            ${out ? '<span class="badge b-red">SOLD OUT</span>' : ''}
           </div>
           <h1>${U.esc(p.name)}</h1>
           <div class="pd-price">${p.promoPrice ? `<span class="old">${U.rp(p.price)}</span>` : ''}${U.rp(p.promoPrice || p.price)} <span class="muted" style="font-size:14px;font-weight:600">/ ${U.esc(p.unit)}</span></div>
           <div class="p-stock ${out ? 'out' : p.stock <= p.minStock ? 'low' : 'in'}" style="font-size:13.5px">
-            ${out ? '❌ Stok habis' : p.stock <= p.minStock ? `⚠️ Hampir habis — sisa ${p.stock} ${p.unit}` : `✅ Stok tersedia: ${p.stock} ${p.unit}`}</div>
+            ${out ? '❌ SOLD OUT — stok habis, pesanan tidak dapat dibuat' : p.stock <= p.minStock ? `⚠️ Hampir habis — sisa ${p.stock} ${p.unit}` : `✅ Stok tersedia: ${p.stock} ${p.unit}`}</div>
           <p class="pd-desc">${U.esc(p.description)}</p>
           <div class="pd-specs">
             <div class="sp"><div class="l">Dijual oleh</div><div class="v">${p.vendorId && s.settings.features.multiVendor ? '🤝 ' + U.esc(p.vendor) : U.esc(s.settings.storeName)}</div></div>
@@ -2445,11 +2451,11 @@ App.views.product = (function(){
             ${p.expiryDate ? `<div class="sp"><div class="l">Baik digunakan s.d.</div><div class="v">${U.dtShort(p.expiryDate)}</div></div>` : ''}
           </div>
           <div class="qty-row">
-            ${App.ui.stepper('pd', qty, { min: 0, step: p.step })}
-            <span class="qty-unit" id="pd-estim">≈ ${U.rp((p.promoPrice || p.price) * qty)}</span>
+            ${out ? '<span class="badge b-red" style="font-size:12.5px">Produk tidak dapat dipesan</span>' : App.ui.stepper('pd', qty, { min: 0, step: p.step })}
+            ${out ? '' : `<span class="qty-unit" id="pd-estim">≈ ${U.rp((p.promoPrice || p.price) * qty)}</span>`}
           </div>
           <div class="pd-actions">
-            <button class="btn btn-primary" id="pd-add" ${out ? 'disabled' : ''} style="flex:1;min-width:170px">${U.icon('cart')} Masukkan Keranjang</button>
+            <button class="btn btn-primary" id="pd-add" ${out ? 'disabled aria-disabled="true"' : ''} style="flex:1;min-width:170px">${out ? '🚫 SOLD OUT — tidak bisa dipesan' : U.icon('cart') + ' Masukkan Keranjang'}</button>
             ${s.settings.features.wishlist ? `<button class="btn btn-outline" onclick="App.storefront.wishlist.toggle('${p.id}');App.router.render()">${fav ? '❤️ Wishlist' : '🤍 Wishlist'}</button>` : ''}
             <a class="btn btn-ghost" href="${U.waLink(s.settings.whatsapp, 'Halo, saya mau tanya produk ' + p.name)}" target="_blank" rel="noopener">${U.waIcon()} Tanya</a>
           </div>
@@ -2495,27 +2501,41 @@ App.views.cart = (function(){
         <p class="muted small mb8">Yuk isi keranjangmu dengan produk segar hari ini.</p>
         <a class="btn btn-primary mt8" href="#/katalog">Mulai Belanja</a>
       </div></div>`;
+    /* item bermasalah: produk hilang / nonaktif / stok habis → SOLD OUT, tidak ikut checkout;
+       stok kurang dari jumlah diminta → peringatan, kurangi jumlahnya */
+    const dead = items.filter(i => { const p = s.products.find(x => x.id === i.productId); return !p || !p.active || p.stock <= 0; });
+    const insuff = items.filter(i => { const p = s.products.find(x => x.id === i.productId); return p && p.active && p.stock > 0 && p.stock < i.qty; });
+    const blocked = dead.length > 0 || insuff.length > 0 || t.subtotal <= 0;
     return `
     <div class="wrap">
       <h1 style="font-size:22px;margin:14px 0 14px">Keranjang <span class="muted" style="font-size:14px;font-weight:600">(${items.length} produk)</span></h1>
+      ${(dead.length || insuff.length) ? `<div class="panel" style="background:var(--danger-soft,#FDECEC);border:1px solid var(--danger);border-radius:12px;padding:10px 14px;margin-bottom:12px">
+        <b class="small" style="color:var(--danger)">🚫 Pesanan tidak dapat diproses dulu</b>
+        <div class="small muted mt8">${dead.length ? `${dead.length} produk <b>SOLD OUT / tidak tersedia</b> — hapus lewat tombol <b>Hapus</b> di baris produk.` : ''}
+        ${insuff.length ? `${insuff.length} produk <b>jumlahnya melebihi sisa stok</b> — kurangi jumlahnya agar bisa checkout.` : ''}</div>
+      </div>` : ''}
       <div class="cart-layout">
         <div class="panel" style="padding:0">
           ${items.map(i => {
             const p = s.products.find(x => x.id === i.productId);
-            const catIdx = parseInt((p.categoryId || 'c0').slice(1), 10) || 0;
-            const unitPrice = p.promoPrice || p.price;
-            return `<div class="cart-item">
-              <div class="ci-art cgrad-${catIdx}">${p.imageUrl ? `<img src="${p.imageUrl}" alt="${U.esc(p.name)}">` : p.emoji}</div>
+            const isDead = !p || !p.active || p.stock <= 0;
+            const isInsuff = !isDead && p.stock < i.qty;
+            const catIdx = p ? (parseInt((p.categoryId || 'c0').slice(1), 10) || 0) : 0;
+            const unitPrice = p ? (p.promoPrice || p.price) : 0;
+            const name = p ? p.name : i.productId;
+            return `<div class="cart-item" style="${isDead ? 'opacity:.62;background:var(--surface2,#f4f6f4)' : ''}">
+              <div class="ci-art cgrad-${catIdx}">${p && p.imageUrl ? `<img src="${p.imageUrl}" alt="${U.esc(name)}">` : (p ? p.emoji : '❔')}
+                ${isDead ? '<div class="soldout-ov"><span>SOLD OUT</span></div>' : ''}</div>
               <div class="ci-mid">
-                <div class="ci-name">${U.esc(p.name)}</div>
-                <div class="ci-unit">${U.rp(unitPrice)} / ${U.esc(p.unit)} ${p.promoPrice ? `<span class="badge b-red" style="margin-left:4px">PROMO</span>` : ''}</div>
-                <input class="input ci-note" style="margin-top:6px;padding:6px 10px;font-size:12.5px" placeholder="Catatan (mis: pilih yang segar)"
-                  value="${U.esc(i.note || '')}" onchange="App.cart.setNote('${p.id}', this.value)">
+                <div class="ci-name">${U.esc(name)} ${isDead ? '<span class="badge b-red">SOLD OUT</span>' : ''}${isInsuff ? `<span class="badge b-amber">Sisa stok ${p.stock}</span>` : ''}</div>
+                <div class="ci-unit">${p ? `${U.rp(unitPrice)} / ${U.esc(p.unit)} ${p.promoPrice ? '<span class="badge b-red" style="margin-left:4px">PROMO</span>' : ''}` : 'produk sudah tidak tersedia'}</div>
+                ${!isDead ? `<input class="input ci-note" style="margin-top:6px;padding:6px 10px;font-size:12.5px" placeholder="Catatan (mis: pilih yang segar)"
+                  value="${U.esc(i.note || '')}" onchange="App.cart.setNote('${i.productId}', this.value)">` : `<div class="tiny muted" style="margin-top:6px">Stok habis — tidak bisa dipesan</div>`}
               </div>
               <div class="ci-right">
-                ${App.ui.stepper('ci-' + p.id, i.qty, { min: 0 })}
-                <div class="ci-total">${U.rp(unitPrice * i.qty)}</div>
-                <button class="ci-del" onclick="App.storefront.cartRemove('${p.id}')">Hapus</button>
+                ${isDead ? `<div class="tiny muted" style="padding:4px 0">×${i.qty}</div>` : App.ui.stepper('ci-' + i.productId, i.qty, { min: 0 })}
+                ${!isDead ? `<div class="ci-total">${U.rp(unitPrice * i.qty)}</div>` : ''}
+                <button class="ci-del" onclick="App.storefront.cartRemove('${i.productId}')">Hapus</button>
               </div>
             </div>`;
           }).join('')}
@@ -2523,8 +2543,8 @@ App.views.cart = (function(){
         <div class="panel sum-card">
           <h3 style="font-size:16px;margin-bottom:10px">Ringkasan</h3>
           <div class="coupon-row">
-            <input class="input" id="coupon-input" placeholder="Kode kupon (mis: SEGAR10)" value="${c ? U.esc(c.code) : ''}">
-            <button class="btn btn-outline btn-sm" id="coupon-apply">Terapkan</button>
+            <input class="input" id="coupon-input" placeholder="Kode kupon (mis: SEGAR10)" value="${c ? U.esc(c.code) : ''}" ${blocked ? 'disabled' : ''}>
+            <button class="btn btn-outline btn-sm" id="coupon-apply" ${blocked ? 'disabled' : ''}>Terapkan</button>
           </div>
           ${c ? `<div class="small" style="color:var(--ok);margin-bottom:8px">✅ ${U.esc(c.code)} aktif — ${U.esc(c.note)}
             <button class="ci-del" onclick="App.cart.removeCoupon();App.router.render()">hapus</button></div>` : ''}
@@ -2533,19 +2553,22 @@ App.views.cart = (function(){
           <div class="sum-row"><span>Ongkir (estimasi)</span><span>${t.deliveryFeePreview === 0 ? 'Gratis 🎉' : U.rp(t.deliveryFeePreview)}</span></div>
           <div class="sum-row"><span>Total sementara</span><b>${U.rp(t.subtotal - t.discount + t.deliveryFeePreview)}</b></div>
           <div class="sum-row tot"><span>Total*</span><span>${U.rp(t.subtotal - t.discount + t.deliveryFeePreview)}</span></div>
-          <p class="tiny muted mt8">*Dihitung ulang saat checkout (pilih zona/slot pengiriman di sana).</p>
-          <a class="btn btn-primary btn-block mt16" href="#/checkout">Lanjut ke Checkout →</a>
+          ${blocked ? `<a class="btn btn-primary btn-block mt16" style="opacity:.5;pointer-events:none" aria-disabled="true" href="javascript:void(0)">🚫 Bereskan produk SOLD OUT / stok kurang dulu</a>`
+            : `<a class="btn btn-primary btn-block mt16" href="#/checkout">Lanjut ke Checkout →</a>`}
           <a class="btn btn-ghost btn-block mt8" href="#/katalog">+ Tambah produk lain</a>
+          <p class="tiny muted mt8">*Dihitung ulang saat checkout (pilih zona/slot pengiriman di sana).</p>
         </div>
       </div>
     </div>`;
   }
   function after(){
     const items = App.cart.items();
+    const s = App.db.state;
     window.App._qtyHandlers = window.App._qtyHandlers || {};
     items.forEach(i => {
-      const p = App.db.state.products.find(x => x.id === i.productId);
-      App._qtyHandlers['ci-' + p.id] = dir => { App.cart.setQty(p.id, i.qty + dir); App.router.render(); };
+      const p = s.products.find(x => x.id === i.productId);
+      if (!p || !p.active || p.stock <= 0) return;   /* item SOLD OUT: tanpa stepper */
+      App._qtyHandlers['ci-' + i.productId] = dir => { App.cart.setQty(p.id, i.qty + dir); App.router.render(); };
     });
     const btn = document.getElementById('coupon-apply');
     if (btn) btn.addEventListener('click', () => {
@@ -2576,6 +2599,9 @@ App.views.checkout = (function(){
     const vendorSet = new Set(items.map(i => { const pr = s.products.find(x => x.id === i.productId); return pr && pr.vendorId; }).filter(Boolean));
     const multiNote = (st.features.multiVendor && vendorSet.size > 1)
       ? `<div class="panel mt8" style="background:var(--brand-softer);padding:10px 13px"><span class="small">🤝 Pesanan berisi produk dari <b>${vendorSet.size} mitra</b> — pengiriman &amp; penyiapan dikoordinasikan marketplace.</span></div>` : '';
+    /* item SOLD OUT / tidak tersedia → pesanan diblokir */
+    const deadItems = items.filter(i => { const pr = s.products.find(x => x.id === i.productId); return !pr || !pr.active || pr.stock < i.qty; });
+    const blocked = deadItems.length > 0 || t.subtotal <= 0;
     const fee = deliveryMethod === 'pickup' ? 0 : ((t.subtotal >= st.delivery.freeOngkirMin || (c && c.type === 'shipping' && t.subtotal >= c.minBuy)) ? 0 : st.delivery.flatFee);
     const total = t.subtotal - t.discount + fee;
     return `
@@ -2631,15 +2657,22 @@ App.views.checkout = (function(){
         <div class="panel sum-card">
           <h3 style="font-size:16px;margin-bottom:10px">Ringkasan Pesanan</h3>
           ${items.map(i => { const p = s.products.find(x => x.id === i.productId);
+            if (!p) return `<div class="sum-row" style="color:var(--danger)"><span>Produk tidak tersedia ×${i.qty} <span class="badge b-red">SOLD OUT</span></span></div>`;
+            const dead = !p.active || p.stock < i.qty;
             const up = p.promoPrice || p.price;
-            return `<div class="sum-row"><span>${p.emoji} ${U.esc(p.name)} ×${i.qty}${(p.vendorId && st.features.multiVendor) ? ` <span class="tiny muted">(${U.esc(p.vendor)})</span>` : ''}</span><b>${U.rp(up * i.qty)}</b></div>`; }).join('')}
+            return `<div class="sum-row" style="${dead ? 'color:var(--danger)' : ''}"><span>${p.emoji} ${U.esc(p.name)} ×${i.qty}${dead ? ' <span class="badge b-red">SOLD OUT</span>' : ''}${(p.vendorId && st.features.multiVendor && !dead) ? ` <span class="tiny muted">(${U.esc(p.vendor)})</span>` : ''}</span>${dead ? '' : `<b>${U.rp(up * i.qty)}</b>`}</div>`; }).join('')}
           ${multiNote}
+          ${blocked ? `<div class="panel" style="background:var(--danger-soft,#FDECEC);border:1px solid var(--danger);border-radius:10px;padding:9px 12px;margin-top:8px">
+            <b class="small" style="color:var(--danger)">🚫 Pesanan tidak dapat dibuat</b>
+            <div class="tiny muted" style="margin-top:4px">Ada produk SOLD OUT / stok tidak mencukupi di keranjang. Kembali ke <a href="#/keranjang" style="font-weight:700">Keranjang</a>, hapus produk tersebut, lalu lanjutkan.</div></div>` : ''}
           <div class="sum-row" style="margin-top:8px"><span>Subtotal</span><b>${U.rp(t.subtotal)}</b></div>
           ${t.discount ? `<div class="sum-row disc"><span>Diskon ${U.esc((c && c.code) || '')}</span><b>−${U.rp(t.discount)}</b></div>` : ''}
           <div class="sum-row"><span>Ongkir</span><span>${fee === 0 ? 'Gratis 🎉' : U.rp(fee)}</span></div>
           ${s.settings.features.loyalty ? `<p class="tiny muted">💚 Kamu mendapat ~${Math.floor(total / App.cfg.LOYALTY_DIVISOR)} poin dari pesanan ini</p>` : ''}
           <div class="sum-row tot"><span>Total bayar</span><span>${U.rp(total)}</span></div>
-          <button class="btn btn-primary btn-block mt16" id="co-submit">✅ Buat Pesanan</button>
+          ${blocked
+            ? `<button class="btn btn-primary btn-block mt16" style="opacity:.5" aria-disabled="true" onclick="App.ui.toast('Hapus produk SOLD OUT dari keranjang terlebih dahulu.','err')">🚫 Pesanan diblokir — ada produk SOLD OUT</button>`
+            : `<button class="btn btn-primary btn-block mt16" id="co-submit">✅ Buat Pesanan</button>`}
           <p class="tiny muted mt8 center">Dengan membuat pesanan kamu menyetujui ketentuan ${U.esc(st.storeName)}.</p>
         </div>
       </div>
@@ -3674,7 +3707,9 @@ App.views.adminProducts = (function(){
         <td class="num small">${U.rp(p.costPrice)}</td>
         <td class="num"><b>${U.rp(p.price)}</b></td>
         <td class="num">${p.promoPrice ? '<b style="color:var(--ok)">' + U.rp(p.promoPrice) + '</b>' : '—'}</td>
-        <td class="num"><b class="${p.stock <= 0 ? 'b-red' : p.stock <= p.minStock ? 'b-amber' : ''}" style="padding:2px 6px;border-radius:6px">${p.stock}</b><br><span class="tiny muted">min ${p.minStock}</span></td>
+        <td class="num">${p.stock <= 0
+          ? '<span class="badge b-red">SOLD OUT</span><br><span class="tiny muted">stok 0</span>'
+          : `<b class="${p.stock <= p.minStock ? 'b-amber' : ''}" style="padding:2px 6px;border-radius:6px">${p.stock}</b><br><span class="tiny muted">min ${p.minStock}</span>`}</td>
         <td>${p.active ? '<span class="badge b-green">Aktif</span>' : '<span class="badge b-gray">Nonaktif</span>'}</td>
         <td><div style="display:flex;gap:5px">
           <button class="btn btn-ghost btn-sm" title="Detail produk" onclick="App.adminProducts.detail('${p.id}')">${U.icon('search')}</button>
@@ -5350,7 +5385,7 @@ App.views.adminPos = (function(){
                 : `<div style="font-size:30px">${p.emoji}</div>`}
               <div class="small" style="font-weight:600;margin-top:4px;line-height:1.25">${U.esc(p.name)}</div>
               <div class="pc-qty">${U.rp(p.promoPrice || p.price)} / ${U.esc(p.unit)}</div>
-              <div class="pc-qty">${p.stock <= 0 ? 'habis' : 'stok ' + p.stock}</div>
+              <div class="pc-qty">${p.stock <= 0 ? '<b style="color:var(--danger)">SOLD OUT</b>' : 'stok ' + p.stock}</div>
             </button>`).join('') || '<p class="muted small">Tidak ada produk cocok.</p>'}
         </div>
       </div>

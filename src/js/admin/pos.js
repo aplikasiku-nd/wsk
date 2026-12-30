@@ -47,7 +47,7 @@ App.views.adminPos = (function(){
                 : `<div style="font-size:30px">${p.emoji}</div>`}
               <div class="small" style="font-weight:600;margin-top:4px;line-height:1.25">${U.esc(p.name)}</div>
               <div class="pc-qty">${U.rp(p.promoPrice || p.price)} / ${U.esc(p.unit)}</div>
-              <div class="pc-qty">${p.stock <= 0 ? 'habis' : 'stok ' + p.stock}</div>
+              <div class="pc-qty">${p.stock <= 0 ? '<b style="color:var(--danger)">SOLD OUT</b>' : 'stok ' + p.stock}</div>
             </button>`).join('') || '<p class="muted small">Tidak ada produk cocok.</p>'}
         </div>
       </div>

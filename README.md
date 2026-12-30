@@ -1,8 +1,8 @@
 # 🥬 AND-MKT-001 — Warung Sayur Kita
 
-**Universal Marketplace **Universal Marketplace & E-Commerce Management System** E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
+**Universal Marketplace & E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
 
-![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.7.0--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-134%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
+![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.7.1--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-147%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
 
 > Dibangun sebagai *Universal Marketplace Engine*: satu fondasi kode yang dapat **di-rebrand** menjadi 11+ jenis usaha (Warung Sembako Kita, Grosir Kita, Frozen Food Kita, dll.) tanpa membangun ulang — lihat [docs/07-reuse.md](docs/07-reuse.md).
 
@@ -19,10 +19,22 @@ python3 -m http.server 8080 --directory dist
 # buka http://localhost:8080
 ```
 
+**🌐 Cara 3: terbitkan online via GitHub Pages (otomatis)**
+
+Halaman repo di GitHub (`github.com/<user>/<repo>`) memang hanya menampilkan *source code* & README — untuk **menjalankan aplikasinya sebagai website**, aktifkan GitHub Pages (sekali saja):
+
+1. Push repo ini ke GitHub (branch `main`).
+2. Buka **Settings → Pages** pada repo.
+3. Bagian *Build and deployment* → **Source**: pilih **GitHub Actions**.
+4. Selesai — workflow `Deploy ke GitHub Pages` otomatis membangun & menerbitkan `dist/` setiap push. Aplikasi tersedia di:
+   ```
+   https://<username>.github.io/<nama-repo>/
+   ```
+
 Build ulang dari sumber modular:
 ```bash
 python3 build.py        # gabungkan src/ → dist/index.html + PWA
-node tests/formula-test.js   # 25 test formula otomatis
+node tests/formula-test.js   # 36 test formula otomatis
 ```
 
 ## 👤 Akun Demo
@@ -40,7 +52,7 @@ Checkout sebagai **tamu** juga didukung (dapat dimatikan di Pengaturan → Bisni
 ## ✨ Fitur
 
 ### 🛒 Storefront pelanggan (mobile-first)
-Katalog 65 produk • pencarian • filter kategori • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • PWA • **foto produk nyata** (bila Owner mengunggah)
+Katalog 65 produk • pencarian • filter kategori • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • PWA • **foto produk nyata** (bila Owner mengunggah) • **SOLD OUT saat stok habis — tidak bisa dipesan**
 
 ### 🏢 Dashboard pengelola
 | Modul | Sorotan |
@@ -112,4 +124,4 @@ Dikembangkan oleh **Aplikasiku.ND** — [aplikasikund.com](https://aplikasikund.
 MIT — lihat [LICENSE](LICENSE). © 2026 Aplikasiku.ND.
 
 ---
-**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.7.0-alpha.1 • Status DRAFT
+**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.7.1-alpha.1 • Status DRAFT
