@@ -455,3 +455,26 @@ Diuji dengan mock endpoint RPC Supabase (sync_save/load/info) + dua sesi browser
 | P-17 | 0 error console pada seluruh alur uji (beranda, katalog, modal, detail, keranjang, checkout, pesanan, admin) | **PASS** |
 
 **Total kumulatif: 213 skenario browser PASS (196 + 17 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## V. Daftar tanpa email (nama + No. WhatsApp + sandi) — v0.9.4-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| R-01 | Form Daftar: hanya 4 kolom (nama, No. WA, sandi, ulangi) — kolom email hilang; daftar “Siti Rahmawati” / 081377788999 / rahasia123 → akun customer dibuat (email=null), customer record ikut dibuat, langsung login | **PASS** |
+| R-02 | Keluar → Masuk via **No. WhatsApp** (081377788999) → “Selamat datang, Siti” | **PASS** |
+| R-03 | Masuk via format internasional **“+62 813-7778-8999”** → cocok (kanonisasi 62→0) | **PASS** |
+| R-04 | Masuk via **email** akun demo owner → tetap bekerja (backward compat staf/demo) | **PASS** |
+| R-05 | Akun lama dgn salt email (budi) → login via **No. HP yang tercatat di user** bekerja (hash lama tidak berubah) | **PASS** |
+| R-06 | Duplikat No. WA saat daftar → DITOLAK “Nomor WhatsApp sudah terdaftar — silakan Masuk” | **PASS** |
+| R-07 | Validasi: nama < 3 → “Nama minimal 3 karakter.”; sandi < 6 → “Kata sandi minimal 6 karakter.” | **PASS** |
+| R-08 | Profil pelanggan tanpa email: tampil No. WA + keterangan “Masuk dengan No. WhatsApp (akun tanpa email)” | **PASS** |
+| R-09 | Admin → Pengelola: tabel menampilkan “— tanpa email” + nomor; buat akun baru tanpa email (Kasir Warung, 081555123456) via form → tersimpan email=null, No. HP wajib | **PASS** |
+| R-10 | Login akun buatan admin (kasir) via No. WhatsApp → masuk sebagai kasir | **PASS** |
+| R-11 | Form admin: No. HP duplikat → DITOLAK “No. HP sudah dipakai akun lain.” (akun tidak dibuat) | **PASS** |
+| R-12 | **Reset Sandi** akun tanpa email (Siti → sandibaru99) → login via WA + sandi baru OK (salt = No. WA kanonik) | **PASS** |
+| R-13 | Kolom login satu input “Email atau No. WhatsApp” (type=text, autocomplete=username) | **PASS** |
+| R-14 | 0 error console pada seluruh alur uji (daftar, masuk × 5 variasi, profil, admin pengelola, reset sandi) | **PASS** |
+
+**Total kumulatif: 227 skenario browser PASS (213 + 14 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**

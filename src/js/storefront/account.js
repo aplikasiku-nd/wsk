@@ -13,7 +13,7 @@
         <h1>Masuk</h1>
         <p class="muted small mb8">Gunakan akunmu untuk belanja &amp; melihat pesanan.</p>
         <form id="login-form">
-          <div class="field"><label>Email</label><input class="input" type="email" id="lg-email" autocomplete="email" placeholder="nama@email.com" required></div>
+          <div class="field"><label>Email atau No. WhatsApp</label><input class="input" type="text" id="lg-email" autocomplete="username" placeholder="08xxxxxxxxxx atau nama@email.com" required></div>
           <div class="field"><label>Kata sandi</label><input class="input" type="password" id="lg-pass" autocomplete="current-password" placeholder="••••••••" required></div>
           <button class="btn btn-primary btn-block mt8" type="submit">Masuk</button>
         </form>
@@ -43,38 +43,37 @@
     return { render, after };
   })();
 
-  /* ---------- DAFTAR ---------- */
+  /* ---------- DAFTAR (v0.9.4: tanpa email — nama + No. WhatsApp + sandi) ---------- */
   App.views.register = (function(){
     function render(){
       return `
       <div class="wrap"><div class="card auth-box">
         <h1>Daftar Akun</h1>
-        <p class="muted small mb8">Gratis — kumpulkan poin &amp; riwayat pesanan.</p>
+        <p class="muted small mb8">Gratis — cukup nama, No. WhatsApp &amp; kata sandi (tanpa email).</p>
         <form id="reg-form">
-          <div class="field"><label>Nama lengkap</label><input class="input" id="rg-name" placeholder="Nama kamu" required></div>
-          <div class="field"><label>Email</label><input class="input" type="email" id="rg-email" placeholder="nama@email.com" required></div>
-          <div class="field"><label>No. WhatsApp / HP</label><input class="input" id="rg-phone" placeholder="08xxxxxxxxxx" required></div>
-          <div class="field"><label>Kata sandi (min. 6)</label><input class="input" type="password" id="rg-pass" minlength="6" required></div>
-          <div class="field"><label>Ulangi kata sandi</label><input class="input" type="password" id="rg-pass2" required></div>
+          <div class="field"><label>Nama lengkap</label><input class="input" id="rg-name" placeholder="Nama kamu" autocomplete="name" required></div>
+          <div class="field"><label>No. WhatsApp <span class="req">*</span></label><input class="input" id="rg-phone" placeholder="08xxxxxxxxxx" inputmode="tel" autocomplete="tel" required>
+            <div class="hint">Dipakai untuk <b>masuk</b> &amp; dihubungi toko — pastikan aktif di WhatsApp.</div></div>
+          <div class="field"><label>Kata sandi (min. 6)</label><input class="input" type="password" id="rg-pass" minlength="6" autocomplete="new-password" required></div>
+          <div class="field"><label>Ulangi kata sandi</label><input class="input" type="password" id="rg-pass2" autocomplete="new-password" required></div>
           <button class="btn btn-primary btn-block mt8" type="submit">Daftar</button>
         </form>
-        <p class="small center mt16">Sudah punya akun? <a href="#/masuk"><b>Masuk</b></a></p>
+        <p class="tiny muted mt8">Sudah punya akun? <a href="#/masuk"><b>Masuk</b></a> dengan No. WhatsApp-mu.</p>
+        <p class="small center muted mt8">Atau belanja tanpa akun — checkout tetap bisa sebagai tamu.</p>
       </div></div>`;
     }
     function after(){
       document.getElementById('reg-form').addEventListener('submit', async e => {
         e.preventDefault();
         const name = document.getElementById('rg-name').value.trim();
-        const email = document.getElementById('rg-email').value.trim();
         const phone = document.getElementById('rg-phone').value.trim();
         const pw = document.getElementById('rg-pass').value;
         const pw2 = document.getElementById('rg-pass2').value;
         if (name.length < 3) return App.ui.toast('Nama minimal 3 karakter.', 'err');
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return App.ui.toast('Email tidak valid.', 'err');
-        if (!/^[0-9+\-\s]{9,16}$/.test(phone)) return App.ui.toast('Nomor HP tidak valid.', 'err');
+        if (!/^[0-9+\-\s]{9,18}$/.test(phone)) return App.ui.toast('Nomor WhatsApp tidak valid.', 'err');
         if (pw.length < 6) return App.ui.toast('Kata sandi minimal 6 karakter.', 'err');
         if (pw !== pw2) return App.ui.toast('Kata sandi tidak sama.', 'err');
-        const res = await App.auth.register(name, email, phone, pw);
+        const res = await App.auth.register(name, phone, pw);   /* tanpa email (v0.9.4) */
         if (res.ok){ App.ui.toast('Akun dibuat. Selamat belanja! 🎉'); App.router.go('/'); }
         else App.ui.toast(res.msg, 'err');
       });
@@ -98,7 +97,8 @@
           <span class="avatar" style="width:56px;height:56px;font-size:22px;background:var(--brand);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800">${U.esc(me.name.trim()[0].toUpperCase())}</span>
           <div style="flex:1;min-width:200px">
             <b style="font-size:17px">${U.esc(me.name)}</b>
-            <div class="small muted">${U.esc(me.email)} • ${U.esc(me.phone || '')}</div>
+            <div class="small muted">${me.email ? U.esc(me.email) + ' • ' : ''}${U.esc(me.phone || '—')}</div>
+            ${!me.email ? '<div class="tiny muted">Masuk dengan No. WhatsApp (akun tanpa email)</div>' : ''}
             <span class="badge b-brand mt8" style="margin-top:6px">${App.cfg.ROLE_LABEL[me.role]}</span>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="App.chrome.logout()">${U.icon('logout')} Keluar</button>

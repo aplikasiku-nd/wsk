@@ -2,7 +2,7 @@
 
 **Universal Marketplace & E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
 
-![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.9.3--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-213%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
+![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.9.4--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-227%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
 
 > Dibangun sebagai *Universal Marketplace Engine*: satu fondasi kode yang dapat **di-rebrand** menjadi 11+ jenis usaha (Warung Sembako Kita, Grosir Kita, Frozen Food Kita, dll.) tanpa membangun ulang — lihat [docs/07-reuse.md](docs/07-reuse.md).
 
@@ -54,10 +54,12 @@ node tests/formula-test.js   # 36 test formula otomatis
 
 Checkout sebagai **tamu** juga didukung (dapat dimatikan di Pengaturan → Bisnis).
 
+**📱 Daftar akun pelanggan TANPA email** — cukup nama lengkap, No. WhatsApp & kata sandi (v0.9.4); masuk bisa via No. WhatsApp atau email.
+
 ## ✨ Fitur
 
 ### 🛒 Storefront pelanggan (mobile-first)
-Katalog 65 produk • pencarian • filter kategori • **menu paketan serba harga** (sesuai harga / kurasi manual / bayar seikhlasnya — pelanggan ketik harga sendiri) • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • **PWA bisa diinstal** • **foto produk & gambar kategori nyata** (bila Owner mengunggah) • **emoji picker 138 pilihan** di form admin • **SOLD OUT saat stok habis — tidak bisa dipesan**
+Katalog 65 produk • pencarian • filter kategori • **menu paketan serba harga** (sesuai harga / kurasi manual / bayar seikhlasnya — pelanggan ketik harga sendiri) • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • **PWA bisa diinstal** • **foto produk & gambar kategori nyata** (bila Owner mengunggah) • **emoji picker 138 pilihan** di form admin • **daftar akun tanpa email (nama + No. WA + sandi)** • **SOLD OUT saat stok habis — tidak bisa dipesan**
 
 ### 🏢 Dashboard pengelola
 | Modul | Sorotan |

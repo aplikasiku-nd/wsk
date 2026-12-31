@@ -2,6 +2,16 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.9.4-alpha.1] — 2026-12-31
+
+### Changed — Daftar akun pelanggan TANPA email: cukup nama lengkap, No. WhatsApp, kata sandi (permintaan Owner)
+- **Form Daftar (`#/daftar`) dipersingkat**: hanya **Nama lengkap + No. WhatsApp + Kata sandi (+ ulangi)** — kolom email **dihapus**; nomor WhatsApp otomatis jadi identitas untuk masuk & dihubungi toko
+- **Masuk (`#/masuk`) via Email ATAU No. WhatsApp** — satu kolom "Email atau No. WhatsApp": pelanggan baru cukup nomor WA-nya; akun staf/demo tetap bisa via email. Nomor dikenali dalam format apa pun (08…, 62…, +62 dengan spasi/strip)
+- **Keamanan sandi tetap ter-hash** (SHA-256); akun tanpa email memakai No. WA kanonik sebagai salt — akun lama (via email) tidak berubah dan tetap bisa masuk via nomor HP yang tercatat
+- **Anti-duplikat**: No. WhatsApp unik antar akun (format 08…/62…/+62… dianggap sama saat dicek); pesan jelas "Nomor WhatsApp sudah terdaftar — silakan Masuk"
+- **Admin → Pengelola**: email kini **opsional** (No. HP/WA wajib & unik); tabel/detail menampilkan "— tanpa email" untuk akun WA-only; **Reset Sandi** bekerja untuk akun tanpa email (salt otomatis No. WA)
+- Profil pelanggan menampilkan keterangan "Masuk dengan No. WhatsApp (akun tanpa email)"; data pelanggan lama tidak berubah sama sekali
+
 ## [0.9.3-alpha.1] — 2026-12-31
 
 ### Added — Paket Bayar Seikhlasnya: pelanggan menentukan harga sendiri (permintaan Owner)

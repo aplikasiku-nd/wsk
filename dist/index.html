@@ -958,7 +958,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.9.3-alpha.1',
+  VERSION: 'v0.9.4-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -1478,38 +1478,63 @@ App.seed = (function(){
 
 
 // ===== src/js/core/auth.js =====
-/* auth.js — sesi, RBAC, audit log, notifikasi (deny-by-default) */
+/* auth.js — sesi, RBAC, audit log, notifikasi (deny-by-default).
+   v0.9.4: pelanggan daftar TANPA email — cukup nama, No. WhatsApp, sandi;
+   masuk bisa via email (akun staf/demo) ATAU No. WhatsApp (pelanggan). */
 App.auth = (function(){
   const S = () => App.db.state;
   const user = () => { const s = S(); if (!s.session.userId) return null; return s.users.find(u => u.id === s.session.userId) || null; };
   const role = () => { const u = user(); return u ? u.role : 'guest'; };
 
-  async function login(email, password){
+  /* nomor HP kanonik utk pencocokan: hanya digit; awalan 62 → 0
+     (08123456789 == 628123456789 == +62 812-3456-789) */
+  function canonPhone(p){
+    const d = String(p || '').replace(/[^0-9]/g, '');
+    return d.startsWith('62') && d.length > 10 ? '0' + d.slice(2) : d;
+  }
+  /* salt hash sandi: email (akun lama/staf) atau No. WA kanonik (pelanggan v0.9.4) */
+  function pwSalt(u){
+    return u.email ? u.email.toLowerCase() : canonPhone(u.phone);
+  }
+  const phoneTaken = (phone, exceptId) =>
+    S().users.some(x => x.id !== exceptId && x.phone && canonPhone(x.phone) === canonPhone(phone) && canonPhone(phone).length >= 9);
+
+  async function login(identifier, password){
     const s = S();
-    const u = s.users.find(x => x.email.toLowerCase() === email.toLowerCase().trim());
-    if (!u) return { ok: false, msg: 'Email tidak ditemukan.' };
+    const idRaw = String(identifier || '').trim();
+    const canon = canonPhone(idRaw);
+    const u = s.users.find(x =>
+      (x.email && x.email.toLowerCase() === idRaw.toLowerCase()) ||
+      (x.phone && canon.length >= 9 && canonPhone(x.phone) === canon));
+    if (!u) return { ok: false, msg: 'Email / No. WhatsApp tidak ditemukan.' };
     if (!u.active) return { ok: false, msg: 'Akun dinonaktifkan. Hubungi admin.' };
-    const hash = await App.util.sha256(password + ':' + u.email.toLowerCase());
+    const hash = await App.util.sha256(password + ':' + pwSalt(u));
     if (hash !== u.pwHash) return { ok: false, msg: 'Kata sandi salah.' };
     s.session.userId = u.id;
     audit('login', `Login: ${u.name} (${u.role})`);
     App.db.save();
     return { ok: true, user: u };
   }
-  async function register(name, email, phone, password){
+  /* register pelanggan (v0.9.4): email OPSIONAL — utama: nama, No. WA, sandi */
+  async function register(name, phone, password, email=null){
     const s = S();
-    if (s.users.some(x => x.email.toLowerCase() === email.toLowerCase())) return { ok: false, msg: 'Email sudah terdaftar.' };
+    if (!name || name.trim().length < 3) return { ok: false, msg: 'Nama minimal 3 karakter.' };
+    if (canonPhone(phone).length < 9 || canonPhone(phone).length > 16) return { ok: false, msg: 'Nomor WhatsApp tidak valid (9–16 digit).' };
+    if (phoneTaken(phone)) return { ok: false, msg: 'Nomor WhatsApp sudah terdaftar — silakan Masuk, atau daftar dengan nomor lain.' };
+    if (password.length < 6) return { ok: false, msg: 'Kata sandi minimal 6 karakter.' };
+    const emailClean = email ? email.trim().toLowerCase() : null;
+    if (emailClean && s.users.some(x => x.email && x.email.toLowerCase() === emailClean)) return { ok: false, msg: 'Email sudah terdaftar.' };
     const id = App.util.uid();
-    const u = { id, name: name.trim(), email: email.trim(), phone: phone.trim(), role: 'customer', active: true,
-      createdAt: new Date().toISOString(), pwHash: await App.util.sha256(password + ':' + email.toLowerCase()) };
+    const u = { id, name: name.trim(), email: emailClean, phone: phone.trim(), role: 'customer', active: true,
+      createdAt: new Date().toISOString(), pwHash: await App.util.sha256(password + ':' + (emailClean || canonPhone(phone))) };
     s.users.push(u);
     s.session.userId = u.id;
     if (!s.customers.some(c => c.userId === u.id)){
-      s.customers.push({ id: App.util.uid(), userId: u.id, name: u.name, phone: u.phone, email: u.email,
+      s.customers.push({ id: App.util.uid(), userId: u.id, name: u.name, phone: u.phone, email: emailClean,
         address: '', createdAt: new Date().toISOString(), points: 0, orders: 0, spend: 0 });
     }
     notify(u.id, 'Selamat datang! 🎉', 'Akun kamu berhasil dibuat. Selamat belanja!');
-    audit('register', `Registrasi pelanggan baru: ${u.email}`);
+    audit('register', `Registrasi pelanggan baru: ${u.name} (${u.email || 'WA ' + u.phone})`);
     App.db.save();
     return { ok: true, user: u };
   }
@@ -1551,7 +1576,7 @@ App.auth = (function(){
     S().notifications.forEach(n => { if ((n.forRole === 'admin' && isAdmin()) || (u && n.forUser === u.id)) n.read = true; });
     App.db.save();
   }
-  return { user, role, login, register, logout, isAdmin, can, audit, notify, myNotifs, unreadCount, markAllRead };
+  return { user, role, login, register, logout, isAdmin, can, audit, notify, myNotifs, unreadCount, markAllRead, canonPhone, pwSalt, phoneTaken };
 })();
 
 
@@ -3576,7 +3601,7 @@ App.storefront.doConfirmPay = function(orderNo){
         <h1>Masuk</h1>
         <p class="muted small mb8">Gunakan akunmu untuk belanja &amp; melihat pesanan.</p>
         <form id="login-form">
-          <div class="field"><label>Email</label><input class="input" type="email" id="lg-email" autocomplete="email" placeholder="nama@email.com" required></div>
+          <div class="field"><label>Email atau No. WhatsApp</label><input class="input" type="text" id="lg-email" autocomplete="username" placeholder="08xxxxxxxxxx atau nama@email.com" required></div>
           <div class="field"><label>Kata sandi</label><input class="input" type="password" id="lg-pass" autocomplete="current-password" placeholder="••••••••" required></div>
           <button class="btn btn-primary btn-block mt8" type="submit">Masuk</button>
         </form>
@@ -3606,38 +3631,37 @@ App.storefront.doConfirmPay = function(orderNo){
     return { render, after };
   })();
 
-  /* ---------- DAFTAR ---------- */
+  /* ---------- DAFTAR (v0.9.4: tanpa email — nama + No. WhatsApp + sandi) ---------- */
   App.views.register = (function(){
     function render(){
       return `
       <div class="wrap"><div class="card auth-box">
         <h1>Daftar Akun</h1>
-        <p class="muted small mb8">Gratis — kumpulkan poin &amp; riwayat pesanan.</p>
+        <p class="muted small mb8">Gratis — cukup nama, No. WhatsApp &amp; kata sandi (tanpa email).</p>
         <form id="reg-form">
-          <div class="field"><label>Nama lengkap</label><input class="input" id="rg-name" placeholder="Nama kamu" required></div>
-          <div class="field"><label>Email</label><input class="input" type="email" id="rg-email" placeholder="nama@email.com" required></div>
-          <div class="field"><label>No. WhatsApp / HP</label><input class="input" id="rg-phone" placeholder="08xxxxxxxxxx" required></div>
-          <div class="field"><label>Kata sandi (min. 6)</label><input class="input" type="password" id="rg-pass" minlength="6" required></div>
-          <div class="field"><label>Ulangi kata sandi</label><input class="input" type="password" id="rg-pass2" required></div>
+          <div class="field"><label>Nama lengkap</label><input class="input" id="rg-name" placeholder="Nama kamu" autocomplete="name" required></div>
+          <div class="field"><label>No. WhatsApp <span class="req">*</span></label><input class="input" id="rg-phone" placeholder="08xxxxxxxxxx" inputmode="tel" autocomplete="tel" required>
+            <div class="hint">Dipakai untuk <b>masuk</b> &amp; dihubungi toko — pastikan aktif di WhatsApp.</div></div>
+          <div class="field"><label>Kata sandi (min. 6)</label><input class="input" type="password" id="rg-pass" minlength="6" autocomplete="new-password" required></div>
+          <div class="field"><label>Ulangi kata sandi</label><input class="input" type="password" id="rg-pass2" autocomplete="new-password" required></div>
           <button class="btn btn-primary btn-block mt8" type="submit">Daftar</button>
         </form>
-        <p class="small center mt16">Sudah punya akun? <a href="#/masuk"><b>Masuk</b></a></p>
+        <p class="tiny muted mt8">Sudah punya akun? <a href="#/masuk"><b>Masuk</b></a> dengan No. WhatsApp-mu.</p>
+        <p class="small center muted mt8">Atau belanja tanpa akun — checkout tetap bisa sebagai tamu.</p>
       </div></div>`;
     }
     function after(){
       document.getElementById('reg-form').addEventListener('submit', async e => {
         e.preventDefault();
         const name = document.getElementById('rg-name').value.trim();
-        const email = document.getElementById('rg-email').value.trim();
         const phone = document.getElementById('rg-phone').value.trim();
         const pw = document.getElementById('rg-pass').value;
         const pw2 = document.getElementById('rg-pass2').value;
         if (name.length < 3) return App.ui.toast('Nama minimal 3 karakter.', 'err');
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return App.ui.toast('Email tidak valid.', 'err');
-        if (!/^[0-9+\-\s]{9,16}$/.test(phone)) return App.ui.toast('Nomor HP tidak valid.', 'err');
+        if (!/^[0-9+\-\s]{9,18}$/.test(phone)) return App.ui.toast('Nomor WhatsApp tidak valid.', 'err');
         if (pw.length < 6) return App.ui.toast('Kata sandi minimal 6 karakter.', 'err');
         if (pw !== pw2) return App.ui.toast('Kata sandi tidak sama.', 'err');
-        const res = await App.auth.register(name, email, phone, pw);
+        const res = await App.auth.register(name, phone, pw);   /* tanpa email (v0.9.4) */
         if (res.ok){ App.ui.toast('Akun dibuat. Selamat belanja! 🎉'); App.router.go('/'); }
         else App.ui.toast(res.msg, 'err');
       });
@@ -3661,7 +3685,8 @@ App.storefront.doConfirmPay = function(orderNo){
           <span class="avatar" style="width:56px;height:56px;font-size:22px;background:var(--brand);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800">${U.esc(me.name.trim()[0].toUpperCase())}</span>
           <div style="flex:1;min-width:200px">
             <b style="font-size:17px">${U.esc(me.name)}</b>
-            <div class="small muted">${U.esc(me.email)} • ${U.esc(me.phone || '')}</div>
+            <div class="small muted">${me.email ? U.esc(me.email) + ' • ' : ''}${U.esc(me.phone || '—')}</div>
+            ${!me.email ? '<div class="tiny muted">Masuk dengan No. WhatsApp (akun tanpa email)</div>' : ''}
             <span class="badge b-brand mt8" style="margin-top:6px">${App.cfg.ROLE_LABEL[me.role]}</span>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="App.chrome.logout()">${U.icon('logout')} Keluar</button>
@@ -6076,7 +6101,7 @@ App.views.adminUsers = (function(){
     const me = App.auth.user();
     let list = [...s.users];
     if (roleFilter !== 'all') list = list.filter(u => u.role === roleFilter);
-    if (q) list = list.filter(u => (u.name + ' ' + u.email + ' ' + (u.phone || '')).toLowerCase().includes(q.toLowerCase()));
+    if (q) list = list.filter(u => (u.name + ' ' + (u.email || '') + ' ' + (u.phone || '')).toLowerCase().includes(q.toLowerCase()));
     const roles = ['owner', 'admin', 'kasir', 'gudang'];
     return `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
@@ -6105,7 +6130,7 @@ App.views.adminUsers = (function(){
       <tbody>
       ${list.map(u => `<tr style="${u.active ? '' : 'opacity:.55'}">
         <td><b>${U.esc(u.name)}</b>${u.id === me.id ? ' <span class="badge b-brand">Anda</span>' : ''}</td>
-        <td class="small">${U.esc(u.email)}<br><span class="tiny muted">${U.esc(u.phone || '—')}</span></td>
+        <td class="small">${u.email ? U.esc(u.email) : '<span class="tiny muted">— tanpa email</span>'}<br><span class="tiny muted">${U.esc(u.phone || '—')}</span></td>
         <td><span class="badge ${u.role === 'owner' ? 'b-brand' : u.role === 'customer' ? 'b-gray' : 'b-green'}">${App.cfg.ROLE_LABEL[u.role] || u.role}</span></td>
         <td>${u.active ? '<span class="badge b-green">Aktif</span>' : '<span class="badge b-red">Nonaktif</span>'}</td>
         <td class="small">${U.dtShort(u.createdAt)}</td>
@@ -6127,9 +6152,10 @@ App.views.adminUsers = (function(){
       <div class="field"><label>Nama lengkap <span class="req">*</span></label>
         <input class="input" id="us-name" value="${u ? U.esc(u.name) : ''}" placeholder="Nama pengelola"></div>
       <div class="frow">
-        <div class="field"><label>Email <span class="req">*</span></label>
-          <input class="input" type="email" id="us-email" value="${u ? U.esc(u.email) : ''}" placeholder="nama@toko.id"></div>
-        <div class="field"><label>No. HP</label>
+        <div class="field"><label>Email <span class="tiny muted">(opsional)</span></label>
+          <input class="input" type="email" id="us-email" value="${u && u.email ? U.esc(u.email) : ''}" placeholder="nama@toko.id (boleh kosong)">
+          <div class="hint">Tanpa email: akun masuk dengan No. WhatsApp (v0.9.4).</div></div>
+        <div class="field"><label>No. HP / WhatsApp <span class="req">*</span></label>
           <input class="input" id="us-phone" value="${u ? U.esc(u.phone || '') : ''}" placeholder="08xxxxxxxxxx"></div>
       </div>
       <div class="frow">
@@ -6152,26 +6178,29 @@ App.views.adminUsers = (function(){
     const s = App.db.state;
     const g = x => document.getElementById(x);
     const name = g('us-name').value.trim();
-    const email = g('us-email').value.trim().toLowerCase();
+    const email = g('us-email').value.trim().toLowerCase() || null;   /* opsional (v0.9.4) */
     const phone = g('us-phone').value.trim();
     const role = g('us-role').value;
     const pass = g('us-pass').value;
     if (name.length < 3) return App.ui.toast('Nama minimal 3 karakter.', 'err');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return App.ui.toast('Email tidak valid.', 'err');
-    if (s.users.some(x => x.email.toLowerCase() === email && x.id !== id)) return App.ui.toast('Email sudah dipakai akun lain.', 'err');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return App.ui.toast('Email tidak valid.', 'err');
+    if (App.auth.canonPhone(phone).length < 9) return App.ui.toast('No. HP/WhatsApp wajib diisi (9–16 digit).', 'err');
+    if (email && s.users.some(x => x.email && x.email.toLowerCase() === email && x.id !== id)) return App.ui.toast('Email sudah dipakai akun lain.', 'err');
+    if (App.auth.phoneTaken(phone, id)) return App.ui.toast('No. HP sudah dipakai akun lain.', 'err');
     if (pass && pass.length < 6) return App.ui.toast('Sandi minimal 6 karakter.', 'err');
+    const salt = email || App.auth.canonPhone(phone);
     if (id){
       const u = s.users.find(x => x.id === id);
       const me = App.auth.user();
       if (u.id === me.id && role !== 'owner') return App.ui.toast('Role akun Anda sendiri tidak boleh diturunkan.', 'err');
       u.name = name; u.email = email; u.phone = phone; u.role = role;
       if (g('us-active')) u.active = g('us-active').checked;
-      if (pass) u.pwHash = await U.sha256(pass + ':' + email);
+      if (pass) u.pwHash = await U.sha256(pass + ':' + salt);
       App.auth.audit('user_update', `Pengelola diperbarui: ${name} (${App.cfg.ROLE_LABEL[role]})`);
     } else {
       if (!pass) return App.ui.toast('Sandi wajib untuk pengelola baru.', 'err');
       s.users.push({ id: U.uid(), name, email, phone, role, active: true,
-        createdAt: new Date().toISOString(), pwHash: await U.sha256(pass + ':' + email) });
+        createdAt: new Date().toISOString(), pwHash: await U.sha256(pass + ':' + salt) });
       App.auth.audit('user_create', `Pengelola baru: ${name} (${App.cfg.ROLE_LABEL[role]})`);
     }
     App.db.save();
@@ -6210,7 +6239,7 @@ App.views.adminUsers = (function(){
     const u = App.db.state.users.find(x => x.id === id);
     const pw = document.getElementById('rpw').value;
     if (pw.length < 6) return App.ui.toast('Sandi minimal 6 karakter.', 'err');
-    u.pwHash = await U.sha256(pw + ':' + u.email.toLowerCase());
+    u.pwHash = await U.sha256(pw + ':' + App.auth.pwSalt(u));   /* email ATAU No. WA utk akun tanpa email (v0.9.4) */
     App.auth.audit('user_resetpw', `Reset sandi: ${u.name}`);
     App.db.save();
     App.ui.close();
@@ -6237,7 +6266,7 @@ App.views.adminUsers = (function(){
       </div>
       <div class="pd-specs">
         <div class="sp"><div class="l">Nama</div><div class="v">${U.esc(u.name)}</div></div>
-        <div class="sp"><div class="l">Email</div><div class="v">${U.esc(u.email)}</div></div>
+        <div class="sp"><div class="l">Email</div><div class="v">${u.email ? U.esc(u.email) : '— (login via No. WA)'}</div></div>
         <div class="sp"><div class="l">No. HP</div><div class="v">${U.esc(u.phone || '—')}</div></div>
         <div class="sp"><div class="l">Dibuat</div><div class="v">${U.dt(u.createdAt)}</div></div>
         ${vendor ? `<div class="sp"><div class="l">Toko vendor</div><div class="v">${U.esc(vendor.name)} (komisi ${vendor.commissionRate}%)</div></div>` : ''}
@@ -6267,7 +6296,7 @@ App.views.adminUsers = (function(){
       if (owners.length <= 1) return App.ui.toast('Minimal harus ada satu Owner aktif.', 'err');
     }
     const ok = await App.ui.confirm({ title: 'Hapus akun?', danger: true,
-      message: `Akun <b>${U.esc(u.name)}</b> (${U.esc(u.email)}) akan dihapus permanen — pengguna tidak bisa masuk lagi.${u.role === 'owner' ? '<br><br>⚠️ Ini akun Owner — pastikan ada Owner lain yang aktif.' : ''}`,
+      message: `Akun <b>${U.esc(u.name)}</b> (${U.esc(u.email || u.phone)}) akan dihapus permanen — pengguna tidak bisa masuk lagi.${u.role === 'owner' ? '<br><br>⚠️ Ini akun Owner — pastikan ada Owner lain yang aktif.' : ''}`,
       okLabel: 'Ya, hapus' });
     if (!ok) return;
     s.users = s.users.filter(x => x.id !== id);
@@ -6294,7 +6323,7 @@ App.views.adminUsers = (function(){
   function exportCsv(){
     const s = App.db.state;
     const rows = [['Nama', 'Email', 'HP', 'Role', 'Status', 'Dibuat']];
-    for (const u of s.users) rows.push([u.name, u.email, u.phone || '', App.cfg.ROLE_LABEL[u.role] || u.role, u.active ? 'aktif' : 'nonaktif', u.createdAt]);
+    for (const u of s.users) rows.push([u.name, u.email || '', u.phone || '', App.cfg.ROLE_LABEL[u.role] || u.role, u.active ? 'aktif' : 'nonaktif', u.createdAt]);
     U.downloadFile('pengelola-and-mkt-001.csv', U.toCsv(rows), 'text/csv;charset=utf-8');
     App.auth.audit('export', 'Ekspor CSV daftar pengelola');
     App.ui.toast('CSV pengelola diunduh.');

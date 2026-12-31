@@ -1,7 +1,9 @@
 # Panduan Pelanggan — Warung Sayur Kita (demo)
 
 ## Mulai belanja
-Tanpa perlu login kamu sudah bisa melihat katalog dan memesan. Masuk (`#/masuk`) bila ingin riwayat pesanan, wishlist permanen, dan poin loyalti. Akun demo pelanggan: `budi@contoh.id` / `sayur123`.
+Tanpa perlu login kamu sudah bisa melihat katalog dan memesan. Masuk (`#/masuk`) bila ingin riwayat pesanan, wishlist permanen, dan poin loyalti.
+
+**Daftar akun gratis TANPA email** (`#/daftar`, v0.9.4) — cukup 3 hal: **nama lengkap**, **No. WhatsApp**, dan **kata sandi** (min. 6). Nomor WhatsApp-mu otomatis jadi identitas untuk **Masuk** — satu kolom "Email atau No. WhatsApp" (akun lama/staf tetap bisa via email; nomor boleh format 08…, 62…, atau +62 dengan spasi/strip). Akun demo pelanggan: `budi@contoh.id` / `sayur123`.
 
 ## Alur belanja
 1. **Cari produk** — ketik di kolom pencarian atas (mis. "sayur", "beras") atau pilih kategori. Kategori bisa tampil dengan **gambar asli** (bila toko mengunggah) atau emoji.

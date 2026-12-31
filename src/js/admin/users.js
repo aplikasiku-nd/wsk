@@ -9,7 +9,7 @@ App.views.adminUsers = (function(){
     const me = App.auth.user();
     let list = [...s.users];
     if (roleFilter !== 'all') list = list.filter(u => u.role === roleFilter);
-    if (q) list = list.filter(u => (u.name + ' ' + u.email + ' ' + (u.phone || '')).toLowerCase().includes(q.toLowerCase()));
+    if (q) list = list.filter(u => (u.name + ' ' + (u.email || '') + ' ' + (u.phone || '')).toLowerCase().includes(q.toLowerCase()));
     const roles = ['owner', 'admin', 'kasir', 'gudang'];
     return `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
@@ -38,7 +38,7 @@ App.views.adminUsers = (function(){
       <tbody>
       ${list.map(u => `<tr style="${u.active ? '' : 'opacity:.55'}">
         <td><b>${U.esc(u.name)}</b>${u.id === me.id ? ' <span class="badge b-brand">Anda</span>' : ''}</td>
-        <td class="small">${U.esc(u.email)}<br><span class="tiny muted">${U.esc(u.phone || '—')}</span></td>
+        <td class="small">${u.email ? U.esc(u.email) : '<span class="tiny muted">— tanpa email</span>'}<br><span class="tiny muted">${U.esc(u.phone || '—')}</span></td>
         <td><span class="badge ${u.role === 'owner' ? 'b-brand' : u.role === 'customer' ? 'b-gray' : 'b-green'}">${App.cfg.ROLE_LABEL[u.role] || u.role}</span></td>
         <td>${u.active ? '<span class="badge b-green">Aktif</span>' : '<span class="badge b-red">Nonaktif</span>'}</td>
         <td class="small">${U.dtShort(u.createdAt)}</td>
@@ -60,9 +60,10 @@ App.views.adminUsers = (function(){
       <div class="field"><label>Nama lengkap <span class="req">*</span></label>
         <input class="input" id="us-name" value="${u ? U.esc(u.name) : ''}" placeholder="Nama pengelola"></div>
       <div class="frow">
-        <div class="field"><label>Email <span class="req">*</span></label>
-          <input class="input" type="email" id="us-email" value="${u ? U.esc(u.email) : ''}" placeholder="nama@toko.id"></div>
-        <div class="field"><label>No. HP</label>
+        <div class="field"><label>Email <span class="tiny muted">(opsional)</span></label>
+          <input class="input" type="email" id="us-email" value="${u && u.email ? U.esc(u.email) : ''}" placeholder="nama@toko.id (boleh kosong)">
+          <div class="hint">Tanpa email: akun masuk dengan No. WhatsApp (v0.9.4).</div></div>
+        <div class="field"><label>No. HP / WhatsApp <span class="req">*</span></label>
           <input class="input" id="us-phone" value="${u ? U.esc(u.phone || '') : ''}" placeholder="08xxxxxxxxxx"></div>
       </div>
       <div class="frow">
@@ -85,26 +86,29 @@ App.views.adminUsers = (function(){
     const s = App.db.state;
     const g = x => document.getElementById(x);
     const name = g('us-name').value.trim();
-    const email = g('us-email').value.trim().toLowerCase();
+    const email = g('us-email').value.trim().toLowerCase() || null;   /* opsional (v0.9.4) */
     const phone = g('us-phone').value.trim();
     const role = g('us-role').value;
     const pass = g('us-pass').value;
     if (name.length < 3) return App.ui.toast('Nama minimal 3 karakter.', 'err');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return App.ui.toast('Email tidak valid.', 'err');
-    if (s.users.some(x => x.email.toLowerCase() === email && x.id !== id)) return App.ui.toast('Email sudah dipakai akun lain.', 'err');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return App.ui.toast('Email tidak valid.', 'err');
+    if (App.auth.canonPhone(phone).length < 9) return App.ui.toast('No. HP/WhatsApp wajib diisi (9–16 digit).', 'err');
+    if (email && s.users.some(x => x.email && x.email.toLowerCase() === email && x.id !== id)) return App.ui.toast('Email sudah dipakai akun lain.', 'err');
+    if (App.auth.phoneTaken(phone, id)) return App.ui.toast('No. HP sudah dipakai akun lain.', 'err');
     if (pass && pass.length < 6) return App.ui.toast('Sandi minimal 6 karakter.', 'err');
+    const salt = email || App.auth.canonPhone(phone);
     if (id){
       const u = s.users.find(x => x.id === id);
       const me = App.auth.user();
       if (u.id === me.id && role !== 'owner') return App.ui.toast('Role akun Anda sendiri tidak boleh diturunkan.', 'err');
       u.name = name; u.email = email; u.phone = phone; u.role = role;
       if (g('us-active')) u.active = g('us-active').checked;
-      if (pass) u.pwHash = await U.sha256(pass + ':' + email);
+      if (pass) u.pwHash = await U.sha256(pass + ':' + salt);
       App.auth.audit('user_update', `Pengelola diperbarui: ${name} (${App.cfg.ROLE_LABEL[role]})`);
     } else {
       if (!pass) return App.ui.toast('Sandi wajib untuk pengelola baru.', 'err');
       s.users.push({ id: U.uid(), name, email, phone, role, active: true,
-        createdAt: new Date().toISOString(), pwHash: await U.sha256(pass + ':' + email) });
+        createdAt: new Date().toISOString(), pwHash: await U.sha256(pass + ':' + salt) });
       App.auth.audit('user_create', `Pengelola baru: ${name} (${App.cfg.ROLE_LABEL[role]})`);
     }
     App.db.save();
@@ -143,7 +147,7 @@ App.views.adminUsers = (function(){
     const u = App.db.state.users.find(x => x.id === id);
     const pw = document.getElementById('rpw').value;
     if (pw.length < 6) return App.ui.toast('Sandi minimal 6 karakter.', 'err');
-    u.pwHash = await U.sha256(pw + ':' + u.email.toLowerCase());
+    u.pwHash = await U.sha256(pw + ':' + App.auth.pwSalt(u));   /* email ATAU No. WA utk akun tanpa email (v0.9.4) */
     App.auth.audit('user_resetpw', `Reset sandi: ${u.name}`);
     App.db.save();
     App.ui.close();
@@ -170,7 +174,7 @@ App.views.adminUsers = (function(){
       </div>
       <div class="pd-specs">
         <div class="sp"><div class="l">Nama</div><div class="v">${U.esc(u.name)}</div></div>
-        <div class="sp"><div class="l">Email</div><div class="v">${U.esc(u.email)}</div></div>
+        <div class="sp"><div class="l">Email</div><div class="v">${u.email ? U.esc(u.email) : '— (login via No. WA)'}</div></div>
         <div class="sp"><div class="l">No. HP</div><div class="v">${U.esc(u.phone || '—')}</div></div>
         <div class="sp"><div class="l">Dibuat</div><div class="v">${U.dt(u.createdAt)}</div></div>
         ${vendor ? `<div class="sp"><div class="l">Toko vendor</div><div class="v">${U.esc(vendor.name)} (komisi ${vendor.commissionRate}%)</div></div>` : ''}
@@ -200,7 +204,7 @@ App.views.adminUsers = (function(){
       if (owners.length <= 1) return App.ui.toast('Minimal harus ada satu Owner aktif.', 'err');
     }
     const ok = await App.ui.confirm({ title: 'Hapus akun?', danger: true,
-      message: `Akun <b>${U.esc(u.name)}</b> (${U.esc(u.email)}) akan dihapus permanen — pengguna tidak bisa masuk lagi.${u.role === 'owner' ? '<br><br>⚠️ Ini akun Owner — pastikan ada Owner lain yang aktif.' : ''}`,
+      message: `Akun <b>${U.esc(u.name)}</b> (${U.esc(u.email || u.phone)}) akan dihapus permanen — pengguna tidak bisa masuk lagi.${u.role === 'owner' ? '<br><br>⚠️ Ini akun Owner — pastikan ada Owner lain yang aktif.' : ''}`,
       okLabel: 'Ya, hapus' });
     if (!ok) return;
     s.users = s.users.filter(x => x.id !== id);
@@ -227,7 +231,7 @@ App.views.adminUsers = (function(){
   function exportCsv(){
     const s = App.db.state;
     const rows = [['Nama', 'Email', 'HP', 'Role', 'Status', 'Dibuat']];
-    for (const u of s.users) rows.push([u.name, u.email, u.phone || '', App.cfg.ROLE_LABEL[u.role] || u.role, u.active ? 'aktif' : 'nonaktif', u.createdAt]);
+    for (const u of s.users) rows.push([u.name, u.email || '', u.phone || '', App.cfg.ROLE_LABEL[u.role] || u.role, u.active ? 'aktif' : 'nonaktif', u.createdAt]);
     U.downloadFile('pengelola-and-mkt-001.csv', U.toCsv(rows), 'text/csv;charset=utf-8');
     App.auth.audit('export', 'Ekspor CSV daftar pengelola');
     App.ui.toast('CSV pengelola diunduh.');
