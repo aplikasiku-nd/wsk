@@ -66,6 +66,7 @@ Tambah pengelola (nama/HP-WA/role/sandi — **email opsional** sejak v0.9.4: aku
 
 ## Kelola Kategori & Ubah Cepat (Produk)
 - **📂 Kelola Kategori**: tambah/edit/rename kategori (nama + emoji); hapus hanya bila kosong dari produk.
+- **Ceklis aktif/nonaktif per kategori (v0.9.6)**: form kategori punya ceklis **"Kategori aktif"**; tabelnya punya kolom Status + tombol cepat **⏸/▶**. Nonaktif = kategori + seluruh produknya **tidak muncul di website** (beranda, katalog, pencarian, detail, wishlist; item di keranjang pelanggan ditandai tidak tersedia dan checkout diblokir). Admin & POS tetap melihat semua produk (badge "disembunyikan" menandai kategori nonaktif) — aktifkan kembali kapan pun.
 - **Gambar kategori (v0.9.2)**: di form kategori ada **Unggah Gambar** (PNG/JPG/WebP/GIF/SVG, maks 5 MB, otomatis diperkecil) — gambar asli menggantikan emoji di kartu kategori beranda & chip katalog; emoji tetap jadi fallback bila gambar dihapus. Kategori bergambar diberi badge 🖼️ di daftar.
 - **⚡ Ubah Cepat**: ubah stok, harga jual, dan promo sekaligus — perubahan stok otomatis tercatat sebagai mutasi penyesuaian.
 

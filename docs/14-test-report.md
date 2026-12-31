@@ -478,3 +478,42 @@ Diuji dengan mock endpoint RPC Supabase (sync_save/load/info) + dua sesi browser
 | R-14 | 0 error console pada seluruh alur uji (daftar, masuk × 5 variasi, profil, admin pengelola, reset sandi) | **PASS** |
 
 **Total kumulatif: 227 skenario browser PASS (213 + 14 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## W. Akun demo dihapus dari halaman pelanggan + noscript informatif — v0.9.5-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| D-01 | Halaman Masuk: blok “Akun demo (owner@… / budi@… / sayur123)” TIDAK lagi tampil — dicek via DOM (`.demo-cred` hilang) + snapshot a11y kosong dari “sayur123/owner@/budi@” | **PASS** |
+| D-02 | Halaman Masuk tetap fungsional: kolom “Email atau No. WhatsApp”, kata sandi, tautan “Daftar gratis”, catatan tamu — semua tampil rapi | **PASS** |
+| D-03 | Halaman Daftar & Bantuan: bebas kredensial demo (snapshot dicek — kosong) | **PASS** |
+| D-04 | Situs produksi `aplikasiku-nd.github.io/wsk/#/masuk` diverifikasi: blok akun demo masih ada pada v0.9.4 (sebelum fix) → perlu deploy v0.9.5 | **PASS** (temuan) |
+| D-05 | `<noscript>` baru: kartu nama toko + deskripsi + kontak + instruksi aktifkan JavaScript (sebelumnya hanya 1 kalimat polos — yang membuat asisten AI menganggap halaman tak dapat diakses) | **PASS** |
+| D-06 | Meta SEO: `robots`, `og:title`, `og:description`, `og:type` terpasang di `<head>` dist | **PASS** |
+| D-07 | Test formula F-09 deterministik (tanggal UTC tetap): 38 PASS 0 FAIL (sebelumnya 1 FAIL palsu lintas pergantian hari zona waktu) | **PASS** |
+| D-08 | 0 error console pada halaman Masuk/Daftar/Bantuan setelah perubahan | **PASS** |
+
+**Total kumulatif: 235 skenario browser PASS (227 + 8 baru) + 38 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## X. Kategori aktif/nonaktif (ceklis pengatur tampilan) — v0.9.6-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| C-01 | Tabel Kelola Kategori: kolom Status (Aktif/Nonaktif) + tombol cepat ⏸/▶; 8 kategori seed semua aktif | **PASS** |
+| C-02 | **Toggle ⏸ "Buah"** → baris diredupkan, badge Nonaktif, tombol jadi ▶, toast "disembunyikan dari website" | **PASS** |
+| C-03 | Beranda: kartu kategori Buah hilang (7 kartu); produk buah (Pisang dkk.) hilang dari seksi Terlaris/Baru/Promo | **PASS** |
+| C-04 | Katalog: chip "🍎 Buah" hilang; jumlah produk 65 → **56** (9 produk buah ikut disembunyikan) | **PASS** |
+| C-05 | Pencarian "pisang" → 0 hasil; tautan langsung `?cat=c2` → 0 produk; detail `/produk/p20` → halaman "tidak ditemukan" (404) | **PASS** |
+| C-06 | Wishlist: Pisang (kategori nonaktif) disembunyikan, produk kategori aktif tetap tampil | **PASS** |
+| C-07 | Keranjang berisi produk kategori nonaktif: ditandai SOLD OUT/tidak tersedia; `validate()` menolak checkout dgn pesan "kategori disembunyikan toko"; subtotal TIDAK menghitung item tersembunyi (3500, bukan 21500) | **PASS** |
+| C-08 | Form Edit Kategori: ceklis "Kategori aktif" (checked utk kategori aktif); **matikan via ceklis → simpan** → active=false + toast peringatan; **aktifkan via ceklis** → kembali tampil | **PASS** |
+| C-09 | Aktifkan kembali (▶): chip Buah kembali, 65 produk — pulih sempurna | **PASS** |
+| C-10 | Admin tabel produk: baris produk kategori nonaktif diberi badge **"disembunyikan"**; dropdown filter & form produk menandai "(disembunyikan)"; POS/inventori tidak terpengaruh | **PASS** |
+| C-11 | Migrasi data lama: properti `active` dihapus (simulasi v0.9.5) → boot ulang → semua kategori otomatis `active:true` | **PASS** |
+| C-12 | Bug ditemukan & diperbaiki: detail produk tersembunyi memicu TypeError di after-render (pd-add null) → guard `catHidden` di after() → 0 error console | **PASS** |
+| C-13 | 0 error console pada seluruh alur (nonaktif → cek 5 halaman → aktif ulang) | **PASS** |
+
+**Total kumulatif: 248 skenario browser PASS (235 + 13 baru) + 38 test formula PASS + 6 test QR decode-back PASS.**

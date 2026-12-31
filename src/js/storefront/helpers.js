@@ -1,5 +1,19 @@
 /* helpers.js — aksi storefront: quick add, wishlist, terima pesanan */
 App.storefront = App.storefront || {};
+/* v0.9.6 — kategori aktif/nonaktif: kategori nonaktif menyembunyikan dirinya
+   + produk-produknya dari seluruh tampilan toko (beranda, katalog, pencarian,
+   wishlist). Admin (tabel produk, POS, inventori) tetap melihat semuanya. */
+App.storefront.activeCats = function(){
+  return App.db.state.categories.filter(c => c.active !== false);
+};
+App.storefront.catHidden = function(p){
+  if (!p) return false;
+  const c = App.db.state.categories.find(x => x.id === p.categoryId);
+  return c ? c.active === false : false;
+};
+App.storefront.visibleProducts = function(){
+  return App.db.state.products.filter(p => p.active && !App.storefront.catHidden(p));
+};
 App.storefront.quickAdd = function(productId){
   const res = App.cart.add(productId, 1);
   if (res.ok) App.ui.toast('Masuk keranjang 🛒');
@@ -23,7 +37,8 @@ App.storefront.wishlist = (function(){
   }
   function list(){
     const ids = App.db.state.wishlist[key()] || [];
-    return App.db.state.products.filter(p => ids.includes(p.id));
+    /* produk dgn kategori nonaktif disembunyikan dari wishlist toko (v0.9.6) */
+    return App.db.state.products.filter(p => ids.includes(p.id) && p.active && !App.storefront.catHidden(p));
   }
   return { has, toggle, list };
 })();

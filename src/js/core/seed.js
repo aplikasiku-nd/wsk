@@ -4,14 +4,14 @@
 App.seed = (function(){
   const U = App.util, CFG = App.cfg;
   const CATS = [
-    { name: 'Sayuran',       emoji: '🥬', slug: 'sayuran', imageUrl: null },
-    { name: 'Buah',          emoji: '🍎', slug: 'buah',    imageUrl: null },
-    { name: 'Bumbu Dapur',  emoji: '🧄', slug: 'bumbu',   imageUrl: null },
-    { name: 'Daging & Ikan', emoji: '🥩', slug: 'daging',  imageUrl: null },
-    { name: 'Telur & Susu', emoji: '🥚', slug: 'telur',   imageUrl: null },
-    { name: 'Sembako',       emoji: '🍚', slug: 'sembako',  imageUrl: null },
-    { name: 'Makanan & Minuman', emoji: '🍞', slug: 'makanan', imageUrl: null },
-    { name: 'Rumah Tangga',  emoji: '🧼', slug: 'rumah',   imageUrl: null }
+    { name: 'Sayuran',       emoji: '🥬', slug: 'sayuran', imageUrl: null, active: true },
+    { name: 'Buah',          emoji: '🍎', slug: 'buah',    imageUrl: null, active: true },
+    { name: 'Bumbu Dapur',  emoji: '🧄', slug: 'bumbu',   imageUrl: null, active: true },
+    { name: 'Daging & Ikan', emoji: '🥩', slug: 'daging',  imageUrl: null, active: true },
+    { name: 'Telur & Susu', emoji: '🥚', slug: 'telur',   imageUrl: null, active: true },
+    { name: 'Sembako',       emoji: '🍚', slug: 'sembako',  imageUrl: null, active: true },
+    { name: 'Makanan & Minuman', emoji: '🍞', slug: 'makanan', imageUrl: null, active: true },
+    { name: 'Rumah Tangga',  emoji: '🧼', slug: 'rumah',   imageUrl: null, active: true }
   ];
   /* [nama, kat, satuan, jual, modal, stok, min, emoji, desc, {p:promoHarga, f:flash, n:baru, b:terlaris, h:panenHariLalu}] */
   const P = [

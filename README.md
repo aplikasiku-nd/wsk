@@ -2,7 +2,7 @@
 
 **Universal Marketplace & E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
 
-![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.9.4--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-227%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
+![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.9.6--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-227%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-38%20PASS-brightgreen)
 
 > Dibangun sebagai *Universal Marketplace Engine*: satu fondasi kode yang dapat **di-rebrand** menjadi 11+ jenis usaha (Warung Sembako Kita, Grosir Kita, Frozen Food Kita, dll.) tanpa membangun ulang — lihat [docs/07-reuse.md](docs/07-reuse.md).
 
@@ -42,7 +42,7 @@ python3 build.py        # gabungkan src/ → dist/index.html + PWA
 node tests/formula-test.js   # 36 test formula otomatis
 ```
 
-## 👤 Akun Demo
+## 👤 Akun Demo (internal — TIDAK ditampilkan ke pelanggan)
 
 | Role | Email | Sandi | Akses |
 |---|---|---|---|
@@ -51,6 +51,8 @@ node tests/formula-test.js   # 36 test formula otomatis
 | Kasir | `kasir@warungsayurkita.id` | `sayur123` | Dashboard, Pesanan, Kasir POS |
 | Gudang | `gudang@warungsayurkita.id` | `sayur123` | Dashboard, Produk, Inventori |
 | Pelanggan | `budi@contoh.id` | `sayur123` | Toko pelanggan |
+
+Sejak v0.9.5, kredensial ini **tidak lagi tampil di halaman Masuk toko** (hanya di README ini untuk keperluan pengembangan). Ganti semua sandi default sebelum dipakai produksi.
 
 Checkout sebagai **tamu** juga didukung (dapat dimatikan di Pengaturan → Bisnis).
 
@@ -67,7 +69,7 @@ Katalog 65 produk • pencarian • filter kategori • **menu paketan serba har
 | Dashboard | KPI nyata (penjualan, GMV, AOV, laba kotor, margin), grafik 7 hari, peringatan stok & kedaluwarsa |
 | Pesanan | Filter, detail, transisi status tervalidasi (state machine), invoice cetak, CSV |
 | **Kasir POS** | Penjualan tunai + kembalian + struk, stok terintegrasi anti-overselling |
-| Produk | CRUD penuh (tambah/**lihat detail**/edit/**hapus**), **upload gambar produk** (otomatis diperkecil), **ubah cepat stok/harga (⚡)**, **kelola kategori (CRUD + upload gambar kategori)** |
+| Produk | CRUD penuh (tambah/**lihat detail**/edit/**hapus**), **upload gambar produk** (otomatis diperkecil), **ubah cepat stok/harga (⚡)**, **kelola kategori (CRUD + gambar + ceklis aktif/nonaktif — nonaktif menyembunyikan kategori & produknya dari website)** |
 | Inventori | Stok masuk/keluar beralasan, mutasi lengkap, peringatan |
 | Pelanggan | **CRUD (tambah/edit/hapus)**, segmen loyal/repeat/baru, **riwayat per pelanggan**, CSV |
 | Promosi | Kupon persen/ongkir (CRUD), flash sale, **Paket Serba Harga (sesuai harga / pilihan manual / bayar seikhlasnya)** |

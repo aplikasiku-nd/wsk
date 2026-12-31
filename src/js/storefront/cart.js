@@ -29,7 +29,7 @@ App.views.cart = (function(){
         <div class="panel" style="padding:0">
           ${items.map(i => {
             const p = s.products.find(x => x.id === i.productId);
-            const isDead = !p || !p.active || p.stock <= 0;
+            const isDead = !p || !p.active || p.stock <= 0 || App.storefront.catHidden(p);   /* kategori nonaktif → tidak tersedia (v0.9.6) */
             const isInsuff = !isDead && p.stock < i.qty;
             const catIdx = p ? (parseInt((p.categoryId || 'c0').slice(1), 10) || 0) : 0;
             const isPwyw = i.customPrice != null;                       /* baris seikhlasnya (v0.9.3) */

@@ -60,13 +60,19 @@ App.cart = (function(){
      diskon    = kupon: percent → min(round(subtotal×value/100), max) — hanya jika subtotal ≥ minBuy
                  shipping → 0 pada ongkir
      ongkir    = pickup → 0; else (subtotal ≥ freeOngkirMin ? 0 : flatFee)
-     total     = subtotal − diskon + ongkir + serviceFee(0) */
+     total     = subtotal − diskon + ongkir + serviceFee(0)
+     (v0.9.6) produk dgn kategori nonaktif dianggap tidak tersedia — tidak ikut subtotal */
+  function catHidden(p){
+    if (!p) return true;
+    const c = S().categories.find(x => x.id === p.categoryId);
+    return c ? c.active === false : false;
+  }
   function totals(){
     const it = items();
     let subtotal = 0, count = 0;
     for (const i of it){
       const p = S().products.find(x => x.id === i.productId);
-      if (!p || !p.active) continue;
+      if (!p || !p.active || catHidden(p)) continue;
       const unitPrice = i.customPrice != null ? i.customPrice : (p.promoPrice || p.price);   /* seikhlasnya (v0.9.3) */
       subtotal += unitPrice * i.qty; count += i.qty;
     }
@@ -98,6 +104,7 @@ App.cart = (function(){
     for (const i of it){
       const p = S().products.find(x => x.id === i.productId);
       if (!p || !p.active){ problems.push('Ada produk yang sudah tidak tersedia.'); break; }
+      if (catHidden(p)){ problems.push(`Produk "${p.name}" sedang tidak tersedia (kategori disembunyikan toko).`); break; }
       byProd[i.productId] = (byProd[i.productId] || 0) + i.qty;   /* total lintas baris (normal + seikhlasna) */
     }
     for (const [pid, q] of Object.entries(byProd)){

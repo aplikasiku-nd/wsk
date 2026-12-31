@@ -31,7 +31,7 @@ App.views.adminProducts = (function(){
       <input class="input" id="prod-q" placeholder="Cari nama / SKU…" value="${U.esc(q)}">
       <select class="input" id="prod-cat">
         <option value="all">Semua kategori</option>
-        ${s.categories.map(c => `<option value="${c.id}" ${cat === c.id ? 'selected' : ''}>${c.emoji} ${U.esc(c.name)}</option>`).join('')}
+        ${s.categories.map(c => `<option value="${c.id}" ${cat === c.id ? 'selected' : ''}>${c.emoji} ${U.esc(c.name)}${c.active === false ? ' (disembunyikan)' : ''}</option>`).join('')}
       </select>
       <span class="spacer"></span>
       <button class="btn btn-ghost btn-sm" onclick="App.adminProducts.exportCsv()">${U.icon('dl')} CSV</button>
@@ -43,7 +43,7 @@ App.views.adminProducts = (function(){
         return `<tr style="${p.active ? '' : 'opacity:.5'}">
         <td>${U.thumb(p)} <b>${U.esc(p.name)}</b><br><span class="tiny muted">per ${U.esc(p.unit)} • ${p.vendor ? U.esc(p.vendor) : ''}</span></td>
         <td class="tiny">${U.esc(p.sku)}</td>
-        <td class="small">${c ? `<span class="pthumb cat-th">${U.catArt(c)}</span> ` + U.esc(c.name) : '—'}</td>
+        <td class="small">${c ? `<span class="pthumb cat-th">${U.catArt(c)}</span> ` + U.esc(c.name) + (c.active === false ? ' <span class="badge b-gray">disembunyikan</span>' : '') : '—'}</td>
         <td class="num small">${U.rp(p.costPrice)}</td>
         <td class="num"><b>${U.rp(p.price)}</b></td>
         <td class="num">${p.promoPrice ? '<b style="color:var(--ok)">' + U.rp(p.promoPrice) + '</b>' : '—'}</td>
@@ -111,7 +111,7 @@ App.views.adminProducts = (function(){
         </div>` : `<input type="hidden" id="pf-vendor" value="${(f.vendorId || '')}">`}
         <div class="frow3">
           <div class="field"><label>Kategori</label><select class="input" id="pf-cat">
-            ${s.categories.map(c => `<option value="${c.id}" ${f.categoryId === c.id ? 'selected' : ''}>${c.emoji} ${U.esc(c.name)}</option>`).join('')}</select></div>
+            ${s.categories.map(c => `<option value="${c.id}" ${f.categoryId === c.id ? 'selected' : ''}>${c.emoji} ${U.esc(c.name)}${c.active === false ? ' (disembunyikan)' : ''}</option>`).join('')}</select></div>
           <div class="field"><label>Satuan</label><select class="input" id="pf-unit">
             ${App.cfg.UNITS.map(u => `<option ${f.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
           <div class="field"><label>Grade</label><select class="input" id="pf-grade">
@@ -385,23 +385,28 @@ App.views.adminProducts = (function(){
             </div>
           </div>
         </div>
+        <label class="check mt8"><input type="checkbox" id="ct-active" ${!c || c.active !== false ? 'checked' : ''}> <b>Kategori aktif</b> — tampil di website bersama produk-produknya</label>
+        <p class="tiny muted mt8">Jika <b>tidak dicentang</b> (nonaktif): kategori <b>tidak muncul di website</b> — kartu kategori di beranda, chip katalog, dan seluruh produk dalam kategori ini disembunyikan dari pelanggan (tidak bisa dicari/dilihat/dipesan). Produk tetap tersimpan &amp; tetap kelola di admin — aktifkan kembali kapan pun dengan mencentang.</p>
         <p class="tiny muted">Slug dibuat otomatis dari nama. Produk dapat dipindahkan kategorinya lewat form edit produk.</p>`,
         `<button class="btn btn-ghost" onclick="App.adminProducts.catModal()">← Kembali</button>
          <button class="btn btn-primary" onclick="App.adminProducts.catSave()">Simpan</button>`);
     }
     App.ui.open('Kelola Kategori Produk', `
       <div class="tbl-wrap" style="margin-bottom:12px"><table class="tbl">
-        <thead><tr><th>Kategori</th><th class="num">Produk</th><th>Aksi</th></tr></thead>
+        <thead><tr><th>Kategori</th><th class="num">Produk</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>${s.categories.map(c => {
           const n = s.products.filter(p => p.categoryId === c.id).length;
-          return `<tr><td><span class="pthumb cat-th">${U.catArt(c)}</span> ${U.esc(c.name)}${c.imageUrl ? ' <span class="badge b-brand">🖼️</span>' : ''}</td><td class="num">${n}</td>
+          const off = c.active === false;
+          return `<tr style="${off ? 'opacity:.55' : ''}"><td><span class="pthumb cat-th">${U.catArt(c)}</span> ${U.esc(c.name)}${c.imageUrl ? ' <span class="badge b-brand">🖼️</span>' : ''}</td><td class="num">${n}</td>
+          <td>${off ? '<span class="badge b-gray">Nonaktif</span>' : '<span class="badge b-green">Aktif</span>'}</td>
           <td><div style="display:flex;gap:5px">
             <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminProducts.catForm('${c.id}')">${U.icon('edit')}</button>
+            <button class="btn btn-ghost btn-sm" title="${off ? 'Aktifkan — tampil di website' : 'Nonaktifkan — sembunyikan dari website'}" onclick="App.adminProducts.catToggle('${c.id}')">${off ? '▶' : '⏸'}</button>
             <button class="btn btn-ghost btn-sm" ${n ? 'disabled title="Pindahkan produk dari kategori ini dulu"' : 'title="Hapus"'} onclick="App.adminProducts.catDelete('${c.id}')">${U.icon('trash')}</button>
           </div></td></tr>`; }).join('')}
         </tbody></table></div>
       <button class="btn btn-outline btn-sm" onclick="App.adminProducts.catForm()">+ Tambah Kategori</button>
-      <p class="tiny muted mt8">Kategori yang masih memiliki produk tidak dapat dihapus — pindahkan produk lewat form produk terlebih dahulu. Unggah gambar kategori lewat tombol Edit (pengganti emoji).</p>`,
+      <p class="tiny muted mt8">Ceklis <b>aktif</b> per kategori (v0.9.6): nonaktif = kategori + produknya <b>tidak muncul di website</b> (tombol ⏸/▶ di kolom Aksi). Kategori yang masih memiliki produk tidak dapat dihapus — nonaktifkan saja, atau pindahkan produknya. Unggah gambar kategori lewat tombol Edit (pengganti emoji).</p>`,
       `<button class="btn btn-primary" onclick="App.ui.close()">Selesai</button>`);
   }
   /* upload gambar kategori (v0.9.2) — alur sama seperti gambar produk */
@@ -432,20 +437,33 @@ App.views.adminProducts = (function(){
     const s = App.db.state;
     const name = document.getElementById('ct-name').value.trim();
     const emoji = document.getElementById('ct-emoji').value.trim() || '🛒';
+    const active = document.getElementById('ct-active').checked;   /* ceklis aktif (v0.9.6) */
     if (name.length < 3) return App.ui.toast('Nama kategori minimal 3 karakter.', 'err');
     const slug = name.toLowerCase().replace(/\s+/g, '-');
     if (catEditId){
       const c = s.categories.find(x => x.id === catEditId);
       if (s.categories.some(x => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())) return App.ui.toast('Nama kategori sudah ada.', 'err');
-      c.name = name; c.emoji = emoji; c.slug = slug; c.imageUrl = pendingCatImage;
-      App.auth.audit('category_update', 'Kategori diperbarui: ' + name + (pendingCatImage ? ' (dengan gambar)' : ''));
+      c.name = name; c.emoji = emoji; c.slug = slug; c.imageUrl = pendingCatImage; c.active = active;
+      App.auth.audit('category_update', `Kategori diperbarui: ${name} (${active ? 'aktif' : 'NONAKTIF — disembunyikan dari website'})${pendingCatImage ? ' + gambar' : ''}`);
     } else {
       if (s.categories.some(x => x.name.toLowerCase() === name.toLowerCase())) return App.ui.toast('Nama kategori sudah ada.', 'err');
-      s.categories.push({ id: U.uid(), name, emoji, slug, imageUrl: pendingCatImage });
-      App.auth.audit('category_create', 'Kategori baru: ' + name + (pendingCatImage ? ' (dengan gambar)' : ''));
+      s.categories.push({ id: U.uid(), name, emoji, slug, imageUrl: pendingCatImage, active });
+      App.auth.audit('category_create', `Kategori baru: ${name} (${active ? 'aktif' : 'nonaktif'})${pendingCatImage ? ' + gambar' : ''}`);
     }
     App.db.save();
-    App.ui.toast('Kategori disimpan ✅');
+    App.ui.toast(active ? 'Kategori disimpan ✅ — tampil di website.' : 'Kategori disimpan — NONAKTIF, disembunyikan dari website.', active ? 'ok' : 'warn');
+    catModal();
+    App.router.render();
+  }
+  /* toggle cepat aktif/nonaktif dari tabel kelola kategori (v0.9.6) */
+  function catToggle(id){
+    const s = App.db.state;
+    const c = s.categories.find(x => x.id === id);
+    if (!c) return;
+    c.active = c.active === false ? true : false;
+    App.auth.audit('category_toggle', `Kategori "${c.name}" → ${c.active ? 'AKTIF (tampil di website)' : 'NONAKTIF (disembunyikan dari website)'}`);
+    App.db.save();
+    App.ui.toast(c.active ? `Kategori "${c.name}" aktif — tampil kembali di website.` : `Kategori "${c.name}" nonaktif — disembunyikan dari website.`, c.active ? 'ok' : 'warn');
     catModal();
     App.router.render();
   }
@@ -486,7 +504,7 @@ App.views.adminProducts = (function(){
     page(d){ page += d; App.router.render(); },
     form, save, toggle, quickEdit, doQuickEdit,
     pickImage, clearImage, detail, del,
-    catModal, catForm, catSave, catDelete,
+    catModal, catForm, catSave, catToggle, catDelete,
     pickCatImage, clearCatImage,
     exportCsv
   };

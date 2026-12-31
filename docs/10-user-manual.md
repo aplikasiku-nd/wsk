@@ -3,10 +3,10 @@
 ## Mulai belanja
 Tanpa perlu login kamu sudah bisa melihat katalog dan memesan. Masuk (`#/masuk`) bila ingin riwayat pesanan, wishlist permanen, dan poin loyalti.
 
-**Daftar akun gratis TANPA email** (`#/daftar`, v0.9.4) — cukup 3 hal: **nama lengkap**, **No. WhatsApp**, dan **kata sandi** (min. 6). Nomor WhatsApp-mu otomatis jadi identitas untuk **Masuk** — satu kolom "Email atau No. WhatsApp" (akun lama/staf tetap bisa via email; nomor boleh format 08…, 62…, atau +62 dengan spasi/strip). Akun demo pelanggan: `budi@contoh.id` / `sayur123`.
+**Daftar akun gratis TANPA email** (`#/daftar`, v0.9.4) — cukup 3 hal: **nama lengkap**, **No. WhatsApp**, dan **kata sandi** (min. 6). Nomor WhatsApp-mu otomatis jadi identitas untuk **Masuk** — satu kolom "Email atau No. WhatsApp" (akun lama/staf tetap bisa via email; nomor boleh format 08…, 62…, atau +62 dengan spasi/strip). Akun demo pelanggan untuk pengembangan: `budi@contoh.id` / `sayur123` (tidak ditampilkan di halaman toko).
 
 ## Alur belanja
-1. **Cari produk** — ketik di kolom pencarian atas (mis. "sayur", "beras") atau pilih kategori. Kategori bisa tampil dengan **gambar asli** (bila toko mengunggah) atau emoji.
+1. **Cari produk** — ketik di kolom pencarian atas (mis. "sayur", "beras") atau pilih kategori. Kategori bisa tampil dengan **gambar asli** (bila toko mengunggah) atau emoji. (Kategori yang sedang dinonaktifkan toko tidak tampil — beserta produk-produknya.)
 2. **Buka produk** — tekan kartu produk untuk detail: harga, stok, satuan, tanggal panen, grade, dan produk serupa.
 3. **Masukkan keranjang** — tombol **+ Keranjang**. Di halaman produk atur jumlah lewat stepper (− / +), estimasi harga tampil langsung.
 4. **Keranjang** (`#/keranjang`) — ubah jumlah, tulis catatan khusus per item (mis. "pilih yang segar"), hapus item.

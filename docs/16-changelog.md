@@ -2,6 +2,24 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.9.6-alpha.1] — 2027-01-01
+
+### Added — Kategori aktif/nonaktif: ceklis pengatur tampilan kategori di website (permintaan Owner)
+- **Ceklis "Kategori aktif" di form kategori** (Produk → 📂 Kelola Kategori → Edit/Tambah): aktif = kategori tampil di website bersama produk-produknya; **tanpa centang (nonaktif) = kategori TIDAK muncul di website** — kartu kategori di beranda, chip katalog, dan seluruh produk dalam kategori itu disembunyikan dari pelanggan
+- **Tombol cepat ⏸/▶ per kategori** di tabel Kelola Kategori + kolom **Status** (Aktif/Nonaktif, baris nonaktif diredupkan); toast & audit log mencatat setiap perubahan
+- **Menyembunyikan menyeluruh**: produk kategori nonaktif hilang dari beranda (Terlaris/Baru/Promo), katalog, pencarian, wishlist, dan halaman detailnya menjadi "tidak ditemukan"; item yang sudah ada di keranjang pelanggan ditandai tidak tersedia dan **memblokir checkout** (validasi + subtotal tidak menghitung)
+- **Admin tidak terpengaruh**: tabel produk, inventori, dan Kasir POS tetap menampilkan semua produk — dengan badge **"disembunyikan"** pada kategori nonaktif (dropdown form produk juga diberi tanda) agar admin paham kenapa produk tak tampil di toko
+- Kategori baru dibuat dengan status aktif; data lama (pra-v0.9.6) otomatis dianggap aktif saat aplikasi dibuka; ikut tersinkronisasi cloud multi-perangkat
+- Perbaikan kecil: halaman detail produk tersembunyi tidak lagi memicu error console (guard di after-render)
+
+## [0.9.5-alpha.1] — 2027-01-01
+
+### Fixed — Hilangkan akun demo dari halaman pelanggan + halaman tanpa-JavaScript informatif (laporan Owner)
+- **Blok “Akun demo (owner@… / budi@… sandi sayur123)” DIHAPUS dari halaman Masuk** — email & sandi akun demo tidak lagi tampil bagi pembeli/pelanggan; halaman Masuk kini hanya: kolom login, tautan “Daftar gratis”, dan catatan belanja tamu. Akun demo tetap tersedia secara internal (untuk Owner/pengembang) — hanya saja tidak dipublikasikan di UI toko. Halaman Daftar, Bantuan, dan seluruh halaman pelanggan lain sudah dicek bersih dari kredensial
+- **`<noscript>` informatif**: sebelumnya pengunjung tanpa JavaScript (termasuk AI asisten seperti Google AI yang memindai `aplikasiku-nd.github.io/wsk/`) hanya melihat teks polos “Aplikasi ini membutuhkan JavaScript” — kini tampil kartu berisi nama toko, deskripsi layanan, nomor kontak, dan penjelasan cara mengaktifkan JavaScript (laporan Owner: asisten AI hanya bisa membaca pesan itu dan menganggap halaman tidak dapat diakses)
+- **SEO/meta**: `meta description` lebih lengkap, ditambah `robots (index, follow)` + Open Graph (og:title/og:description/og:type) agar tautan aplikasi tampil deskriptif saat dibagikan
+- **Test formula**: F-09 nomor pesanan kini deterministik (tanggal UTC tetap + 2 kasus baru: padding 3 digit, seq > 999) — sebelumnya rapuh lintas pergantian hari zona waktu (36 → 38 PASS)
+
 ## [0.9.4-alpha.1] — 2026-12-31
 
 ### Changed — Daftar akun pelanggan TANPA email: cukup nama lengkap, No. WhatsApp, kata sandi (permintaan Owner)

@@ -85,9 +85,12 @@ eq('118000 → 11 poin', pointsOf(118000), 11);
 eq('9999 → 0 poin', pointsOf(9999), 0);
 
 console.log('F-09 nomor pesanan');
-const _d = new Date();
-const _dstr = String(_d.getFullYear()).slice(2) + String(_d.getMonth() + 1).padStart(2, '0') + String(_d.getDate()).padStart(2, '0');
-eq('format', orderNo('WSK', 4), 'WSK-' + _dstr + '-004');
+/* tanggal TETAP — fungsi memakai UTC (toISOString); tanggal lokal server tidak
+   memengaruhi hasil test (dulu rapuh saat lintas tengah malam zona waktu) */
+const _d = new Date('2027-01-01T02:00:00Z');
+eq('format (fixed UTC date)', orderNo('WSK', 4, _d), 'WSK-270101-004');
+eq('padding 3 digit', orderNo('WSK', 12, _d), 'WSK-270101-012');
+eq('seq >999 tidak terpotong', orderNo('WSK', 1200, _d), 'WSK-270101-1200');
 
 console.log('State machine (mirror ORDER_STATUS)');
 eq('menunggu_konfirmasi → dikirim DITOLAK', can('menunggu_konfirmasi', 'dikirim'), false);

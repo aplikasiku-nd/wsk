@@ -7,7 +7,7 @@ App.views.catalog = (function(){
     const allBundles = s.settings.priceBundles || [];
     const bundles = allBundles.filter(b => b.active);
     const curBundle = bundle ? allBundles.find(b => b.id === bundle && b.active) : null;
-    let list = s.products.filter(p => p.active);
+    let list = App.storefront.visibleProducts();   /* kategori nonaktif → produk ikut disembunyikan (v0.9.6) */
     /* paket: mode 'custom'/'pwyw' = isi pilihan manual (v0.9.2/v0.9.3); mode 'auto' = rentang harga.
        lalu kategori DIGABUNG (bukan saling meniadakan) */
     if (curBundle){
@@ -62,7 +62,7 @@ App.views.catalog = (function(){
       </div>` : ''}
       <div class="cat-scroll">
         <button class="chip ${!cat ? 'active' : ''}" onclick="App.router.go('/katalog${curBundle ? '?bundle=' + curBundle.id : ''}')">\u{1F6D2} Semua${curBundle ? ' (paket)' : ''}</button>
-        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id ? 'active' : ''}" onclick="App.router.go('/katalog?${bp}cat=${c.id}')">
+        ${App.storefront.activeCats().map((c, i) => `<button class="chip ${cat === c.id ? 'active' : ''}" onclick="App.router.go('/katalog?${bp}cat=${c.id}')">
           <span class="cico">${U.catArt(c)}</span>${U.esc(c.name)}</button>`).join('')}
       </div>
       <div class="cat-toolbar">
@@ -93,7 +93,7 @@ App.views.product = (function(){
     const s = App.db.state;
     const id = r.segs[1];
     const p = s.products.find(x => x.id === id);
-    if (!p) return App.views.notFound.render();
+    if (!p || App.storefront.catHidden(p)) return App.views.notFound.render();   /* kategori nonaktif → produk tersembunyi (v0.9.6) */
     qty = 1;
     /* konteks paket "bayar seikhlasnya" (?bundle=…) — pelanggan ketik harga sendiri (v0.9.3) */
     const pwywB = r.params.bundle
@@ -161,7 +161,7 @@ App.views.product = (function(){
   }
   function after(r){
     const p = App.db.state.products.find(x => x.id === r.segs[1]);
-    if (!p) return;
+    if (!p || App.storefront.catHidden(p)) return;   /* 404 (kategori nonaktif) — tanpa elemen form */
     const pwywB = r.params.bundle
       ? (App.db.state.settings.priceBundles || []).find(b => b.id === r.params.bundle && b.active && b.mode === 'pwyw')
       : null;

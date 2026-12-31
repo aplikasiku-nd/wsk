@@ -6,11 +6,11 @@ App.views.home = (function(){
     const s = App.db.state;
     const st = s.settings;
     const w = st.website || {};
-    const prods = s.products.filter(p => p.active);
+    const prods = App.storefront.visibleProducts();   /* kategori nonaktif → produk ikut disembunyikan (v0.9.6) */
     const flash = st.features.flashSale ? prods.filter(p => p.isFlash || p.promoPrice) : [];
     const news = [...prods].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10);
     const best = [...prods].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 10);
-    const cats = s.categories;
+    const cats = App.storefront.activeCats();   /* hanya kategori aktif (v0.9.6) */
     const bundles = (s.settings.priceBundles || []).filter(b => b.active)
       .map(b => ({ ...b, n: (b.mode === 'custom' || b.mode === 'pwyw')
         ? prods.filter(p => (b.productIds || []).includes(p.id)).length

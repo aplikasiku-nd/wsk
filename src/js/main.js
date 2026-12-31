@@ -29,6 +29,14 @@
     }
     if (changed) App.db.save();
   }
+  /* data lama (pra-v0.9.6): kategori tanpa properti active → dianggap aktif */
+  if (Array.isArray(App.db.state.categories)){
+    let catChanged = false;
+    for (const c of App.db.state.categories){
+      if (c.active === undefined){ c.active = true; catChanged = true; }
+    }
+    if (catChanged) App.db.save();
+  }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();
   App.router.start();

@@ -16,7 +16,7 @@ App.views.checkout = (function(){
     const multiNote = (st.features.multiVendor && vendorSet.size > 1)
       ? `<div class="panel mt8" style="background:var(--brand-softer);padding:10px 13px"><span class="small">🤝 Pesanan berisi produk dari <b>${vendorSet.size} mitra</b> — pengiriman &amp; penyiapan dikoordinasikan marketplace.</span></div>` : '';
     /* item SOLD OUT / tidak tersedia → pesanan diblokir */
-    const deadItems = items.filter(i => { const pr = s.products.find(x => x.id === i.productId); return !pr || !pr.active || pr.stock < i.qty; });
+    const deadItems = items.filter(i => { const pr = s.products.find(x => x.id === i.productId); return !pr || !pr.active || App.storefront.catHidden(pr) || pr.stock < i.qty; });
     const blocked = deadItems.length > 0 || t.subtotal <= 0;
     const fee = deliveryMethod === 'pickup' ? 0 : ((t.subtotal >= st.delivery.freeOngkirMin || (c && c.type === 'shipping' && t.subtotal >= c.minBuy)) ? 0 : st.delivery.flatFee);
     const total = t.subtotal - t.discount + fee;

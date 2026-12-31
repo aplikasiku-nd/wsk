@@ -17,11 +17,6 @@
           <div class="field"><label>Kata sandi</label><input class="input" type="password" id="lg-pass" autocomplete="current-password" placeholder="••••••••" required></div>
           <button class="btn btn-primary btn-block mt8" type="submit">Masuk</button>
         </form>
-        <div class="demo-cred">
-          <b>Akun demo</b> (data sintetis):
-          ${App.cfg.DEMO_ACCOUNTS.map(a => `<div class="cred-row"><span>${a.role}</span><span>${a.email}</span></div>
-          <div class="cred-row"><span>sandi</span><span>${a.pw}</span></div>`).join('')}
-        </div>
         <p class="small center mt16">Belum punya akun? <a href="#/daftar"><b>Daftar gratis</b></a></p>
         <p class="tiny center muted mt8">Atau belanja tanpa akun — checkout tetap bisa sebagai tamu.</p>
       </div></div>`;
