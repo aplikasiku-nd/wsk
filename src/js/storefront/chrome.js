@@ -42,7 +42,8 @@ App.brands = (function(){
     const keep = {
       supabase: s.settings.supabase || { url: '', anonKey: '', status: 'not_configured', lastTested: null },
       paymentGateway: s.settings.paymentGateway || { provider: 'none', merchantId: '', serverKeyHint: '', status: 'not_configured', note: '' },
-      sync: s.settings.sync || { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null }
+      sync: s.settings.sync || { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null },
+      priceBundles: s.settings.priceBundles || structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES)
     };
     App.db.state.settings = { ...structuredClone(App.cfg.DEFAULT_BRAND), ...structuredClone(App.cfg.DEFAULT_BIZ),
       coupons: structuredClone(App.cfg.DEFAULT_COUPONS), website: structuredClone(App.cfg.DEFAULT_WEBSITE), ...keep };

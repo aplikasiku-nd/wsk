@@ -1,4 +1,4 @@
-# Quality Gate Report — AND-GOV-007 — AND-MKT-001 v0.8.0-alpha.1
+# Quality Gate Report — AND-GOV-007 — AND-MKT-001 v0.9.0-alpha.1
 
 > Sesuai master prompt §29: skor **bukan** alasan klaim Production Ready. Kategori kontrol wajib dan pengujian kritis harus PASS, tanpa release blocker kritis, plus bukti UAT, konfigurasi produksi, backup/restore, dan persetujuan rilis — yang untuk fase DRAFT ini **belum ada**.
 
@@ -12,14 +12,14 @@
 | UI/UX | 10% | 92 | 9.2 | mobile-first, tema terang/gelap/sistem, logo gambar, preset warna, foto produk (v0.7.0) |
 | Integrasi | 10% | 70 | 7.0 | uji koneksi Supabase nyata + impor read-only; gateway/logistik belum (fase 4) |
 | Performa | 10% | 85 | 8.5 | single file ~407 KB, render cepat pada data demo (gambar produk terkompresi otomatis) |
-| Testing & QA | 5% | 88 | 4.4 | 159 skenario nyata PASS + 36 automated formula PASS |
+| Testing & QA | 5% | 88 | 4.4 | 170 skenario nyata PASS + 36 automated formula PASS |
 | Dokumentasi | 5% | 90 | 4.5 | 16 dokumen + SQL DRAFT + formula registry |
 | Deployment | 5% | 70 | 3.5 | demo jalan; pipeline Pages/Supabase masih panduan (RC) |
 | **TOTAL** | 100% | | **81.4** | Target internal ≥95 → **belum tercapai — jujur dilaporkan** |
 
 ## Cakupan verifikasi (dipisah dari skor)
 
-- **Terverifikasi nyata**: alur belanja end-to-end, RBAC, dynamic branding, state machine pesanan, stok, kupon, ekspor, audit, upload gambar produk (kompresi otomatis), CRUD lengkap semua menu + proteksi hapus, restore backup, SOLD OUT + blokir pesanan stok habis, sinkronisasi multi-perangkat + PWA installable — 159 skenario PASS di `docs/14-test-report.md`.
+- **Terverifikasi nyata**: alur belanja end-to-end, RBAC, dynamic branding, state machine pesanan, stok, kupon, ekspor, audit, upload gambar produk (kompresi otomatis), CRUD lengkap semua menu + proteksi hapus, restore backup, SOLD OUT + blokir pesanan stok habis, sinkronisasi multi-perangkat + PWA installable + emoji picker & paket harga — 170 skenario PASS di `docs/14-test-report.md`.
 - **Belum terverifikasi / menunggu**: RLS Supabase, webhook pembayaran, performa multi-user, PWA nyata di perangkat, UAT Owner.
 
 ## Release blockers (wajib sebelum klaim Production Ready)

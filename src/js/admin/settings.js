@@ -42,7 +42,11 @@ App.views.adminSettings = (function(){
       </div>
       <div class="frow">
         <div class="field"><label>Nama perusahaan</label><input class="input" id="st-company" value="${U.esc(s.companyName)}"></div>
-        <div class="field"><label>Logo emoji (bila tanpa gambar)</label><input class="input" id="st-emoji" value="${U.esc(s.logoEmoji)}" maxlength="4"></div>
+        <div class="field"><label>Logo emoji (bila tanpa gambar)</label>
+          <div class="emoji-pick-row">
+            <input class="input" id="st-emoji" value="${U.esc(s.logoEmoji)}" maxlength="4">
+            <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('st-emoji')">😊 Pilih</button>
+          </div></div>
       </div>
       <div class="field"><label>Tagline</label><input class="input" id="st-tag" value="${U.esc(s.tagline)}"></div>
       <div class="frow3">
@@ -219,7 +223,8 @@ App.views.adminSettings = (function(){
   function auditTab(){
     const logs = App.db.state.auditLogs.slice(0, 60);
     const ico = { login: '🔑', logout: '🚪', product_create: '➕', product_update: '✏️', product_deactivate: '⏸', product_activate: '▶', product_delete: '🗑️',
-      stock_adjust: '📦', order_status: '🔄', settings: '⚙️', export: '📤', coupon_create: '🎟️', coupon_toggle: '🎟️', coupon_update: '🎟️', coupon_delete: '🗑️', init: '🌱', reset: '♻️', restore: '📥',
+      stock_adjust: '📦', order_status: '🔄', settings: '⚙️', export: '📤', coupon_create: '🎟️', coupon_toggle: '🎟️', coupon_update: '🎟️', coupon_delete: '🗑️', bundle_create: '🎁', bundle_update: '🎁', bundle_toggle: '🎁', bundle_delete: '🗑️',
+      bundle_create: '🎁', bundle_update: '🎁', bundle_toggle: '🎁', bundle_delete: '🗑️', init: '🌱', reset: '♻️', restore: '📥',
       user_create: '👤', user_update: '👤', user_deactivate: '⏸', user_activate: '▶', user_resetpw: '🔑', user_delete: '🗑️',
       customer_create: '👤', customer_update: '👤', customer_delete: '🗑️',
       vendor_create: '🤝', vendor_update: '🤝', vendor_status: '🤝', vendor_delete: '🗑️',

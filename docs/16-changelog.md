@@ -2,6 +2,18 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.9.0-alpha.1] — 2026-12-31
+
+### Added — Emoji picker + Paket Serba Harga (permintaan Owner)
+- **Emoji picker (138 pilihan, 9 grup)** untuk form admin: produk, kategori, paket langganan, paket harga, dan logo branding — popover inline di dalam form (tidak menimpa form), tetap bisa ketik manual; live preview branding ikut bereaksi
+- **Paket Serba Harga — "menu paketan" toko**: mis. **Paket Rp5.000** → pelanggan klik → tampil semua produk berharga ≤ Rp5.000 (serba 5 ribu). Tampil di **beranda (seksi "🎁 Paket Hemat" + jumlah produk)** dan **chip di katalog**; urutan otomatis harga termurah; tombol "Keluar paket"
+- **CRUD penuh di menu Promosi** ("Paket Serba Harga"): tambah/edit (nama, emoji via picker, batas harga, tampil/sembunyi), hapus — sesuaikan paket kapan pun sesuai kondisi; jumlah produk cocok ditampilkan per paket
+- Seed default: Paket Rp5.000 / Rp10.000 / Rp25.000; data lama (pra-v0.9.0) otomatis diberi default saat aplikasi dibuka
+- Ikut tersinkronisasi cloud multi-perangkat (bagian dari settings)
+
+### Fixed
+- Header mobile: tagline tidak lagi tertutup ikon pencarian pada layar sempit (<680px disembunyikan)
+
 ## [0.8.0-alpha.1] — 2026-12-31
 
 ### Added — Sinkronisasi Cloud Multi-Perangkat + PWA Installable (fitur utama)

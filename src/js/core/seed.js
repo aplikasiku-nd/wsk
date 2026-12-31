@@ -100,6 +100,7 @@ App.seed = (function(){
       _v: 5, _code: App.cfg.APP_CODE, createdAt: now.toISOString(),
       settings: { ...structuredClone(App.cfg.DEFAULT_BRAND), ...structuredClone(App.cfg.DEFAULT_BIZ), coupons: structuredClone(App.cfg.DEFAULT_COUPONS),
         website: structuredClone(App.cfg.DEFAULT_WEBSITE),
+        priceBundles: structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES),
         supabase: { url: '', anonKey: '', status: 'not_configured', lastTested: null },
         paymentGateway: { provider: 'none', merchantId: '', serverKeyHint: '', status: 'not_configured', note: '' } },
       categories: CATS.map((c, i) => ({ id: 'c' + (i + 1), ...c })),

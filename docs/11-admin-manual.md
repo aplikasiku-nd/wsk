@@ -41,6 +41,8 @@ KPI nilai persediaan; **Stok Masuk** (pembelian supplier/retur/opname) dan **Sto
 Tabel dengan segmen (Loyal ≥3 pesanan, Repeat, Baru), total belanja, poin; **modal Riwayat** per pelanggan (info, KPI pesanan/belanja/AOV, pesanan terakhir, seluruh riwayat); ekspor CSV. **CRUD lengkap (v0.7.0)**: **Tambah** pelanggan (nama/HP/email/alamat/poin — HP harus unik), **Edit**, dan **Hapus** — pelanggan yang sudah punya riwayat pesanan tidak dapat dihapus (data transaksi harus tetap utuh).
 
 ## Promosi
+**Paket Serba Harga (v0.9.0)** — menu paketan toko: tambah/edit/hapus paket (mis. “Paket Rp5.000” dengan batas harga Rp5.000). Saat diklik pelanggan di beranda/katalog, tampil semua produk ≤ batas tersebut; atur sesuai kondisi kapan pun.
+
 Kelola kupon dengan **CRUD penuh (v0.7.0)**: **Tambah** & **Edit** lewat modal (kode 4–12 karakter, tipe persen/gratis ongkir, nilai, maks diskon, min. belanja, status aktif), **aktifkan/matikan**, dan **Hapus** (kupon yang sudah terpakai tetap tersimpan di riwayat pesanan). Ringkasan produk flash/promo aktif — lengkap dengan gambar produk bila diunggah.
 
 ## Laporan

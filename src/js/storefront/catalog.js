@@ -3,9 +3,13 @@ App.views.catalog = (function(){
   const U = App.util;
   function render(r){
     const s = App.db.state;
-    const { cat = '', q = '', sort = 'baru' } = r.params;
+    const { cat = '', q = '', bundle = '' } = r.params;
+    const allBundles = s.settings.priceBundles || [];
+    const bundles = allBundles.filter(b => b.active);
+    const curBundle = bundle ? allBundles.find(b => b.id === bundle && b.active) : null;
     let list = s.products.filter(p => p.active);
-    if (cat) list = list.filter(p => p.categoryId === cat);
+    if (curBundle) list = list.filter(p => (p.promoPrice || p.price) <= curBundle.maxPrice);
+    else if (cat) list = list.filter(p => p.categoryId === cat);
     if (q){ const needle = q.toLowerCase();
       list = list.filter(p => (p.name + ' ' + (p.description || '')).toLowerCase().includes(needle)); }
     const sales = Object.fromEntries(s.products.map(p => [p.id, p.sold || 0]));
@@ -13,29 +17,37 @@ App.views.catalog = (function(){
       baru: (a, b) => b.createdAt.localeCompare(a.createdAt),
       terlaris: (a, b) => sales[b.id] - sales[a.id],
       murah: (a, b) => (a.promoPrice || a.price) - (b.promoPrice || b.price),
-      mahal: (a, b) => (b.promoPrice || b.price) - (a.promoPrice || a.price),
+      mahal: (a, b) => (b.promoPrice || b.price) - (a.promoPrice || b.price),
       nama: (a, b) => a.name.localeCompare(b.name),
       promo: (a, b) => (b.promoPrice ? 1 : 0) - (a.promoPrice ? 1 : 0)
     };
-    list.sort(sorters[sort] || sorters.baru);
+    const useSort = r.params.sort || (curBundle ? 'murah' : 'baru');
+    list.sort(sorters[useSort] || sorters.baru);
     const activeCat = s.categories.find(c => c.id === cat);
     return `
     <div class="wrap">
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span>
-        <span>${activeCat ? U.esc(activeCat.name) : 'Semua Produk'}</span>
+        <span>${curBundle ? U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Semua Produk'}</span>
         ${q ? `<span class="sep">›</span><span>"${U.esc(q)}"</span>` : ''}</div>
-      <h1 style="font-size:22px;margin-bottom:4px">${activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}</h1>
-      <p class="muted small mb8">Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}</p>
+      <h1 style="font-size:22px;margin-bottom:4px">${curBundle ? curBundle.emoji + ' ' + U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}</h1>
+      <p class="muted small mb8">${curBundle
+        ? `Semua produk berharga hingga <b>${U.rp(curBundle.maxPrice)}</b> — pilih sesukamu, boleh campur \u{1F381}`
+        : `Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}`}</p>
+      ${bundles.length ? `<div class="cat-scroll" style="margin-bottom:6px">
+        ${bundles.map(b => `<button class="chip ${curBundle && bundle === b.id ? 'active' : ''}" onclick="App.router.go('/katalog?bundle=${b.id}')">
+          <span class="cico">${b.emoji}</span>${U.esc(b.label.replace(/^Paket\s*/, ''))}</button>`).join('')}
+        ${curBundle ? `<button class="chip" onclick="App.router.go('/katalog')">\u2716 Keluar paket</button>` : ''}
+      </div>` : ''}
       <div class="cat-scroll">
-        <button class="chip ${!cat ? 'active' : ''}" onclick="App.router.go('/katalog')">🛒 Semua</button>
-        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id ? 'active' : ''}" onclick="App.router.go('/katalog?cat=${c.id}')">
+        <button class="chip ${!cat && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog')">\u{1F6D2} Semua</button>
+        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog?cat=${c.id}')">
           <span class="cico">${c.emoji}</span>${U.esc(c.name)}</button>`).join('')}
       </div>
       <div class="cat-toolbar">
         <span class="result-info" style="flex:1">${list.length} produk ditemukan</span>
         <select class="input" id="sort-sel" aria-label="Urutkan">
           ${[['baru','Terbaru'],['terlaris','Terlaris'],['promo','Promo'],['murah','Harga terendah'],['mahal','Harga tertinggi'],['nama','Nama A-Z']]
-            .map(o => `<option value="${o[0]}" ${sort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}
+            .map(o => `<option value="${o[0]}" ${useSort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}
         </select>
       </div>
       ${App.pcard.grid(list)}

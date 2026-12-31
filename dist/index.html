@@ -199,6 +199,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 .brand .logo{width:40px;height:40px;border-radius:12px;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
 .brand .b-name{font-weight:800;font-size:16.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand .b-tag{font-size:11px;color:var(--muted);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+@media(max-width:680px){ .brand .b-tag{display:none} }   /* tagline tak tertutup search di layar sempit */
 .searchbox{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface2);border:1.5px solid transparent;border-radius:999px;padding:9px 15px;transition:.15s}
 .searchbox:focus-within{border-color:var(--brand);background:var(--surface)}
 .searchbox svg{width:17px;height:17px;color:var(--muted);flex:none}
@@ -483,6 +484,20 @@ body[data-theme="dark"] .announce{background:var(--warn-soft);color:#e8c87a}
 .img-up .img-prev{width:112px;height:112px;border-radius:14px;background:var(--surface2);display:flex;align-items:center;justify-content:center;
   text-align:center;overflow:hidden;flex:none;border:1.5px dashed var(--line);padding:4px}
 .img-up .img-prev img{width:100%;height:100%;object-fit:cover;border-radius:11px;display:block}
+
+/* emoji picker (v0.9.0) */
+.emoji-group{margin-bottom:4px}
+.eg-name{font-size:11.5px;font-weight:800;color:var(--muted);margin:10px 0 6px;text-transform:uppercase;letter-spacing:.5px}
+.emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px}
+.emoji-btn{font-size:23px;padding:7px 0;background:var(--surface);border:1px solid var(--line);border-radius:10px;cursor:pointer;transition:.12s;line-height:1.3;font-family:inherit}
+.emoji-btn:hover{background:var(--brand-softer);border-color:var(--brand);transform:scale(1.14)}
+.emoji-pick-row{display:flex;gap:6px;align-items:stretch}
+.emoji-pick-row .input{text-align:center;font-size:19px}
+.emoji-pick-row .btn{flex:none}
+.emoji-pop{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-top:6px;padding:8px 10px;
+  box-shadow:0 10px 26px rgba(0,0,0,.16);z-index:60}
+.emoji-pop-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.emoji-pop-scroll{max-height:230px;overflow:auto;padding-right:4px}
 .pdet-art{width:150px;height:150px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:64px;flex:none;overflow:hidden}
 .pdet-art img{width:100%;height:100%;object-fit:cover;display:block}
 
@@ -916,7 +931,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.8.0-alpha.1',
+  VERSION: 'v0.9.0-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -950,6 +965,15 @@ App.cfg = {
     { points: 20, label: 'Kupon Rp10.000', value: 10000 },
     { points: 50, label: 'Kupon Rp25.000', value: 25000 },
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
+  ],
+
+  /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil semua
+     produk berharga ≤ maks tsb (mis. Paket Rp5.000 = serba 5 ribu).
+     Owner dapat menambah/mengubah/menghapus di menu Promosi. */
+  DEFAULT_PRICE_BUNDLES: [
+    { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', maxPrice: 5000,  active: true },
+    { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', maxPrice: 10000, active: true },
+    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', maxPrice: 25000, active: true }
   ],
 
   /* Default branding — "Warung Sayur Kita" HANYALAH seed, dapat diganti di
@@ -1251,6 +1275,7 @@ App.seed = (function(){
       _v: 5, _code: App.cfg.APP_CODE, createdAt: now.toISOString(),
       settings: { ...structuredClone(App.cfg.DEFAULT_BRAND), ...structuredClone(App.cfg.DEFAULT_BIZ), coupons: structuredClone(App.cfg.DEFAULT_COUPONS),
         website: structuredClone(App.cfg.DEFAULT_WEBSITE),
+        priceBundles: structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES),
         supabase: { url: '', anonKey: '', status: 'not_configured', lastTested: null },
         paymentGateway: { provider: 'none', merchantId: '', serverKeyHint: '', status: 'not_configured', note: '' } },
       categories: CATS.map((c, i) => ({ id: 'c' + (i + 1), ...c })),
@@ -1541,7 +1566,56 @@ App.ui = (function(){
     const fn = window.App._qtyHandlers && App._qtyHandlers[key];
     if (fn) fn(dir);
   }
-  return { toast, open, close, confirm, stepper, step };
+
+  /* ---------- emoji picker (v0.9.0) — pilihan ikon untuk form admin ---------- */
+  const EMOJI_GROUPS = [
+    ['Sayuran', '🥬 🥒 🌽 🥔 🍠 🥦 🍆 🍅 🫑 🌶️ 🧄 🧅 🫚 🌿 🥗 🫛 🎍'],
+    ['Buah', '🍎 🍏 🍌 🍊 🍋 🍉 🍇 🍓 🫐 🍒 🥭 🍍 🥥 🥝 🍑 🍐 🥑 🍈'],
+    ['Daging & Ikan', '🍗 🍖 🥩 🥓 🍤 🦐 🦀 🐟 🦑 🦞 🦪 🌭'],
+    ['Telur & Susu', '🥚 🥛 🧈 🧀 🍦 🥧'],
+    ['Sembako', '🍚 🌾 🧂 🍞 🥖 🫙 🫘 🥜 🍯 🍶'],
+    ['Makanan', '🍜 🍝 🍲 🍱 🍛 🍙 🍥 🍘 🍕 🍔 🍟 🥪 🌮 🌯 🥟 🥠 🍿'],
+    ['Camilan & Minuman', '☕ 🍵 🧋 🥤 🧃 🍹 🍫 🍬 🍭 🍪 🎂 🧁 🍰 🥨 🍩 🍡'],
+    ['Rumah Tangga', '🧼 🧽 🧴 🧻 🧺 🪥 🧹 🕯️ 🧯 🪣 🔦'],
+    ['Simbol & Lainnya', '🛒 🛍️ 🏷️ 💰 🪙 💵 💳 🎁 🎉 ⭐ ✨ ❤️ 🔥 ⚡ 📦 🚚 🏪 ⏰ 📅 🌱 🌳 ☀️ 🌈 ✅ 😊 😍 🥰 😋 🤤 👍 🙏']
+  ];
+  function emojiPicker(inputId){
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    /* toggle: bila sudah terbuka, tutup */
+    const existing = document.querySelector('.emoji-pop');
+    if (existing){ existing.remove(); return; }
+    let total = 0;
+    const html = EMOJI_GROUPS.map(([name, str]) => {
+      const list = str.trim().split(/\s+/);
+      total += list.length;
+      return `<div class="emoji-group">
+        <div class="eg-name">${U.esc(name)}</div>
+        <div class="emoji-grid">${list.map(e =>
+          `<button type="button" class="emoji-btn" onclick="App.ui.pickEmoji('${e}', '${inputId}')" title="Pilih ${e}">${e}</button>`).join('')}</div>
+      </div>`;
+    }).join('');
+    const pop = document.createElement('div');
+    pop.className = 'emoji-pop';
+    pop.innerHTML = `
+      <div class="emoji-pop-bar">
+        <span class="small" style="font-weight:800">😊 Pilih Emoji (${total} pilihan)</span>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.emoji-pop').remove()">✕ Tutup</button>
+      </div>
+      <div class="emoji-pop-scroll">${html}</div>`;
+    const row = input.closest('.emoji-pick-row') || input.parentElement;
+    row.insertAdjacentElement('afterend', pop);
+  }
+  function pickEmoji(emoji, inputId){
+    const pop = document.querySelector('.emoji-pop');
+    if (pop) pop.remove();
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    el.value = emoji;
+    el.dispatchEvent(new Event('input', { bubbles: true }));   /* picu live preview bila ada */
+    App.ui.toast('Emoji dipilih: ' + emoji, 'ok');
+  }
+  return { toast, open, close, confirm, stepper, step, emojiPicker, pickEmoji };
 })();
 
 
@@ -2330,7 +2404,8 @@ App.brands = (function(){
     const keep = {
       supabase: s.settings.supabase || { url: '', anonKey: '', status: 'not_configured', lastTested: null },
       paymentGateway: s.settings.paymentGateway || { provider: 'none', merchantId: '', serverKeyHint: '', status: 'not_configured', note: '' },
-      sync: s.settings.sync || { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null }
+      sync: s.settings.sync || { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null },
+      priceBundles: s.settings.priceBundles || structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES)
     };
     App.db.state.settings = { ...structuredClone(App.cfg.DEFAULT_BRAND), ...structuredClone(App.cfg.DEFAULT_BIZ),
       coupons: structuredClone(App.cfg.DEFAULT_COUPONS), website: structuredClone(App.cfg.DEFAULT_WEBSITE), ...keep };
@@ -2549,6 +2624,9 @@ App.views.home = (function(){
     const news = [...prods].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10);
     const best = [...prods].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 10);
     const cats = s.categories;
+    const bundles = (s.settings.priceBundles || []).filter(b => b.active)
+      .map(b => ({ ...b, n: prods.filter(p => (p.promoPrice || p.price) <= b.maxPrice).length }))
+      .filter(b => b.n > 0);
     const heroBadge = w.heroBadge || ('Gratis ongkir belanja ' + U.rp(st.delivery.freeOngkirMin));
     return `
     <div class="wrap">
@@ -2570,6 +2648,15 @@ App.views.home = (function(){
             <div class="cc cgrad-${i + 1}">${c.emoji}</div><div class="cn">${U.esc(c.name)}</div></div>`).join('')}
         </div>
       </section>
+
+      ${bundles.length ? `<section class="section">
+        <div class="sec-head"><h2>🎁 Paket Hemat</h2></div>
+        <div class="cat-scroll">
+          ${bundles.map(b => `<div class="cat-card" onclick="App.router.go('/katalog?bundle=${b.id}')">
+            <div class="cc cgrad-2">${b.emoji}</div><div class="cn">${U.esc(b.label)}</div>
+            <div class="tiny muted" style="text-align:center;margin-top:2px">${b.n} produk</div></div>`).join('')}
+        </div>
+      </section>` : ''}
 
       ${flash.length ? `<section class="section">
         <div class="sec-head"><h2>⚡ Flash &amp; Promo Hari Ini</h2><a class="link-all" href="#/katalog?sort=promo">Semua promo →</a></div>
@@ -2625,9 +2712,13 @@ App.views.catalog = (function(){
   const U = App.util;
   function render(r){
     const s = App.db.state;
-    const { cat = '', q = '', sort = 'baru' } = r.params;
+    const { cat = '', q = '', bundle = '' } = r.params;
+    const allBundles = s.settings.priceBundles || [];
+    const bundles = allBundles.filter(b => b.active);
+    const curBundle = bundle ? allBundles.find(b => b.id === bundle && b.active) : null;
     let list = s.products.filter(p => p.active);
-    if (cat) list = list.filter(p => p.categoryId === cat);
+    if (curBundle) list = list.filter(p => (p.promoPrice || p.price) <= curBundle.maxPrice);
+    else if (cat) list = list.filter(p => p.categoryId === cat);
     if (q){ const needle = q.toLowerCase();
       list = list.filter(p => (p.name + ' ' + (p.description || '')).toLowerCase().includes(needle)); }
     const sales = Object.fromEntries(s.products.map(p => [p.id, p.sold || 0]));
@@ -2635,29 +2726,37 @@ App.views.catalog = (function(){
       baru: (a, b) => b.createdAt.localeCompare(a.createdAt),
       terlaris: (a, b) => sales[b.id] - sales[a.id],
       murah: (a, b) => (a.promoPrice || a.price) - (b.promoPrice || b.price),
-      mahal: (a, b) => (b.promoPrice || b.price) - (a.promoPrice || a.price),
+      mahal: (a, b) => (b.promoPrice || b.price) - (a.promoPrice || b.price),
       nama: (a, b) => a.name.localeCompare(b.name),
       promo: (a, b) => (b.promoPrice ? 1 : 0) - (a.promoPrice ? 1 : 0)
     };
-    list.sort(sorters[sort] || sorters.baru);
+    const useSort = r.params.sort || (curBundle ? 'murah' : 'baru');
+    list.sort(sorters[useSort] || sorters.baru);
     const activeCat = s.categories.find(c => c.id === cat);
     return `
     <div class="wrap">
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span>
-        <span>${activeCat ? U.esc(activeCat.name) : 'Semua Produk'}</span>
+        <span>${curBundle ? U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Semua Produk'}</span>
         ${q ? `<span class="sep">›</span><span>"${U.esc(q)}"</span>` : ''}</div>
-      <h1 style="font-size:22px;margin-bottom:4px">${activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}</h1>
-      <p class="muted small mb8">Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}</p>
+      <h1 style="font-size:22px;margin-bottom:4px">${curBundle ? curBundle.emoji + ' ' + U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}</h1>
+      <p class="muted small mb8">${curBundle
+        ? `Semua produk berharga hingga <b>${U.rp(curBundle.maxPrice)}</b> — pilih sesukamu, boleh campur \u{1F381}`
+        : `Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}`}</p>
+      ${bundles.length ? `<div class="cat-scroll" style="margin-bottom:6px">
+        ${bundles.map(b => `<button class="chip ${curBundle && bundle === b.id ? 'active' : ''}" onclick="App.router.go('/katalog?bundle=${b.id}')">
+          <span class="cico">${b.emoji}</span>${U.esc(b.label.replace(/^Paket\s*/, ''))}</button>`).join('')}
+        ${curBundle ? `<button class="chip" onclick="App.router.go('/katalog')">\u2716 Keluar paket</button>` : ''}
+      </div>` : ''}
       <div class="cat-scroll">
-        <button class="chip ${!cat ? 'active' : ''}" onclick="App.router.go('/katalog')">🛒 Semua</button>
-        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id ? 'active' : ''}" onclick="App.router.go('/katalog?cat=${c.id}')">
+        <button class="chip ${!cat && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog')">\u{1F6D2} Semua</button>
+        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog?cat=${c.id}')">
           <span class="cico">${c.emoji}</span>${U.esc(c.name)}</button>`).join('')}
       </div>
       <div class="cat-toolbar">
         <span class="result-info" style="flex:1">${list.length} produk ditemukan</span>
         <select class="input" id="sort-sel" aria-label="Urutkan">
           ${[['baru','Terbaru'],['terlaris','Terlaris'],['promo','Promo'],['murah','Harga terendah'],['mahal','Harga tertinggi'],['nama','Nama A-Z']]
-            .map(o => `<option value="${o[0]}" ${sort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}
+            .map(o => `<option value="${o[0]}" ${useSort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}
         </select>
       </div>
       ${App.pcard.grid(list)}
@@ -4012,7 +4111,11 @@ App.views.adminProducts = (function(){
       <form id="pform">
         <div class="frow">
           <div class="field"><label>Nama produk <span class="req">*</span></label><input class="input" id="pf-name" value="${U.esc(f.name)}" required></div>
-          <div class="field"><label>Emoji ikon produk</label><input class="input" id="pf-emoji" value="${U.esc(f.emoji)}" maxlength="4" placeholder="🥬"></div>
+          <div class="field"><label>Emoji ikon produk</label>
+            <div class="emoji-pick-row">
+              <input class="input" id="pf-emoji" value="${U.esc(f.emoji)}" maxlength="4" placeholder="🥬">
+              <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('pf-emoji')">😊 Pilih</button>
+            </div></div>
         </div>
         <div class="field">
           <label>Gambar produk (tampil di katalog pelanggan &amp; kasir POS)</label>
@@ -4283,7 +4386,11 @@ App.views.adminProducts = (function(){
       return App.ui.open(catEditId ? 'Edit Kategori' : 'Kategori Baru', `
         <div class="frow">
           <div class="field"><label>Nama kategori <span class="req">*</span></label><input class="input" id="ct-name" value="${c ? U.esc(c.name) : ''}" placeholder="mis. Produk Beku"></div>
-          <div class="field"><label>Emoji</label><input class="input" id="ct-emoji" value="${c ? U.esc(c.emoji) : '🛒'}" maxlength="4"></div>
+          <div class="field"><label>Emoji</label>
+            <div class="emoji-pick-row">
+              <input class="input" id="ct-emoji" value="${c ? U.esc(c.emoji) : '🛒'}" maxlength="4">
+              <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('ct-emoji')">😊 Pilih</button>
+            </div></div>
         </div>
         <p class="tiny muted">Slug dibuat otomatis dari nama. Produk dapat dipindahkan kategorinya lewat form edit produk.</p>`,
         `<button class="btn btn-ghost" onclick="App.adminProducts.catModal()">← Kembali</button>
@@ -4675,6 +4782,30 @@ App.views.adminPromotions = (function(){
         </tr>`).join('') || '<tr><td colspan="6" class="center muted small" style="padding:14px">Belum ada kupon.</td></tr>'}</tbody></table></div>
       <p class="tiny muted mt8">Kupon nonaktif tidak bisa dipakai pelanggan di keranjang, tetapi riwayat pemakaian tetap tersimpan.</p>
     </div>
+
+    <div class="panel mt16">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <h3 style="font-size:15px">🎁 Paket Serba Harga (menu paketan toko)</h3>
+        <button class="btn btn-primary btn-sm" onclick="App.adminPromotions.bundleForm()">${U.icon('plus')} Paket Baru</button>
+      </div>
+      <p class="tiny muted mb8">Menu paketan untuk pelanggan — mis. <b>“Paket Rp5.000”</b>: saat diklik, tampil semua produk berharga <b>hingga Rp5.000</b> (serba 5 ribu). Tampil di beranda &amp; katalog sebagai pilihan paket — atur, tambah, matikan kapan pun sesuai kondisi.</p>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Paket</th><th class="num">Maks. Harga</th><th class="num">Produk Cocok</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>${bundleList().map((b, i) => {
+          const n = s.products.filter(p => p.active && (p.promoPrice || p.price) <= b.maxPrice).length;
+          return `<tr style="${b.active ? '' : 'opacity:.55'}">
+          <td><span style="font-size:20px">${b.emoji}</span> <b>${U.esc(b.label)}</b></td>
+          <td class="num"><b>≤ ${U.rp(b.maxPrice)}</b></td>
+          <td class="num">${n}</td>
+          <td>${b.active ? '<span class="badge b-green">Tampil</span>' : '<span class="badge b-gray">Disembunyikan</span>'}</td>
+          <td><div style="display:flex;gap:5px">
+            <button class="btn btn-ghost btn-sm" title="Edit paket" onclick="App.adminPromotions.bundleForm(${i})">${U.icon('edit')}</button>
+            <button class="btn btn-ghost btn-sm" title="${b.active ? 'Sembunyikan' : 'Tampilkan'}" onclick="App.adminPromotions.bundleToggle(${i})">${b.active ? '⏸' : '▶'}</button>
+            <button class="btn btn-ghost btn-sm" title="Hapus paket" onclick="App.adminPromotions.bundleDelete(${i})">${U.icon('trash')}</button>
+          </div></td></tr>`;
+        }).join('') || '<tr><td colspan="5" class="center muted small" style="padding:14px">Belum ada paket — tambah mis. “Paket Rp5.000”.</td></tr>'}
+        </tbody></table></div>
+    </div>
     <div class="panel mt16">
       <h3 style="font-size:15px;margin-bottom:10px">Produk Flash Sale &amp; Promo Aktif</h3>
       ${flash.concat(promo.filter(p => !p.isFlash)).slice(0, 10).map(p => `
@@ -4755,9 +4886,71 @@ App.views.adminPromotions = (function(){
     App.ui.toast('Kupon dihapus.', 'warn');
     App.router.render();
   }
+
+  /* ---------- Paket Serba Harga (menu paketan, v0.9.0) ---------- */
+  function bundleList(){ return App.db.state.settings.priceBundles || (App.db.state.settings.priceBundles = []); }
+  function bundleForm(i){
+    const b = (i !== undefined && i !== null && i !== '') ? bundleList()[i] : null;
+    App.ui.open(b ? 'Edit Paket — ' + U.esc(b.label) : 'Paket Serba Harga Baru', `
+      <div class="frow">
+        <div class="field"><label>Nama paket <span class="req">*</span></label>
+          <input class="input" id="bd-label" value="${b ? U.esc(b.label) : ''}" placeholder="mis. Paket Rp5.000"></div>
+        <div class="field"><label>Emoji</label>
+          <div class="emoji-pick-row">
+            <input class="input" id="bd-emoji" value="${b ? U.esc(b.emoji) : '🎁'}" maxlength="4">
+            <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('bd-emoji')">😊 Pilih</button>
+          </div></div>
+      </div>
+      <div class="field"><label>Batas harga produk (Rp) <span class="req">*</span></label>
+        <input class="input" type="number" id="bd-max" min="100" step="500" value="${b ? b.maxPrice : ''}" placeholder="mis. 5000">
+        <div class="hint">Saat paket diklik pelanggan, tampil semua produk aktif dengan harga jual ≤ angka ini.</div></div>
+      <label class="check"><input type="checkbox" id="bd-active" ${!b || b.active ? 'checked' : ''}> Tampilkan paket di toko (beranda &amp; katalog)</label>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminPromotions.bundleSave(${b ? i : 'null'})">${b ? 'Simpan' : '+ Tambah Paket'}</button>`);
+  }
+  function bundleSave(i){
+    const list = bundleList();
+    const label = document.getElementById('bd-label').value.trim();
+    const emoji = document.getElementById('bd-emoji').value.trim() || '🎁';
+    const maxPrice = parseInt(document.getElementById('bd-max').value, 10);
+    const active = document.getElementById('bd-active').checked;
+    if (label.length < 3) return App.ui.toast('Nama paket minimal 3 karakter.', 'err');
+    if (!maxPrice || maxPrice < 100) return App.ui.toast('Batas harga minimal Rp100.', 'err');
+    if (i !== null && i !== undefined && i !== ''){
+      Object.assign(list[i], { label, emoji, maxPrice, active });
+      App.auth.audit('bundle_update', `Paket "${label}" (≤ ${U.rp(maxPrice)}) diperbarui`);
+    } else {
+      list.push({ id: U.uid(), label, emoji, maxPrice, active });
+      App.auth.audit('bundle_create', `Paket baru "${label}" (≤ ${U.rp(maxPrice)})`);
+    }
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('Paket disimpan 🎁');
+    App.router.render();
+  }
+  function bundleToggle(i){
+    const b = bundleList()[i];
+    b.active = !b.active;
+    App.auth.audit('bundle_toggle', `Paket "${b.label}" → ${b.active ? 'tampil' : 'disembunyikan'}`);
+    App.db.save();
+    App.ui.toast(b.active ? 'Paket ditampilkan di toko.' : 'Paket disembunyikan.', b.active ? 'ok' : 'warn');
+    App.router.render();
+  }
+  async function bundleDelete(i){
+    const b = bundleList()[i];
+    const ok = await App.ui.confirm({ title: 'Hapus paket?', danger: true,
+      message: `Hapus paket <b>${U.esc(b.label)}</b>? Tautan paket di beranda/katalog akan hilang — produk tidak terpengaruh.`, okLabel: 'Ya, hapus' });
+    if (!ok) return;
+    bundleList().splice(i, 1);
+    App.auth.audit('bundle_delete', `Paket dihapus: ${b.label}`);
+    App.db.save();
+    App.ui.toast('Paket dihapus.', 'warn');
+    App.router.render();
+  }
   return {
     render(){ return App.admin.layout.shell(content(), 'Promosi'); },
-    after(){}, toggleCoupon, couponForm, couponSave, couponDelete
+    after(){}, toggleCoupon, couponForm, couponSave, couponDelete,
+    bundleForm, bundleSave, bundleToggle, bundleDelete
   };
 })();
 App.adminPromotions = App.views.adminPromotions;
@@ -4890,7 +5083,11 @@ App.views.adminSettings = (function(){
       </div>
       <div class="frow">
         <div class="field"><label>Nama perusahaan</label><input class="input" id="st-company" value="${U.esc(s.companyName)}"></div>
-        <div class="field"><label>Logo emoji (bila tanpa gambar)</label><input class="input" id="st-emoji" value="${U.esc(s.logoEmoji)}" maxlength="4"></div>
+        <div class="field"><label>Logo emoji (bila tanpa gambar)</label>
+          <div class="emoji-pick-row">
+            <input class="input" id="st-emoji" value="${U.esc(s.logoEmoji)}" maxlength="4">
+            <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('st-emoji')">😊 Pilih</button>
+          </div></div>
       </div>
       <div class="field"><label>Tagline</label><input class="input" id="st-tag" value="${U.esc(s.tagline)}"></div>
       <div class="frow3">
@@ -5067,7 +5264,8 @@ App.views.adminSettings = (function(){
   function auditTab(){
     const logs = App.db.state.auditLogs.slice(0, 60);
     const ico = { login: '🔑', logout: '🚪', product_create: '➕', product_update: '✏️', product_deactivate: '⏸', product_activate: '▶', product_delete: '🗑️',
-      stock_adjust: '📦', order_status: '🔄', settings: '⚙️', export: '📤', coupon_create: '🎟️', coupon_toggle: '🎟️', coupon_update: '🎟️', coupon_delete: '🗑️', init: '🌱', reset: '♻️', restore: '📥',
+      stock_adjust: '📦', order_status: '🔄', settings: '⚙️', export: '📤', coupon_create: '🎟️', coupon_toggle: '🎟️', coupon_update: '🎟️', coupon_delete: '🗑️', bundle_create: '🎁', bundle_update: '🎁', bundle_toggle: '🎁', bundle_delete: '🗑️',
+      bundle_create: '🎁', bundle_update: '🎁', bundle_toggle: '🎁', bundle_delete: '🗑️', init: '🌱', reset: '♻️', restore: '📥',
       user_create: '👤', user_update: '👤', user_deactivate: '⏸', user_activate: '▶', user_resetpw: '🔑', user_delete: '🗑️',
       customer_create: '👤', customer_update: '👤', customer_delete: '🗑️',
       vendor_create: '🤝', vendor_update: '🤝', vendor_status: '🤝', vendor_delete: '🗑️',
@@ -6899,7 +7097,11 @@ App.views.adminLangganan = (function(){
     App.ui.open(pk ? 'Edit Paket — ' + U.esc(pk.name) : 'Paket Langganan Baru', `
       <div class="frow">
         <div class="field"><label>Nama paket <span class="req">*</span></label><input class="input" id="pk-name" value="${pk ? U.esc(pk.name) : ''}" placeholder="mis. Paket Sayur Mingguan"></div>
-        <div class="field"><label>Emoji</label><input class="input" id="pk-emoji" value="${pk ? U.esc(pk.emoji) : '🧺'}" maxlength="4"></div>
+        <div class="field"><label>Emoji</label>
+          <div class="emoji-pick-row">
+            <input class="input" id="pk-emoji" value="${pk ? U.esc(pk.emoji) : '🧺'}" maxlength="4">
+            <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('pk-emoji')">😊 Pilih</button>
+          </div></div>
       </div>
       <div class="frow">
         <div class="field"><label>Frekuensi</label><select class="input" id="pk-freq">
@@ -7286,6 +7488,11 @@ function U2s(n){ return App.util.rp(n); }
       <p class="muted small">Memuat data demo pertama kali (seed sintetis).</p></div></div>`;
     const seeded = await App.seed.run();
     App.db.adopt(seeded);
+  }
+  /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja */
+  if (App.db.state.settings && !App.db.state.settings.priceBundles){
+    App.db.state.settings.priceBundles = structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES);
+    App.db.save();
   }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();

@@ -1,7 +1,7 @@
 # AND-MKT-001 — Warung Sayur Kita
 
 **Universal Marketplace & E-Commerce Management System**
-Aplikasiku.ND • Kode Aplikasi: AND-MKT-001 • Versi: v0.8.0-alpha.1 • Status: DRAFT
+Aplikasiku.ND • Kode Aplikasi: AND-MKT-001 • Versi: v0.9.0-alpha.1 • Status: DRAFT
 
 Marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, rebrandable** — dirancang sebagai *Universal Marketplace Engine* yang dapat dipakai ulang untuk jenis usaha lain tanpa membangun ulang aplikasi (lihat `docs/07-reuse`).
 

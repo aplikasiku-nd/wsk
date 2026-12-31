@@ -75,7 +75,11 @@ App.views.adminLangganan = (function(){
     App.ui.open(pk ? 'Edit Paket — ' + U.esc(pk.name) : 'Paket Langganan Baru', `
       <div class="frow">
         <div class="field"><label>Nama paket <span class="req">*</span></label><input class="input" id="pk-name" value="${pk ? U.esc(pk.name) : ''}" placeholder="mis. Paket Sayur Mingguan"></div>
-        <div class="field"><label>Emoji</label><input class="input" id="pk-emoji" value="${pk ? U.esc(pk.emoji) : '🧺'}" maxlength="4"></div>
+        <div class="field"><label>Emoji</label>
+          <div class="emoji-pick-row">
+            <input class="input" id="pk-emoji" value="${pk ? U.esc(pk.emoji) : '🧺'}" maxlength="4">
+            <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('pk-emoji')">😊 Pilih</button>
+          </div></div>
       </div>
       <div class="frow">
         <div class="field"><label>Frekuensi</label><select class="input" id="pk-freq">

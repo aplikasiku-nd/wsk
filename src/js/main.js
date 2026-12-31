@@ -9,6 +9,11 @@
     const seeded = await App.seed.run();
     App.db.adopt(seeded);
   }
+  /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja */
+  if (App.db.state.settings && !App.db.state.settings.priceBundles){
+    App.db.state.settings.priceBundles = structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES);
+    App.db.save();
+  }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();
   App.router.start();

@@ -10,6 +10,7 @@
 .brand .logo{width:40px;height:40px;border-radius:12px;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
 .brand .b-name{font-weight:800;font-size:16.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand .b-tag{font-size:11px;color:var(--muted);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+@media(max-width:680px){ .brand .b-tag{display:none} }   /* tagline tak tertutup search di layar sempit */
 .searchbox{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface2);border:1.5px solid transparent;border-radius:999px;padding:9px 15px;transition:.15s}
 .searchbox:focus-within{border-color:var(--brand);background:var(--surface)}
 .searchbox svg{width:17px;height:17px;color:var(--muted);flex:none}

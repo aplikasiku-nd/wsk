@@ -1,7 +1,7 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.8.0-alpha.1',
+  VERSION: 'v0.9.0-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -35,6 +35,15 @@ App.cfg = {
     { points: 20, label: 'Kupon Rp10.000', value: 10000 },
     { points: 50, label: 'Kupon Rp25.000', value: 25000 },
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
+  ],
+
+  /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil semua
+     produk berharga ≤ maks tsb (mis. Paket Rp5.000 = serba 5 ribu).
+     Owner dapat menambah/mengubah/menghapus di menu Promosi. */
+  DEFAULT_PRICE_BUNDLES: [
+    { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', maxPrice: 5000,  active: true },
+    { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', maxPrice: 10000, active: true },
+    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', maxPrice: 25000, active: true }
   ],
 
   /* Default branding — "Warung Sayur Kita" HANYALAH seed, dapat diganti di

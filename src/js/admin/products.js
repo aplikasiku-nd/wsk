@@ -80,7 +80,11 @@ App.views.adminProducts = (function(){
       <form id="pform">
         <div class="frow">
           <div class="field"><label>Nama produk <span class="req">*</span></label><input class="input" id="pf-name" value="${U.esc(f.name)}" required></div>
-          <div class="field"><label>Emoji ikon produk</label><input class="input" id="pf-emoji" value="${U.esc(f.emoji)}" maxlength="4" placeholder="🥬"></div>
+          <div class="field"><label>Emoji ikon produk</label>
+            <div class="emoji-pick-row">
+              <input class="input" id="pf-emoji" value="${U.esc(f.emoji)}" maxlength="4" placeholder="🥬">
+              <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('pf-emoji')">😊 Pilih</button>
+            </div></div>
         </div>
         <div class="field">
           <label>Gambar produk (tampil di katalog pelanggan &amp; kasir POS)</label>
@@ -351,7 +355,11 @@ App.views.adminProducts = (function(){
       return App.ui.open(catEditId ? 'Edit Kategori' : 'Kategori Baru', `
         <div class="frow">
           <div class="field"><label>Nama kategori <span class="req">*</span></label><input class="input" id="ct-name" value="${c ? U.esc(c.name) : ''}" placeholder="mis. Produk Beku"></div>
-          <div class="field"><label>Emoji</label><input class="input" id="ct-emoji" value="${c ? U.esc(c.emoji) : '🛒'}" maxlength="4"></div>
+          <div class="field"><label>Emoji</label>
+            <div class="emoji-pick-row">
+              <input class="input" id="ct-emoji" value="${c ? U.esc(c.emoji) : '🛒'}" maxlength="4">
+              <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('ct-emoji')">😊 Pilih</button>
+            </div></div>
         </div>
         <p class="tiny muted">Slug dibuat otomatis dari nama. Produk dapat dipindahkan kategorinya lewat form edit produk.</p>`,
         `<button class="btn btn-ghost" onclick="App.adminProducts.catModal()">← Kembali</button>

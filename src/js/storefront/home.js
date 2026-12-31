@@ -11,6 +11,9 @@ App.views.home = (function(){
     const news = [...prods].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10);
     const best = [...prods].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 10);
     const cats = s.categories;
+    const bundles = (s.settings.priceBundles || []).filter(b => b.active)
+      .map(b => ({ ...b, n: prods.filter(p => (p.promoPrice || p.price) <= b.maxPrice).length }))
+      .filter(b => b.n > 0);
     const heroBadge = w.heroBadge || ('Gratis ongkir belanja ' + U.rp(st.delivery.freeOngkirMin));
     return `
     <div class="wrap">
@@ -32,6 +35,15 @@ App.views.home = (function(){
             <div class="cc cgrad-${i + 1}">${c.emoji}</div><div class="cn">${U.esc(c.name)}</div></div>`).join('')}
         </div>
       </section>
+
+      ${bundles.length ? `<section class="section">
+        <div class="sec-head"><h2>🎁 Paket Hemat</h2></div>
+        <div class="cat-scroll">
+          ${bundles.map(b => `<div class="cat-card" onclick="App.router.go('/katalog?bundle=${b.id}')">
+            <div class="cc cgrad-2">${b.emoji}</div><div class="cn">${U.esc(b.label)}</div>
+            <div class="tiny muted" style="text-align:center;margin-top:2px">${b.n} produk</div></div>`).join('')}
+        </div>
+      </section>` : ''}
 
       ${flash.length ? `<section class="section">
         <div class="sec-head"><h2>⚡ Flash &amp; Promo Hari Ini</h2><a class="link-all" href="#/katalog?sort=promo">Semua promo →</a></div>

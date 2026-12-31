@@ -47,5 +47,54 @@ App.ui = (function(){
     const fn = window.App._qtyHandlers && App._qtyHandlers[key];
     if (fn) fn(dir);
   }
-  return { toast, open, close, confirm, stepper, step };
+
+  /* ---------- emoji picker (v0.9.0) — pilihan ikon untuk form admin ---------- */
+  const EMOJI_GROUPS = [
+    ['Sayuran', '🥬 🥒 🌽 🥔 🍠 🥦 🍆 🍅 🫑 🌶️ 🧄 🧅 🫚 🌿 🥗 🫛 🎍'],
+    ['Buah', '🍎 🍏 🍌 🍊 🍋 🍉 🍇 🍓 🫐 🍒 🥭 🍍 🥥 🥝 🍑 🍐 🥑 🍈'],
+    ['Daging & Ikan', '🍗 🍖 🥩 🥓 🍤 🦐 🦀 🐟 🦑 🦞 🦪 🌭'],
+    ['Telur & Susu', '🥚 🥛 🧈 🧀 🍦 🥧'],
+    ['Sembako', '🍚 🌾 🧂 🍞 🥖 🫙 🫘 🥜 🍯 🍶'],
+    ['Makanan', '🍜 🍝 🍲 🍱 🍛 🍙 🍥 🍘 🍕 🍔 🍟 🥪 🌮 🌯 🥟 🥠 🍿'],
+    ['Camilan & Minuman', '☕ 🍵 🧋 🥤 🧃 🍹 🍫 🍬 🍭 🍪 🎂 🧁 🍰 🥨 🍩 🍡'],
+    ['Rumah Tangga', '🧼 🧽 🧴 🧻 🧺 🪥 🧹 🕯️ 🧯 🪣 🔦'],
+    ['Simbol & Lainnya', '🛒 🛍️ 🏷️ 💰 🪙 💵 💳 🎁 🎉 ⭐ ✨ ❤️ 🔥 ⚡ 📦 🚚 🏪 ⏰ 📅 🌱 🌳 ☀️ 🌈 ✅ 😊 😍 🥰 😋 🤤 👍 🙏']
+  ];
+  function emojiPicker(inputId){
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    /* toggle: bila sudah terbuka, tutup */
+    const existing = document.querySelector('.emoji-pop');
+    if (existing){ existing.remove(); return; }
+    let total = 0;
+    const html = EMOJI_GROUPS.map(([name, str]) => {
+      const list = str.trim().split(/\s+/);
+      total += list.length;
+      return `<div class="emoji-group">
+        <div class="eg-name">${U.esc(name)}</div>
+        <div class="emoji-grid">${list.map(e =>
+          `<button type="button" class="emoji-btn" onclick="App.ui.pickEmoji('${e}', '${inputId}')" title="Pilih ${e}">${e}</button>`).join('')}</div>
+      </div>`;
+    }).join('');
+    const pop = document.createElement('div');
+    pop.className = 'emoji-pop';
+    pop.innerHTML = `
+      <div class="emoji-pop-bar">
+        <span class="small" style="font-weight:800">😊 Pilih Emoji (${total} pilihan)</span>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.emoji-pop').remove()">✕ Tutup</button>
+      </div>
+      <div class="emoji-pop-scroll">${html}</div>`;
+    const row = input.closest('.emoji-pick-row') || input.parentElement;
+    row.insertAdjacentElement('afterend', pop);
+  }
+  function pickEmoji(emoji, inputId){
+    const pop = document.querySelector('.emoji-pop');
+    if (pop) pop.remove();
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    el.value = emoji;
+    el.dispatchEvent(new Event('input', { bubbles: true }));   /* picu live preview bila ada */
+    App.ui.toast('Emoji dipilih: ' + emoji, 'ok');
+  }
+  return { toast, open, close, confirm, stepper, step, emojiPicker, pickEmoji };
 })();

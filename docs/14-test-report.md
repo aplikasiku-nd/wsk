@@ -365,3 +365,23 @@ Diuji dengan mock endpoint RPC Supabase (sync_save/load/info) + dua sesi browser
 | Y-12 | Ikon PWA: PNG any 192/512 + maskable + apple-touch-icon dibuat & masuk manifest | **PASS** |
 
 **Total kumulatif: 159 skenario browser PASS (97 + 37 + 13 + 12 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## R. Emoji picker + Paket Serba Harga — v0.9.0-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| E-01 | Emoji picker: popover inline di DALAM form (form tetap terbuka), 138 emoji dalam 9 grup | **PASS** |
+| E-02 | Pilih emoji di form produk/kategori/paket langganan/paket harga/branding → kolom terisi + toast + live preview branding bereaksi | **PASS** |
+| E-03 | Toggle buka/tutup popover; popover hilang saat modal dirender ulang | **PASS** |
+| E-04 | Beranda: seksi “🎁 Paket Hemat” tampil dgn 3 paket default + jumlah produk (11/22/48 — sesuai hitungan data) | **PASS** |
+| E-05 | Klik “Paket Rp5.000” di beranda → katalog terfilter: 11 produk, semua harga ≤ Rp5.000, urutan termurah, judul + chip aktif + tombol “Keluar paket” | **PASS** |
+| E-06 | Buat paket baru “Paket Rp7.000” (emoji via picker 🧺) → tersimpan; beranda &amp; katalog ikut menampilkan; klik → 15 produk semua ≤ Rp7.000 | **PASS** |
+| E-07 | Edit batas harga 7.000→8.000 → jumlah produk cocok berubah (15→18) | **PASS** |
+| E-08 | Sembunyikan paket → hilang dari beranda/katalog; hapus paket (via dialog) → terhapus | **PASS** |
+| E-09 | Data lama pra-v0.9.0: default 3 paket otomatis tersedia saat boot | **PASS** |
+| E-10 | priceBundles ikut snapshot sinkronisasi cloud | **PASS** |
+| E-11 | Header mobile: tagline tidak tertutup ikon pencarian (layar <680px) | **PASS** |
+
+**Total kumulatif: 170 skenario browser PASS (159 + 11 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
