@@ -77,7 +77,7 @@ App.views.adminOrders = (function(){
         ${o.paymentProof ? `<div class="mt8" style="margin-top:8px"><a href="${o.paymentProof}" target="_blank" rel="noopener"><img src="${o.paymentProof}" alt="Bukti pembayaran" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line)"></a><div class="tiny muted mt8">Klik gambar untuk memperbesar.</div></div>` : '<div class="tiny muted mt8" style="margin-top:6px">Tanpa bukti terlampir — verifikasi manual (cek mutasi rekening / QRIS merchant).</div>'}
       </div>` : ''}
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Produk</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Subtotal</th></tr></thead>
-      <tbody>${o.items.map(i => `<tr><td>${i.imageUrl ? `<img src="${i.imageUrl}" alt="" style="width:30px;height:30px;object-fit:cover;border-radius:7px;vertical-align:middle"> ` : i.emoji + ' '}${U.esc(i.name)}</td><td class="num">${i.qty} ${U.esc(i.unit)}</td><td class="num">${U.rp(i.price)}</td><td class="num">${U.rp(i.subtotal)}</td></tr>`).join('')}
+      <tbody>${o.items.map(i => `<tr><td>${i.imageUrl ? `<img src="${i.imageUrl}" alt="" style="width:30px;height:30px;object-fit:cover;border-radius:7px;vertical-align:middle"> ` : i.emoji + ' '}${U.esc(i.name)}</td><td class="num">${i.qty} ${U.esc(i.unit)}</td><td class="num">${U.rp(i.price)}${i.pwyw ? ' <span class="badge b-accent" title="Harga diketik pelanggan (bayar seikhlasnya)">💝</span>' : ''}</td><td class="num">${U.rp(i.subtotal)}</td></tr>`).join('')}
       </tbody></table></div>
       <div style="max-width:280px;margin-left:auto;margin-top:10px">
         <div class="sum-row"><span>Subtotal</span><b>${U.rp(o.subtotal)}</b></div>

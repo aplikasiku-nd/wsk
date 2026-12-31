@@ -12,7 +12,7 @@ App.views.home = (function(){
     const best = [...prods].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 10);
     const cats = s.categories;
     const bundles = (s.settings.priceBundles || []).filter(b => b.active)
-      .map(b => ({ ...b, n: b.mode === 'custom'
+      .map(b => ({ ...b, n: (b.mode === 'custom' || b.mode === 'pwyw')
         ? prods.filter(p => (b.productIds || []).includes(p.id)).length
         : prods.filter(p => { const pr = p.promoPrice || p.price; return pr >= (b.minPrice || 0) && pr <= b.maxPrice; }).length }))
       .filter(b => b.n > 0);
@@ -43,7 +43,7 @@ App.views.home = (function(){
         <div class="cat-scroll">
           ${bundles.map(b => `<div class="cat-card" onclick="App.router.go('/katalog?bundle=${b.id}')">
             <div class="cc cgrad-2">${b.emoji}</div><div class="cn">${U.esc(b.label)}</div>
-            <div class="tiny muted" style="text-align:center;margin-top:2px">${b.n} produk</div></div>`).join('')}
+            <div class="tiny muted" style="text-align:center;margin-top:2px">${b.n} produk${b.mode === 'pwyw' ? ' · 💝 seikhlasnya' : ''}</div></div>`).join('')}
         </div>
       </section>` : ''}
 

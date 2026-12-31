@@ -429,3 +429,29 @@ Diuji dengan mock endpoint RPC Supabase (sync_save/load/info) + dua sesi browser
 | G-06 | Tanpa error console selama seluruh alur uji (12 rute dikunjungi) | **PASS** |
 
 **Total kumulatif: 196 skenario browser PASS (180 + 16 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## U. Paket Bayar Seikhlasnya (pelanggan ketik harga sendiri) — v0.9.3-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| P-01 | Seed default baru: pb4 “Paket Seikhlasnya” (mode pwyw, 4 produk kurasi) tersedia; boot tanpa error, versi v0.9.3-alpha.1 | **PASS** |
+| P-02 | Beranda: kartu paket tampil “4 produk · 💝 seikhlasnya” (awalnya tidak tampil — bug map home.js mode pwyw jatuh ke rentang harga 0–0 → diperbaiki) | **PASS** |
+| P-03 | Katalog paket: judul “💝 Paket Seikhlasnya” + deskripsi “harga tertera hanya referensi; kamu menentukan sendiri harganya”; tepat 4 produk kurasi | **PASS** |
+| P-04 | Kartu produk dalam paket: badge “💝 SEIKHLASNYA”, harga “Seikhlasnya · tertera Rp3.000”, tombol “💝 Seikhlasnya” (bukan + Keranjang) | **PASS** |
+| P-05 | Modal quick-add: default input = harga tertera (3.000); ubah 2.000 + qty 2 → estimasi live “≈ Rp4.000”; masuk keranjang + toast konfirmasi | **PASS** |
+| P-06 | Detail produk via paket (`?bundle=pb4`): breadcrumb paket, “harga tertera Rp3.000 / ikat”, kolom input harga default tertera, estimasi live mengikuti angka (5.000 → ≈ Rp5.000) | **PASS** |
+| P-07 | Keranjang 3 baris untuk produk sama: seikhlasna 2.000×2 (=4.000), seikhlasna 5.000×1, normal 3.000×1 — badge 💝 hanya di baris custom, subtotal 12.000 | **PASS** |
+| P-08 | Checkout: ringkasan per baris dengan badge 💝; konfirmasi total Rp27.000 (12.000 + ongkir 15.000); pesanan WSK-261231-003 dibuat | **PASS** |
+| P-09 | Item pesanan tersimpan harga custom + flag `pwyw`; stok Kangkung 36 → 32 (4 terjual, dipotong lintas baris) | **PASS** |
+| P-10 | Detail pesanan admin: “Rp2.000 💝”, “Rp5.000 💝” pada baris seikhlasna; baris normal Rp3.000 tanpa badge | **PASS** |
+| P-11 | Pelacakan pelanggan: badge “💝 seikhlasnya” pada baris custom di rincian pesanan | **PASS** |
+| P-12 | Form admin: dropdown jenis isi 3 pilihan; pilih “Bayar seikhlasnya” → pemilih produk (cari “wortel” → 1 baris); simpan “Paket Sayur Seikhlasnya” (1 produk) → tabel badge 💝 Seikhlasnya | **PASS** |
+| P-13 | Validasi modal: input kosong → “Ketik dulu harga yang kamu bayar” (modal tetap terbuka); harga 0 diterima → “GRATIS 🎁”; item customPrice=0 + pwyw=true tersimpan | **PASS** |
+| P-14 | Stok lintas baris: add 31 (total 32 = stok penuh) OK; add 1 lagi → DITOLAK “Stok tersedia 32”; setQty 40 → dikunci 31 + toast “Maksimal stok 31” (sisa 1 dipakai baris seikhlasna) | **PASS** |
+| P-15 | Hapus per baris (lid) hanya menghapus baris itu; katalog normal & detail tanpa bundle tetap perilaku lama (harga normal, tanpa input pwyw) | **PASS** |
+| P-16 | Ganti jenis pwyw → harga → pwyw (edit pb4): productIds (4) & harga tetap tersimpan — roundtrip tanpa kehilangan data | **PASS** |
+| P-17 | 0 error console pada seluruh alur uji (beranda, katalog, modal, detail, keranjang, checkout, pesanan, admin) | **PASS** |
+
+**Total kumulatif: 213 skenario browser PASS (196 + 17 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**

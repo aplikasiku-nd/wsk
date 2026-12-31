@@ -7,36 +7,50 @@ App.cart = (function(){
     return u ? 'u:' + u.id : 'g:anon';
   }
   function items(){ return S().carts[key()] || []; }
+  /* kunci baris keranjang: lid utk baris baru; produkId utk data lama (pra-v0.9.3) */
+  function lineKey(i){ return i.lid || i.productId; }
   function save(items){
     S().carts[key()] = items;
     App.db.save();
     App.chrome.updateBadges();
   }
-  function add(productId, qty){
+  /* add(productId, qty, opts) — opts.price = harga seikhlasnya per unit (v0.9.3).
+     Baris digabung hanya bila produk & harga sama; harga beda = baris terpisah.
+     Stok dicek sebagai TOTAL semua baris produk tsb (harga normal + seikhlasnya). */
+  function add(productId, qty, opts={}){
     const p = S().products.find(x => x.id === productId);
     if (!p || !p.active) return { ok: false, msg: 'Produk tidak tersedia.' };
     const it = items();
-    const cur = it.find(i => i.productId === productId);
-    const newQty = (cur ? cur.qty : 0) + qty;
-    if (p.stock < newQty) return { ok: false, msg: `Stok tersedia ${p.stock} ${p.unit}.` };
-    if (cur) cur.qty = newQty; else it.push({ productId, qty, note: '' });
+    const custom = (opts && opts.price != null) ? Math.max(0, Math.round(opts.price)) : null;
+    const totalOf = id => it.filter(i => i.productId === id).reduce((s, i) => s + i.qty, 0);
+    if (p.stock < totalOf(productId) + qty) return { ok: false, msg: `Stok tersedia ${p.stock} ${p.unit}.` };
+    const cur = custom != null
+      ? it.find(i => i.productId === productId && i.customPrice === custom)
+      : it.find(i => i.productId === productId && i.customPrice == null);
+    if (cur) cur.qty += qty;
+    else it.push(Object.assign({ productId, qty, note: '', lid: App.util.uid() },
+      custom != null ? { customPrice: custom, pwyw: true } : {}));
     save(it);
     return { ok: true };
   }
-  function setQty(productId, qty){
-    const p = S().products.find(x => x.id === productId);
+  function setQty(key, qty){
     const it = items();
-    const cur = it.find(i => i.productId === productId);
-    if (!cur || !p) return;
-    if (qty <= 0) return remove(productId);
-    if (qty > p.stock){ App.ui.toast(`Maksimal stok ${p.stock} ${p.unit}`, 'warn'); qty = p.stock; }
+    const cur = it.find(i => lineKey(i) === key);
+    if (!cur) return;
+    const p = S().products.find(x => x.id === cur.productId);
+    if (!p) return;
+    if (qty <= 0) return remove(key);
+    const others = it.filter(i => i !== cur && i.productId === cur.productId).reduce((s, i) => s + i.qty, 0);
+    const avail = Math.max(0, p.stock - others);   /* sisa utk baris ini = stok − baris lain produk sama */
+    if (qty > avail){ App.ui.toast(`Maksimal stok ${avail} ${p.unit}`, 'warn'); qty = avail; }
+    if (qty <= 0) return;
     cur.qty = qty; save(it);
   }
-  function setNote(productId, note){
-    const cur = items().find(i => i.productId === productId);
+  function setNote(key, note){
+    const cur = items().find(i => lineKey(i) === key);
     if (cur){ cur.note = note.slice(0, 120); save(items()); }
   }
-  function remove(productId){ save(items().filter(i => i.productId !== productId)); }
+  function remove(key){ save(items().filter(i => lineKey(i) !== key)); }
   function clear(){ save([]); S().carts['_coupon:' + key()] = null; App.db.save(); }
   function coupon(c){ if (c === undefined) return S().carts['_coupon:' + key()] || null; S().carts['_coupon:' + key()] = c; App.db.save(); }
 
@@ -53,7 +67,7 @@ App.cart = (function(){
     for (const i of it){
       const p = S().products.find(x => x.id === i.productId);
       if (!p || !p.active) continue;
-      const unitPrice = p.promoPrice || p.price;
+      const unitPrice = i.customPrice != null ? i.customPrice : (p.promoPrice || p.price);   /* seikhlasnya (v0.9.3) */
       subtotal += unitPrice * i.qty; count += i.qty;
     }
     const del = S().settings.delivery;
@@ -80,10 +94,15 @@ App.cart = (function(){
     const problems = [];
     const it = items();
     if (!it.length) problems.push('Keranjang masih kosong.');
+    const byProd = {};
     for (const i of it){
       const p = S().products.find(x => x.id === i.productId);
       if (!p || !p.active){ problems.push('Ada produk yang sudah tidak tersedia.'); break; }
-      if (i.qty > p.stock) problems.push(`${p.name}: sisa stok ${p.stock}.`);
+      byProd[i.productId] = (byProd[i.productId] || 0) + i.qty;   /* total lintas baris (normal + seikhlasna) */
+    }
+    for (const [pid, q] of Object.entries(byProd)){
+      const p = S().products.find(x => x.id === pid);
+      if (p && q > p.stock) problems.push(`${p.name}: sisa stok ${p.stock}.`);
     }
     const min = S().settings.delivery.minOrder;
     if (min > 0 && totals().subtotal < min) problems.push(`Minimal belanja ${App.util.rp(min)}.`);

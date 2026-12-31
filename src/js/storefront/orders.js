@@ -90,7 +90,7 @@ App.views.orders = (function(){
         <div>
           <div class="panel mb8" style="margin-bottom:12px">
             <h3 style="font-size:14px;margin-bottom:10px">Rincian Item</h3>
-            ${o.items.map(i => `<div class="sum-row"><span>${i.emoji} ${U.esc(i.name)} ×${i.qty} ${U.esc(i.unit)}</span><b>${U.rp(i.subtotal)}</b></div>`).join('')}
+            ${o.items.map(i => `<div class="sum-row"><span>${i.emoji} ${U.esc(i.name)} ×${i.qty} ${U.esc(i.unit)}${i.pwyw ? ' <span class="badge b-accent">💝 seikhlasnya</span>' : ''}</span><b>${U.rp(i.subtotal)}</b></div>`).join('')}
             ${o.discountTotal ? `<div class="sum-row disc"><span>Diskon ${U.esc(o.couponCode || '')}</span><b>−${U.rp(o.discountTotal)}</b></div>` : ''}
             <div class="sum-row"><span>Ongkir</span><span>${o.deliveryFee === 0 ? 'Gratis' : U.rp(o.deliveryFee)}</span></div>
             <div class="sum-row tot"><span>Total</span><span>${U.rp(o.total)}</span></div>

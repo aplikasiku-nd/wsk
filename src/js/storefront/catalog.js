@@ -8,10 +8,10 @@ App.views.catalog = (function(){
     const bundles = allBundles.filter(b => b.active);
     const curBundle = bundle ? allBundles.find(b => b.id === bundle && b.active) : null;
     let list = s.products.filter(p => p.active);
-    /* paket: mode 'custom' = isi pilihan manual (v0.9.2); mode 'auto' = rentang harga.
+    /* paket: mode 'custom'/'pwyw' = isi pilihan manual (v0.9.2/v0.9.3); mode 'auto' = rentang harga.
        lalu kategori DIGABUNG (bukan saling meniadakan) */
     if (curBundle){
-      if (curBundle.mode === 'custom'){
+      if (curBundle.mode === 'custom' || curBundle.mode === 'pwyw'){
         const ids = curBundle.productIds || [];
         list = list.filter(p => ids.includes(p.id));
       } else {
@@ -36,13 +36,15 @@ App.views.catalog = (function(){
     const activeCat = s.categories.find(c => c.id === cat);
     const bp = curBundle ? 'bundle=' + curBundle.id + '&' : '';   /* pertahankan paket saat pilih kategori */
     const priceDesc = curBundle
-      ? (curBundle.mode === 'custom'
-          ? `Isi paket <b>pilihan toko</b> — produk kurasi khusus, harga boleh macam-macam \u{1F381}`
-          : (curBundle.minPrice && curBundle.minPrice > 0
-              ? (curBundle.minPrice === curBundle.maxPrice
-                  ? `Produk berharga <b>tepat ${U.rp(curBundle.maxPrice)}</b> (serba ${U.rp(curBundle.maxPrice)}) \u{1F381}`
-                  : `Produk berharga <b>${U.rp(curBundle.minPrice)} – ${U.rp(curBundle.maxPrice)}</b> \u{1F381}`)
-              : `Semua produk berharga <b>hingga ${U.rp(curBundle.maxPrice)}</b> — boleh campur \u{1F381}`))
+      ? (curBundle.mode === 'pwyw'
+          ? `💝 <b>Bayar seikhlasnya</b> — harga tertera hanya referensi; saat memesan, kamu menentukan sendiri harganya (boleh lebih/kurang, 0 = gratis)`
+          : (curBundle.mode === 'custom'
+              ? `Isi paket <b>pilihan toko</b> — produk kurasi khusus, harga boleh macam-macam \u{1F381}`
+              : (curBundle.minPrice && curBundle.minPrice > 0
+                  ? (curBundle.minPrice === curBundle.maxPrice
+                      ? `Produk berharga <b>tepat ${U.rp(curBundle.maxPrice)}</b> (serba ${U.rp(curBundle.maxPrice)}) \u{1F381}`
+                      : `Produk berharga <b>${U.rp(curBundle.minPrice)} – ${U.rp(curBundle.maxPrice)}</b> \u{1F381}`)
+                  : `Semua produk berharga <b>hingga ${U.rp(curBundle.maxPrice)}</b> — boleh campur \u{1F381}`)))
       : null;
     return `
     <div class="wrap">
@@ -70,7 +72,7 @@ App.views.catalog = (function(){
             .map(o => `<option value="${o[0]}" ${useSort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}
         </select>
       </div>
-      ${App.pcard.grid(list)}
+      ${App.pcard.grid(list, curBundle && curBundle.mode === 'pwyw' ? { pwyw: true, bundleId: curBundle.id } : {})}
     </div>`;
   }
   function after(r){
@@ -93,21 +95,28 @@ App.views.product = (function(){
     const p = s.products.find(x => x.id === id);
     if (!p) return App.views.notFound.render();
     qty = 1;
+    /* konteks paket "bayar seikhlasnya" (?bundle=…) — pelanggan ketik harga sendiri (v0.9.3) */
+    const pwywB = r.params.bundle
+      ? (s.settings.priceBundles || []).find(b => b.id === r.params.bundle && b.active && b.mode === 'pwyw')
+      : null;
     const catIdx = parseInt((p.categoryId || 'c0').slice(1), 10) || 0;
     const cat = s.categories.find(c => c.id === p.categoryId);
     const fav = App.storefront.wishlist.has(p.id);
     const out = p.stock <= 0;
     const off = p.promoPrice ? Math.round((1 - p.promoPrice / p.price) * 100) : 0;
+    const listed = p.promoPrice || p.price;
     const related = s.products.filter(x => x.categoryId === p.categoryId && x.id !== p.id && x.active).slice(0, 4);
     return `
     <div class="wrap">
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span>
+        ${pwywB ? `<a href="#/katalog?bundle=${pwywB.id}">${pwywB.emoji} ${U.esc(pwywB.label)}</a><span class="sep">›</span>` : ''}
         <a href="#/katalog?cat=${p.categoryId}">${cat ? U.esc(cat.name) : 'Katalog'}</a><span class="sep">›</span><span>${U.esc(p.name)}</span></div>
       <div class="pdetail">
         <div class="pd-art cgrad-${catIdx}" style="${out ? 'position:relative' : ''}">
           ${p.imageUrl ? `<img class="p-img" src="${p.imageUrl}" alt="${U.esc(p.name)}">` : `<span class="pe">${p.emoji}</span>`}
-          ${p.isFlash && s.settings.features.flashSale ? '<span class="badge-flash" style="position:absolute;top:12px;left:12px">⚡ FLASH SALE</span>' : ''}
-          ${off ? `<span class="badge-off" style="position:absolute;top:44px;left:12px">-${off}%</span>` : ''}
+          ${pwywB ? '<span class="badge-pwyw" style="position:absolute;top:12px;left:12px">💝 SEIKHLASNYA</span>' : ''}
+          ${p.isFlash && s.settings.features.flashSale && !pwywB ? '<span class="badge-flash" style="position:absolute;top:12px;left:12px">⚡ FLASH SALE</span>' : ''}
+          ${off && !pwywB ? `<span class="badge-off" style="position:absolute;top:44px;left:12px">-${off}%</span>` : ''}
           ${out ? '<div class="soldout-ov"><span>SOLD OUT</span></div>' : ''}
         </div>
         <div class="pd-info">
@@ -119,7 +128,12 @@ App.views.product = (function(){
             ${out ? '<span class="badge b-red">SOLD OUT</span>' : ''}
           </div>
           <h1>${U.esc(p.name)}</h1>
-          <div class="pd-price">${p.promoPrice ? `<span class="old">${U.rp(p.price)}</span>` : ''}${U.rp(p.promoPrice || p.price)} <span class="muted" style="font-size:14px;font-weight:600">/ ${U.esc(p.unit)}</span></div>
+          ${pwywB
+            ? `<div class="pd-price"><span class="muted" style="font-size:14px;font-weight:600">harga tertera</span> ${U.rp(listed)} <span class="muted" style="font-size:14px;font-weight:600">/ ${U.esc(p.unit)}</span></div>
+               <div class="field pd-pw"><label>Harga yang kamu bayar per ${U.esc(p.unit)} (Rp) <span class="req">*</span></label>
+                 <input class="input" type="number" id="pd-pw-price" min="0" step="500" value="${listed}" inputmode="numeric" style="font-size:18px;font-weight:800;max-width:240px">
+                 <div class="hint">💝 Ketik harga sesuai keikhlasanmu — boleh lebih/kurang dari harga tertera; <b>0 = gratis</b>.</div></div>`
+            : `<div class="pd-price">${p.promoPrice ? `<span class="old">${U.rp(p.price)}</span>` : ''}${U.rp(listed)} <span class="muted" style="font-size:14px;font-weight:600">/ ${U.esc(p.unit)}</span></div>`}
           <div class="p-stock ${out ? 'out' : p.stock <= p.minStock ? 'low' : 'in'}" style="font-size:13.5px">
             ${out ? '❌ SOLD OUT — stok habis, pesanan tidak dapat dibuat' : p.stock <= p.minStock ? `⚠️ Hampir habis — sisa ${p.stock} ${p.unit}` : `✅ Stok tersedia: ${p.stock} ${p.unit}`}</div>
           <p class="pd-desc">${U.esc(p.description)}</p>
@@ -132,10 +146,10 @@ App.views.product = (function(){
           </div>
           <div class="qty-row">
             ${out ? '<span class="badge b-red" style="font-size:12.5px">Produk tidak dapat dipesan</span>' : App.ui.stepper('pd', qty, { min: 0, step: p.step })}
-            ${out ? '' : `<span class="qty-unit" id="pd-estim">≈ ${U.rp((p.promoPrice || p.price) * qty)}</span>`}
+            ${out ? '' : `<span class="qty-unit" id="pd-estim">≈ ${U.rp((pwywB ? listed : (p.promoPrice || p.price)) * qty)}</span>`}
           </div>
           <div class="pd-actions">
-            <button class="btn btn-primary" id="pd-add" ${out ? 'disabled aria-disabled="true"' : ''} style="flex:1;min-width:170px">${out ? '🚫 SOLD OUT — tidak bisa dipesan' : U.icon('cart') + ' Masukkan Keranjang'}</button>
+            <button class="btn btn-primary" id="pd-add" ${out ? 'disabled aria-disabled="true"' : ''} style="flex:1;min-width:170px">${out ? '🚫 SOLD OUT — tidak bisa dipesan' : pwywB ? '💝 Bayar Seikhlasnya — Masukkan Keranjang' : U.icon('cart') + ' Masukkan Keranjang'}</button>
             ${s.settings.features.wishlist ? `<button class="btn btn-outline" onclick="App.storefront.wishlist.toggle('${p.id}');App.router.render()">${fav ? '❤️ Wishlist' : '🤍 Wishlist'}</button>` : ''}
             <a class="btn btn-ghost" href="${U.waLink(s.settings.whatsapp, 'Halo, saya mau tanya produk ' + p.name)}" target="_blank" rel="noopener">${U.waIcon()} Tanya</a>
           </div>
@@ -148,17 +162,44 @@ App.views.product = (function(){
   function after(r){
     const p = App.db.state.products.find(x => x.id === r.segs[1]);
     if (!p) return;
+    const pwywB = r.params.bundle
+      ? (App.db.state.settings.priceBundles || []).find(b => b.id === r.params.bundle && b.active && b.mode === 'pwyw')
+      : null;
+    const unitNow = () => {
+      if (!pwywB) return p.promoPrice || p.price;
+      const v = parseInt(document.getElementById('pd-pw-price').value, 10);
+      return isNaN(v) ? 0 : Math.max(0, v);
+    };
     window.App._qtyHandlers = window.App._qtyHandlers || {};
     App._qtyHandlers['pd'] = dir => {
       const nv = qty + dir * p.step;
       if (nv < 1 || nv > p.stock) return;
       qty = nv;
       document.querySelector('.qty-row .qv').textContent = qty;
-      document.getElementById('pd-estim').textContent = '≈ ' + U.rp((p.promoPrice || p.price) * qty);
+      document.getElementById('pd-estim').textContent = '≈ ' + U.rp(unitNow() * qty);
     };
+    if (pwywB){
+      const inp = document.getElementById('pd-pw-price');
+      inp.addEventListener('input', () => {
+        document.getElementById('pd-estim').textContent = '≈ ' + U.rp(unitNow() * qty);
+      });
+    }
     document.getElementById('pd-add').addEventListener('click', () => {
-      const res = App.cart.add(p.id, qty);
-      if (res.ok){ App.ui.toast(`${p.name} (${qty} ${p.unit}) masuk keranjang 🛒`); App.chrome.updateBadges(); }
+      let opts;
+      if (pwywB){
+        const raw = document.getElementById('pd-pw-price').value;
+        if (raw === '') return App.ui.toast('Ketik dulu harga yang kamu bayar (0 = gratis).', 'err');
+        const v = parseInt(raw, 10);
+        if (isNaN(v) || v < 0) return App.ui.toast('Harga tidak valid — masukkan angka ≥ 0.', 'err');
+        opts = { price: v };
+      }
+      const res = App.cart.add(p.id, qty, opts);
+      if (res.ok){
+        App.ui.toast(pwywB
+          ? `${p.name} (${qty} ${p.unit}) seikhlasnya ${opts.price === 0 ? 'GRATIS 🎁' : U.rp(opts.price)} — masuk keranjang 💝`
+          : `${p.name} (${qty} ${p.unit}) masuk keranjang 🛒`);
+        App.chrome.updateBadges();
+      }
       else App.ui.toast(res.msg, 'err');
     });
   }

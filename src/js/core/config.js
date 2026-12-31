@@ -1,7 +1,7 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.9.2-alpha.1',
+  VERSION: 'v0.9.3-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -46,11 +46,16 @@ App.cfg = {
      - mode 'custom' (v0.9.2): isi paket dipilih MANUAL oleh Owner
        (productIds) — produk macam-macam, boleh beda harga, sesuai
        yang dipaketkan (kurasi), tidak terikat batas harga.
+     - mode 'pwyw' (v0.9.3, "Paket Bayar Seikhlasnya"): isi paket juga
+       dikurasi Owner (productIds), tetapi PELANGGAN yang menentukan
+       harganya — ketik manual berapa pun (harga tertera hanya referensi;
+       0 = gratis). Item keranjang menyimpan customPrice per baris.
      Owner dapat menambah/mengubah/menghapus di menu Promosi. */
   DEFAULT_PRICE_BUNDLES: [
     { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', mode: 'auto', productIds: [], minPrice: 5000,  maxPrice: 5000,  active: true },
     { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 10000, active: true },
-    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 25000, active: true }
+    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 25000, active: true },
+    { id: 'pb4', label: 'Paket Seikhlasnya', emoji: '💝', mode: 'pwyw', productIds: ['p2', 'p19', 'p50', 'p52'], minPrice: 0, maxPrice: 0, active: true }
   ],
 
   /* Default branding — "Warung Sayur Kita" HANYALAH seed, dapat diganti di

@@ -75,8 +75,8 @@ App.views.checkout = (function(){
           ${items.map(i => { const p = s.products.find(x => x.id === i.productId);
             if (!p) return `<div class="sum-row" style="color:var(--danger)"><span>Produk tidak tersedia ×${i.qty} <span class="badge b-red">SOLD OUT</span></span></div>`;
             const dead = !p.active || p.stock < i.qty;
-            const up = p.promoPrice || p.price;
-            return `<div class="sum-row" style="${dead ? 'color:var(--danger)' : ''}"><span>${p.emoji} ${U.esc(p.name)} ×${i.qty}${dead ? ' <span class="badge b-red">SOLD OUT</span>' : ''}${(p.vendorId && st.features.multiVendor && !dead) ? ` <span class="tiny muted">(${U.esc(p.vendor)})</span>` : ''}</span>${dead ? '' : `<b>${U.rp(up * i.qty)}</b>`}</div>`; }).join('')}
+            const up = i.customPrice != null ? i.customPrice : (p.promoPrice || p.price);   /* seikhlasnya (v0.9.3) */
+            return `<div class="sum-row" style="${dead ? 'color:var(--danger)' : ''}"><span>${p.emoji} ${U.esc(p.name)} ×${i.qty}${i.customPrice != null ? ' <span class="badge b-accent">💝</span>' : ''}${dead ? ' <span class="badge b-red">SOLD OUT</span>' : ''}${(p.vendorId && st.features.multiVendor && !dead) ? ` <span class="tiny muted">(${U.esc(p.vendor)})</span>` : ''}</span>${dead ? '' : `<b>${U.rp(up * i.qty)}</b>`}</div>`; }).join('')}
           ${multiNote}
           ${blocked ? `<div class="panel" style="background:var(--danger-soft,#FDECEC);border:1px solid var(--danger);border-radius:10px;padding:9px 12px;margin-top:8px">
             <b class="small" style="color:var(--danger)">🚫 Pesanan tidak dapat dibuat</b>

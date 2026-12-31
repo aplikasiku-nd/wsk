@@ -32,21 +32,27 @@ App.views.cart = (function(){
             const isDead = !p || !p.active || p.stock <= 0;
             const isInsuff = !isDead && p.stock < i.qty;
             const catIdx = p ? (parseInt((p.categoryId || 'c0').slice(1), 10) || 0) : 0;
-            const unitPrice = p ? (p.promoPrice || p.price) : 0;
+            const isPwyw = i.customPrice != null;                       /* baris seikhlasnya (v0.9.3) */
+            const unitPrice = isPwyw ? i.customPrice : (p ? (p.promoPrice || p.price) : 0);
+            const lk = i.lid || i.productId;                            /* kunci baris (lid utk baris baru) */
             const name = p ? p.name : i.productId;
             return `<div class="cart-item" style="${isDead ? 'opacity:.62;background:var(--surface2,#f4f6f4)' : ''}">
               <div class="ci-art cgrad-${catIdx}">${p && p.imageUrl ? `<img src="${p.imageUrl}" alt="${U.esc(name)}">` : (p ? p.emoji : '❔')}
                 ${isDead ? '<div class="soldout-ov"><span>SOLD OUT</span></div>' : ''}</div>
               <div class="ci-mid">
-                <div class="ci-name">${U.esc(name)} ${isDead ? '<span class="badge b-red">SOLD OUT</span>' : ''}${isInsuff ? `<span class="badge b-amber">Sisa stok ${p.stock}</span>` : ''}</div>
-                <div class="ci-unit">${p ? `${U.rp(unitPrice)} / ${U.esc(p.unit)} ${p.promoPrice ? '<span class="badge b-red" style="margin-left:4px">PROMO</span>' : ''}` : 'produk sudah tidak tersedia'}</div>
+                <div class="ci-name">${U.esc(name)} ${isDead ? '<span class="badge b-red">SOLD OUT</span>' : ''}${isInsuff ? `<span class="badge b-amber">Sisa stok ${p.stock}</span>` : ''}${isPwyw ? ' <span class="badge b-accent">💝 seikhlasnya</span>' : ''}</div>
+                <div class="ci-unit">${p
+                  ? (isPwyw
+                      ? `${U.rp(unitPrice)} / ${U.esc(p.unit)} <span class="tiny muted">(harga tertera ${U.rp(p.promoPrice || p.price)})</span>`
+                      : `${U.rp(unitPrice)} / ${U.esc(p.unit)} ${p.promoPrice ? '<span class="badge b-red" style="margin-left:4px">PROMO</span>' : ''}`)
+                  : 'produk sudah tidak tersedia'}</div>
                 ${!isDead ? `<input class="input ci-note" style="margin-top:6px;padding:6px 10px;font-size:12.5px" placeholder="Catatan (mis: pilih yang segar)"
-                  value="${U.esc(i.note || '')}" onchange="App.cart.setNote('${i.productId}', this.value)">` : `<div class="tiny muted" style="margin-top:6px">Stok habis — tidak bisa dipesan</div>`}
+                  value="${U.esc(i.note || '')}" onchange="App.cart.setNote('${lk}', this.value)">` : `<div class="tiny muted" style="margin-top:6px">Stok habis — tidak bisa dipesan</div>`}
               </div>
               <div class="ci-right">
-                ${isDead ? `<div class="tiny muted" style="padding:4px 0">×${i.qty}</div>` : App.ui.stepper('ci-' + i.productId, i.qty, { min: 0 })}
+                ${isDead ? `<div class="tiny muted" style="padding:4px 0">×${i.qty}</div>` : App.ui.stepper('ci-' + lk, i.qty, { min: 0 })}
                 ${!isDead ? `<div class="ci-total">${U.rp(unitPrice * i.qty)}</div>` : ''}
-                <button class="ci-del" onclick="App.storefront.cartRemove('${i.productId}')">Hapus</button>
+                <button class="ci-del" onclick="App.storefront.cartRemove('${lk}')">Hapus</button>
               </div>
             </div>`;
           }).join('')}
@@ -79,7 +85,8 @@ App.views.cart = (function(){
     items.forEach(i => {
       const p = s.products.find(x => x.id === i.productId);
       if (!p || !p.active || p.stock <= 0) return;   /* item SOLD OUT: tanpa stepper */
-      App._qtyHandlers['ci-' + i.productId] = dir => { App.cart.setQty(p.id, i.qty + dir); App.router.render(); };
+      const lk = i.lid || i.productId;
+      App._qtyHandlers['ci-' + lk] = dir => { App.cart.setQty(lk, i.qty + dir); App.router.render(); };
     });
     const btn = document.getElementById('coupon-apply');
     if (btn) btn.addEventListener('click', () => {

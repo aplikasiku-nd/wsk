@@ -2,6 +2,19 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.9.3-alpha.1] — 2026-12-31
+
+### Added — Paket Bayar Seikhlasnya: pelanggan menentukan harga sendiri (permintaan Owner)
+- **Jenis isi paket ketiga — “Bayar seikhlasnya”** (menu Promosi → form paket): isi paket tetap dikurasi Owner (pilih produk macam-macam), tetapi **harganya ditentukan pelanggan** — harga tertera produk tetap ditampilkan sebagai referensi, dan pembeli **mengetik manual** berapa pun yang ia mau bayar (boleh lebih, kurang, bahkan 0 = gratis)
+- **Alur pelanggan**:
+  - Katalog dalam paket: kartu produk tampil badge **💝 SEIKHLASNYA** + “Seikhlasnya · tertera RpX” — tombol **💝 Seikhlasnya** membuka modal input harga (default = harga tertera, estimasi total live, stepper qty)
+  - Halaman detail produk (via paket): kolom **“Harga yang kamu bayar”** dengan hint “boleh lebih/kurang dari harga tertera; 0 = gratis” — estimasi live mengikuti angka yang diketik
+  - Keranjang: baris seikhlasna diberi badge **💝 seikhlasna** + keterangan “(harga tertera RpX)”; checkout, pelacakan pelanggan, dan detail pesanan admin ikut menampilkan badge 💝 pada item dengan harga custom
+- **Mesin keranjang** (core): harga custom disimpan **per baris** — produk sama dengan harga berbeda menjadi baris terpisah (harga sama tetap digabung); **stok dihitung lintas baris** (normal + seikhlasna) sehingga tidak mungkin overselling; validasi input (kosong/invalid ditolak; 0 diterima = gratis); hapus/ubah qty per baris
+- **Admin**: tabel paket menampilkan badge **💝 Seikhlasna**; ganti jenis paket kapan pun tanpa kehilangan data (harga & pilihan produk tetap tersimpan); harga yang diketik pelanggan tersnapshot di item pesanan (laporan pendapatan mengikuti harga aktual yang dibayar)
+- Seed default baru: **Paket Seikhlasnya** (Kangkung, Tauge, Mie Instan, Kopi Sachet); data lama tidak berubah — aktifkan lewat menu Promosi
+- Ikut tersinkronisasi cloud multi-perangkat (bagian dari settings)
+
 ## [0.9.2-alpha.1] — 2026-12-31
 
 ### Added — Isi paket bebas dikurasi + gambar kategori upload (permintaan Owner)

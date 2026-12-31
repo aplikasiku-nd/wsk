@@ -72,6 +72,13 @@
 .cat-card .cc img{width:100%;height:100%;object-fit:cover;border-radius:12px;display:block}
 .chip .cico{display:inline-flex;align-items:center;justify-content:center}
 .chip .cico img{width:18px;height:18px;border-radius:5px;object-fit:cover;display:block}
+/* Bayar seikhlasnya (v0.9.3) — badge kartu & tampilan harga */
+.badge-pwyw{background:var(--brand);color:#fff;font-size:10px;font-weight:800;
+  letter-spacing:.4px;padding:3px 8px;border-radius:7px}
+.p-price.pw{color:var(--brand)}
+.p-unit.pw-hint{color:var(--brand);font-weight:600}
+.pd-pw{margin:10px 0 2px}
+.pd-pw .hint{font-size:12px}
 
 /* ---------- Product grid & card ---------- */
 .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}

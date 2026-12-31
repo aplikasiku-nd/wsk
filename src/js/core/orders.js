@@ -16,18 +16,21 @@ App.orders = (function(){
     const cart = App.cart.items();
     const t = App.cart.totals();
     if (!cart.length) return { ok: false, msg: 'Keranjang kosong.' };
-    /* snapshot harga saat pemesanan (§10 master prompt) */
+    /* snapshot harga saat pemesanan (§10 master prompt) — termasuk harga
+       seikhlasnya yang diketik pelanggan (cart customPrice, v0.9.3) */
     const items = cart.map(i => {
       const p = s.products.find(x => x.id === i.productId);
-      const unitPrice = p.promoPrice || p.price;
+      const unitPrice = i.customPrice != null ? i.customPrice : (p.promoPrice || p.price);
       return { productId: p.id, name: p.name, emoji: p.emoji, imageUrl: p.imageUrl || null, unit: p.unit, qty: i.qty,
         price: unitPrice, cost: p.costPrice, subtotal: unitPrice * i.qty, note: i.note || '',
-        vendorId: p.vendorId || null };
+        pwyw: i.customPrice != null, vendorId: p.vendorId || null };
     });
-    /* validasi stok terakhir */
-    for (const it of items){
-      const p = s.products.find(x => x.id === it.productId);
-      if (!p || p.stock < it.qty) return { ok: false, msg: `Stok ${it.name} tidak mencukupi.` };
+    /* validasi stok terakhir — total lintas baris (harga normal + seikhlasnya) */
+    const needBy = {};
+    for (const it of items) needBy[it.productId] = (needBy[it.productId] || 0) + it.qty;
+    for (const [pid, q] of Object.entries(needBy)){
+      const p = s.products.find(x => x.id === pid);
+      if (!p || p.stock < q) return { ok: false, msg: `Stok ${p ? p.name : pid} tidak mencukupi.` };
     }
     const c = App.cart.coupon();
     let discount = 0, freeShip = false;

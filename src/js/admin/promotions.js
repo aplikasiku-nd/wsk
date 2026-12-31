@@ -40,16 +40,17 @@ App.views.adminPromotions = (function(){
         <h3 style="font-size:15px">🎁 Paket Serba Harga (menu paketan toko)</h3>
         <button class="btn btn-primary btn-sm" onclick="App.adminPromotions.bundleForm()">${U.icon('plus')} Paket Baru</button>
       </div>
-      <p class="tiny muted mb8">Menu paketan untuk pelanggan — mis. <b>“Paket Rp5.000”</b>. <b>Jenis isi paket</b>: <b>Sesuai harga</b> (otomatis — tepat/hingga/rentang) atau <b>Pilihan manual</b> (v0.9.2 — pilih sendiri produk macam-macam yang dipaketkan, harga bebas). Tampil di beranda &amp; katalog; di dalam paket, pelanggan masih bisa memilih kategori. Atur, tambah, matikan kapan pun sesuai kondisi.</p>
+      <p class="tiny muted mb8">Menu paketan untuk pelanggan — mis. <b>“Paket Rp5.000”</b>. <b>Jenis isi paket</b>: <b>Sesuai harga</b> (otomatis — tepat/hingga/rentang), <b>Pilihan manual</b> (pilih sendiri produk macam-macam yang dipaketkan), atau <b>Bayar seikhlasnya</b> (v0.9.3 — pelanggan menentukan sendiri harganya dengan mengetik manual). Tampil di beranda &amp; katalog; di dalam paket, pelanggan masih bisa memilih kategori. Atur, tambah, matikan kapan pun sesuai kondisi.</p>
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Paket</th><th>Jenis Isi</th><th class="num">Produk</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>${bundleList().map((b, i) => {
-          const isCustom = b.mode === 'custom';
+          const isCustom = b.mode === 'custom' || b.mode === 'pwyw';
           const min = b.minPrice || 0;
           const n = isCustom
             ? s.products.filter(p => p.active !== false && (b.productIds || []).includes(p.id)).length
             : s.products.filter(p => { const pr = p.promoPrice || p.price; return p.active !== false && pr >= min && pr <= b.maxPrice; }).length;
-          const modeTxt = isCustom ? `<span class="badge b-brand">🧺 Pilihan manual</span>`
+          const modeTxt = b.mode === 'pwyw' ? `<span class="badge b-accent">💝 Seikhlasnya</span>`
+            : b.mode === 'custom' ? `<span class="badge b-brand">🧺 Pilihan manual</span>`
             : min === b.maxPrice ? `<span class="badge b-brand">Tepat ${U.rp(b.maxPrice)}</span>`
             : min > 0 ? `<span class="badge b-accent">${U.rp(min)} – ${U.rp(b.maxPrice)}</span>`
             : `<span class="badge b-gray">Hingga ${U.rp(b.maxPrice)}</span>`;
@@ -153,7 +154,7 @@ App.views.adminPromotions = (function(){
   let bundlePickSel = new Set(); /* id produk terpilih (mode pilihan manual) */
   function bundleForm(i){
     const b = (i !== undefined && i !== null && i !== '') ? bundleList()[i] : null;
-    const kind = b ? (b.mode === 'custom' ? 'custom' : 'auto') : 'auto';
+    const kind = b ? (b.mode === 'custom' || b.mode === 'pwyw' ? b.mode : 'auto') : 'auto';
     const minP = b ? (b.minPrice || 0) : 0;
     const mode = !b || !minP ? 'lte' : (minP === b.maxPrice ? 'eq' : 'range');
     bundlePickQ = '';
@@ -172,8 +173,9 @@ App.views.adminPromotions = (function(){
         <select class="input" id="bd-kind" onchange="App.adminPromotions.bundleKindChange()">
           <option value="auto" ${kind === 'auto' ? 'selected' : ''}>Sesuai harga — otomatis (tepat / hingga / rentang)</option>
           <option value="custom" ${kind === 'custom' ? 'selected' : ''}>Pilihan manual — kurasi sendiri isi paket (harga bebas)</option>
+          <option value="pwyw" ${kind === 'pwyw' ? 'selected' : ''}>Bayar seikhlasnya — pelanggan menentukan harga sendiri (ketik manual)</option>
         </select></div>
-      <div id="bd-price-wrap" style="${kind === 'custom' ? 'display:none' : ''}">
+      <div id="bd-price-wrap" style="${kind !== 'auto' ? 'display:none' : ''}">
         <div class="field"><label>Mode harga produk dalam paket <span class="req">*</span></label>
           <select class="input" id="bd-mode" onchange="App.adminPromotions.bundleModeChange()">
             <option value="eq" ${mode === 'eq' ? 'selected' : ''}>Tepat — hanya harga PAS (mis. serba 5 ribu: semua Rp5.000)</option>
@@ -187,7 +189,7 @@ App.views.adminPromotions = (function(){
             <input class="input" type="number" id="bd-max" min="100" step="500" value="${b ? b.maxPrice : ''}" placeholder="mis. 5000"></div>
         </div>
       </div>
-      <div id="bd-items-wrap" style="${kind === 'custom' ? '' : 'display:none'}">
+      <div id="bd-items-wrap" style="${kind !== 'auto' ? '' : 'display:none'}">
         <div class="field"><label>Produk dalam paket <span class="req">*</span> — <span id="bd-pick-count" class="tiny"></span></label>
           <input class="input" id="bd-pick-q" placeholder="Cari nama produk… (ketik untuk menyaring)" value="" oninput="App.adminPromotions.bundlePickSearch(this.value)"></div>
         <div class="bd-pick-list" id="bd-pick-list">${bundlePickerHtml()}</div>
@@ -196,13 +198,18 @@ App.views.adminPromotions = (function(){
           <button type="button" class="btn btn-ghost btn-sm" onclick="App.adminPromotions.bundlePickNone()">☐ Kosongkan pilihan</button>
         </div>
       </div>
-      <div class="hint" id="bd-hint">${kind === 'custom'
-        ? 'Mode <b>Pilihan manual</b>: centang produk macam-macam yang mau dipaketkan — boleh beda-beda harga, sesuai isi paket yang kamu rancang. Produk yang dinonaktifkan otomatis disembunyikan dari pelanggan; produk SOLD OUT tetap tampil namun tidak bisa dipesan.'
-        : 'Contoh “serba 5 ribu”: mode <b>Tepat</b> dengan harga atas 5000 → hanya produk Rp5.000 yang tampil (harga di bawahnya tidak ikut). Di dalam paket, pelanggan tetap bisa memilih kategori.'}</div>
+      <div class="hint" id="bd-hint">${kindHint(kind)}</div>
       <label class="check mt8"><input type="checkbox" id="bd-active" ${!b || b.active ? 'checked' : ''}> Tampilkan paket di toko (beranda &amp; katalog)</label>`,
       `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
        <button class="btn btn-primary" onclick="App.adminPromotions.bundleSave(${b ? i : 'null'})">${b ? 'Simpan' : '+ Tambah Paket'}</button>`);
     bundlePickCount();
+  }
+  function kindHint(kind){
+    if (kind === 'pwyw')
+      return 'Mode <b>Bayar seikhlasnya</b>: centang produk yang ikut paket — harga tertera tetap ditampilkan sebagai <b>referensi</b>, tetapi pelanggan yang menentukan sendiri harganya (mengetik manual saat memesan; boleh lebih/kurang, bahkan 0 = gratis). Harga bebas, sesuai keikhlasan pembeli.';
+    if (kind === 'custom')
+      return 'Mode <b>Pilihan manual</b>: centang produk macam-macam yang mau dipaketkan — boleh beda-beda harga, sesuai isi paket yang kamu rancang. Produk yang dinonaktifkan otomatis disembunyikan dari pelanggan; produk SOLD OUT tetap tampil namun tidak bisa dipesan.';
+    return 'Contoh “serba 5 ribu”: mode <b>Tepat</b> dengan harga atas 5000 → hanya produk Rp5.000 yang tampil (harga di bawahnya tidak ikut). Di dalam paket, pelanggan tetap bisa memilih kategori.';
   }
   /* daftar produk untuk dipilih — produk aktif; PLUS produk nonaktif yang sudah
      terpilih (agar tetap terlihat & bisa dilepas centangnya) */
@@ -226,12 +233,10 @@ App.views.adminPromotions = (function(){
   }
   function bundleKindChange(){
     const kind = document.getElementById('bd-kind').value;
-    document.getElementById('bd-price-wrap').style.display = kind === 'custom' ? 'none' : '';
-    document.getElementById('bd-items-wrap').style.display = kind === 'custom' ? '' : 'none';
+    document.getElementById('bd-price-wrap').style.display = kind === 'auto' ? '' : 'none';
+    document.getElementById('bd-items-wrap').style.display = kind === 'auto' ? 'none' : '';
     const hint = document.getElementById('bd-hint');
-    if (hint) hint.innerHTML = kind === 'custom'
-      ? 'Mode <b>Pilihan manual</b>: centang produk macam-macam yang mau dipaketkan — boleh beda-beda harga, sesuai isi paket yang kamu rancang. Produk yang dinonaktifkan otomatis disembunyikan dari pelanggan; produk SOLD OUT tetap tampil namun tidak bisa dipesan.'
-      : 'Contoh “serba 5 ribu”: mode <b>Tepat</b> dengan harga atas 5000 → hanya produk Rp5.000 yang tampil (harga di bawahnya tidak ikut). Di dalam paket, pelanggan tetap bisa memilih kategori.';
+    if (hint) hint.innerHTML = kindHint(kind);
   }
   function bundlePickSearch(q){
     bundlePickQ = q || '';
@@ -273,19 +278,21 @@ App.views.adminPromotions = (function(){
     const kind = document.getElementById('bd-kind').value;
     if (label.length < 3) return App.ui.toast('Nama paket minimal 3 karakter.', 'err');
     const data = { label, emoji, mode: kind, active };
-    if (kind === 'custom'){
-      /* isi paket pilihan manual: produk macam-macam, harga bebas (v0.9.2) */
+    if (kind === 'custom' || kind === 'pwyw'){
+      /* isi paket pilihan manual (v0.9.2) / bayar seikhlasnya (v0.9.3): produk dikurasi,
+         harga bebas — mode pwyw: pelanggan bahkan menentukan harga sendiri */
       const productIds = s.products.filter(p => bundlePickSel.has(p.id)).map(p => p.id);
       if (!productIds.length) return App.ui.toast('Pilih minimal 1 produk untuk isi paket (centang di daftar).', 'err');
       data.productIds = productIds;
+      const kindTxt = kind === 'pwyw' ? 'bayar seikhlasnya' : 'pilihan manual';
       if (i !== null && i !== undefined && i !== ''){
         const old = list[i];
         data.minPrice = old.minPrice || 0; data.maxPrice = old.maxPrice || 0;   /* simpan utk bila dikembalikan ke mode harga */
         Object.assign(old, data);
-        App.auth.audit('bundle_update', `Paket "${label}" (pilihan manual, ${productIds.length} produk) diperbarui`);
+        App.auth.audit('bundle_update', `Paket "${label}" (${kindTxt}, ${productIds.length} produk) diperbarui`);
       } else {
         list.push(Object.assign({ id: U.uid(), minPrice: 0, maxPrice: 0 }, data));
-        App.auth.audit('bundle_create', `Paket baru "${label}" (pilihan manual, ${productIds.length} produk)`);
+        App.auth.audit('bundle_create', `Paket baru "${label}" (${kindTxt}, ${productIds.length} produk)`);
       }
     } else {
       const maxPrice = parseInt(document.getElementById('bd-max').value, 10);
