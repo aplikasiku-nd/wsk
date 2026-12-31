@@ -2,7 +2,7 @@
 
 **Universal Marketplace & E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
 
-![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.9.6--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-227%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-38%20PASS-brightgreen)
+![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.9.7--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-227%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-38%20PASS-brightgreen)
 
 > Dibangun sebagai *Universal Marketplace Engine*: satu fondasi kode yang dapat **di-rebrand** menjadi 11+ jenis usaha (Warung Sembako Kita, Grosir Kita, Frozen Food Kita, dll.) tanpa membangun ulang — lihat [docs/07-reuse.md](docs/07-reuse.md).
 
@@ -35,6 +35,9 @@ Halaman repo di GitHub (`github.com/<user>/<repo>`) memang hanya menampilkan *so
 1. Owner: **Pengaturan → Sinkronisasi → Aktifkan** (sekali; butuh Supabase terhubung + `database/sync-upgrade.sql` dijalankan di SQL Editor Supabase).
 2. Kirim **Tautan pairing** / QR (tombol “📲 Tautan & QR Pairing”) ke HP/tablet/laptop lain — buka tautan di sana → data toko otomatis dimuat, tanpa mengatur apa pun.
 3. **Install aplikasi** di tiap perangkat: menu browser (⋮ / Share di iOS) → *Install app* / *Add to Home Screen* — atau tombol 📲 di footer toko.
+
+**🛒 Mode Toko Online — Cloud Storefront (v0.9.7):**
+Situs publik (mis. GitHub Pages) bisa berfungsi sebagai toko online sungguhan: semua pengunjung — **termasuk mode samar/incognito & browser baru** — otomatis melihat data toko yang sama, bisa daftar/login, dan **pesanannya masuk ke akun Owner/Admin** lewat antrean cloud. Caranya: tempel kredensial Supabase (URL + Publishable/Anon key + kode toko) di `src/js/core/config.js → CLOUD`, jalankan `database/cloud-storefront.sql` di Supabase, build & deploy. Panduan lengkap: **[docs/17-deploy-cloud.md](docs/17-deploy-cloud.md)**.
 
 Build ulang dari sumber modular:
 ```bash
@@ -115,14 +118,14 @@ Fase 1 (Foundation) & 2 (MVP) **selesai**; Fase 3 sebagian (POS, pengelola, mana
 
 ## ⚠️ Batasan mode demo (jujur)
 
-1. Default: penyimpanan **localStorage** per-browser — aktifkan **Pengaturan → Sinkronisasi** (cloud Supabase, sekali oleh Owner) agar data otomatis sama di semua perangkat; migrasi tabel penuh via `database/`
-2. Autentikasi kelas-demo (hash klien) — produksi wajib Supabase Auth
+1. Tanpa Mode Toko Online: penyimpanan **localStorage** per-browser — aktifkan **Pengaturan → Sinkronisasi** + **Mode Toko Online** (`config.js → CLOUD`, lihat [docs/17-deploy-cloud.md](docs/17-deploy-cloud.md)) agar data sama di semua perangkat & pesanan pengunjung masuk ke Owner; migrasi tabel penuh via `database/`
+2. Autentikasi kelas-demo (hash klien) — produksi wajib Supabase Auth; pada Mode Toko Online, ganti semua sandi default demo sebelum go-live
 3. Pembayaran COD/transfer manual — gateway adalah fase 4
 4. Lengkap di [docs/12-security.md](docs/12-security.md)
 
 ## 📚 Dokumentasi Lengkap
 
-[docs/00-INDEX.md](docs/00-INDEX.md) — 16 dokumen: BRD, SRS, arsitektur, ERD & data dictionary, formula registry, panduan branding/rebrand, deployment Cloudflare Pages + Supabase, manual pelanggan & admin, security audit, test report, quality gate, changelog.
+[docs/00-INDEX.md](docs/00-INDEX.md) — 17 dokumen: BRD, SRS, arsitektur, ERD & data dictionary, formula registry, panduan branding/rebrand, deployment Cloudflare Pages + Supabase, manual pelanggan & admin, security audit, test report, quality gate, changelog, deploy toko online.
 
 ## 🏢 Developer
 

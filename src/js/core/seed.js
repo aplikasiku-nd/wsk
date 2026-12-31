@@ -106,6 +106,11 @@ App.seed = (function(){
       categories: CATS.map((c, i) => ({ id: 'c' + (i + 1), ...c })),
       products: [], users: [], customers: [], carts: {}, wishlist: {},
       orders: [], movements: [], notifications: [], auditLogs: [], session: {},
+      /* v0.9.7: antrean per-perangkat — pesanan/akun yang dibuat di perangkat
+         ini dan belum tentu sudah ada di snapshot cloud (dipush ke antrean
+         cloud & dimerge ulang setelah pull agar tidak hilang). TIDAK ikut
+         disinkronkan sebagai bagian snapshot. */
+      pendingSync: { orders: [], accounts: [] },
       vendors: [
         { id: 'v1', name: 'Kebun Pak Slamet', ownerName: 'Slamet Riyadi', phone: '081322223333',
           email: 'slamet@mitra.id', address: 'Sawah Sumber Rejeki, Sleman, DIY',

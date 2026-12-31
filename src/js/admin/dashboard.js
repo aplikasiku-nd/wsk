@@ -37,6 +37,16 @@ App.views.adminDashboard = (function(){
     if (me && me.role === 'vendor') return vendorDashboard(me);
     const m = metrics();
     const s = App.db.state;
+    /* v0.9.7: status toko online (cloud storefront) + peringatan keamanan */
+    const linked = App.sync.linked();
+    const cloudBaked = !!(App.cfg.CLOUD && App.cfg.CLOUD.url && App.cfg.CLOUD.anonKey && App.cfg.CLOUD.code);
+    const demoWarn = (window.App && App._demoPwRisk) ? `
+      <div class="panel mb16" style="background:var(--danger-soft,#FDECEC);border:1px solid var(--danger,#C62828);border-radius:12px;padding:12px 14px;margin-bottom:16px">
+        <b class="small" style="color:var(--danger,#C62828)">⚠️ Kata sandi akun demo masih default!</b>
+        <div class="tiny muted" style="margin-top:4px">Toko ini sudah publik online — siapa pun bisa masuk sebagai Owner memakai sandi demo <code>sayur123</code>. Segera ganti sandi semua akun staf di menu <a href="#/admin/pengelola"><b>Pengelola</b></a> / hapus akun demo yang tidak dipakai.</div>
+      </div>` : '';
+    const cloudNote = cloudBaked
+      ? `<div class="panel" style="background:var(--brand-softer);padding:10px 14px;border-radius:12px;margin-bottom:16px"><span class="small">☁️ <b>Toko online aktif</b> — semua pengunjung (termasuk mode samar) otomatis melihat data toko ini${linked ? '' : ' <b>(perangkat ini belum tersambung — buka Pengaturan → Sinkronisasi)</b>'}. Pesanan pelanggan masuk otomatis ke halaman <a href="#/admin/pesanan"><b>Pesanan</b></a>.</span></div>` : '';
     const days = [];
     for (let i = 6; i >= 0; i--){
       const k = U.dkey(new Date(Date.now() - i * 864e5));
@@ -46,6 +56,7 @@ App.views.adminDashboard = (function(){
     const recent = [...s.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
     const top = [...s.products].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 5);
     return `
+    ${demoWarn}${cloudNote}
     <div class="kpi-grid">
       <div class="kpi"><span class="k-ico cgrad-1">💰</span><span class="k-label">Penjualan hari ini</span><span class="k-value">${U.rp(m.today.reduce((t, o) => t + o.total, 0))}</span><span class="k-sub">${m.today.length} pesanan</span></div>
       <div class="kpi"><span class="k-ico cgrad-6">📦</span><span class="k-label">Total pesanan valid</span><span class="k-value">${m.orders}</span><span class="k-sub">${s.orders.filter(o => o.status === 'dibatalkan').length} dibatalkan</span></div>

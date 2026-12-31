@@ -1,18 +1,33 @@
-/* sync.js — Sinkronisasi cloud multi-perangkat (v0.8.0)
+/* sync.js — Sinkronisasi cloud multi-perangkat (v0.8.0) + Cloud Storefront (v0.9.7)
    Seluruh data toko (produk, pesanan, pelanggan, pengaturan, gambar) disimpan
    sebagai SATU snapshot JSON di Supabase per "kode toko". Owner mengaktifkan
    sekali; perangkat lain cukup membuka tautan/QR pairing — data otomatis sama.
    - Push otomatis (debounce) setiap data berubah; pull otomatis saat boot bila
      cloud lebih baru. Konflik: penulis-terakhir-menang (versi di server).
    - Sesi login & keranjang belanja TIDAK disinkronkan (per perangkat).
-   - Kode toko = "sandi" data: siapa pun yang tahu kodenya dapat membaca/menimpa. */
+   - Kode toko = "sandi" data: siapa pun yang tahu kodenya dapat membaca/menimpa.
+
+   v0.9.7 — CLOUD STOREFRONT (kredensial tertanam di App.cfg.CLOUD):
+   - autoConnect(): pengunjung BARU (termasuk mode samar) otomatis disambungkan
+     ke data toko Owner — tampilan sama, akun bisa dipakai login di mana saja.
+   - Perangkat PELANGGAN hanya menarik (read) snapshot + mengirim pesanan/akun
+     ke ANTREAN cloud (and_mkt_queue_push) — TIDAK bisa menimpa snapshot toko.
+   - Perangkat ADMIN (login Owner/Admin/Kasir/Gudang/Vendor) menarik antrean
+     (pullQueue) lalu menmerge pesanan & akun baru ke data toko → notifikasi
+     "Pesanan baru" muncul di dashboard Owner/Admin → push snapshot ke cloud.
+   - pendingSync: pesanan/akun yang dibuat di perangkat ini tetap terlihat
+     setelah pull (di-merge ulang) sampai benar-benar ada di snapshot cloud. */
 App.sync = (function(){
   const U = App.util;
   const SIZE_LIMIT = 4 * 1024 * 1024;   /* batas aman body request Supabase */
-  let pushTimer = null, _applying = false;
+  let pushTimer = null, _applying = false, _tickTimer = null;
 
   function cfg(){ return App.db.state.settings.sync || (App.db.state.settings.sync = { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null }); }
   function sb(){ return App.db.state.settings.supabase || {}; }
+  function pending(){ const s = App.db.state; return s.pendingSync || (s.pendingSync = { orders: [], accounts: [] }); }
+  /* kredensial tertanam dari config.js (opsional) */
+  function baked(){ const c = App.cfg.CLOUD || {}; return (c.url && c.anonKey && c.code) ? c : null; }
+  function linked(){ const c = cfg(); return !!(c.enabled && c.code && (sb().url || baked())); }
 
   /* header sesuai jenis key (publishable baru: cukup apikey) */
   function rpcHeaders(){
@@ -28,23 +43,55 @@ App.sync = (function(){
     const s = JSON.parse(JSON.stringify(App.db.state));
     delete s.session;          /* sesi login tetap lokal */
     delete s.carts;            /* keranjang belanja tetap lokal */
+    delete s.pendingSync;      /* antrean per-perangkat tetap lokal */
     return s;
   }
   function applySnapshot(data, cloudVersion){
     const localSession = App.db.state.session || {};
     const localCarts = App.db.state.carts || {};
+    const localPending = App.db.state.pendingSync || { orders: [], accounts: [] };
     const localDevice = cfg().deviceLabel;
     _applying = true;
     try{
       data.session = localSession;
       data.carts = localCarts;
+      data.pendingSync = localPending;
       if (!data.settings) data.settings = {};
       data.settings.sync = Object.assign({}, data.settings.sync || {}, { enabled: true, deviceLabel: localDevice || 'perangkat ini', cloudVersion });
       App.db.adopt(data);
+      remergePending();   /* pesanan/akun lokal yang belum ada di cloud tetap tampil */
     } finally { _applying = false; }
   }
+  /* setelah pull: kembalikan entri pending yang belum ada di data cloud,
+     dan buang yang sudah tergabung (id-nya sudah ada di snapshot) */
+  function remergePending(){
+    const s = App.db.state, p = pending();
+    p.orders = (p.orders || []).filter(e => {
+      if (!e || !e.order) return false;
+      if (s.orders.some(o => o.id === e.order.id)) return false;   /* sudah ada — buang */
+      s.orders.push(e.order);
+      if (e.customer && !s.customers.some(c => c.id === e.customer.id)) s.customers.push(e.customer);
+      if (e.user && !s.users.some(u => u.id === e.user.id)) s.users.push(e.user);
+      return true;
+    });
+    p.accounts = (p.accounts || []).filter(e => {
+      if (!e || !e.user) return false;
+      const uIn = s.users.some(u => u.id === e.user.id);
+      const cIn = !e.customer || s.customers.some(c => c.id === e.customer.id);
+      if (!uIn) s.users.push(e.user);
+      if (e.customer && !cIn) s.customers.push(e.customer);
+      return !(uIn && cIn);   /* lengkap sudah ada → buang */
+    });
+  }
 
-  /* ---------- kirim (push) ---------- */
+  /* ---------- kirim (push) — snapshot utuh; khusus perangkat ADMIN ---------- */
+  function canPush(){
+    const c = cfg();
+    /* push otomatis hanya dari perangkat yang sedang login sbg admin
+       DAN sudah pernah berhasil pull/push (cloudVersion > 0) — mencegah
+       perangkat pelanggan/demo menimpa data toko di cloud. */
+    return !!(c.enabled && c.code && sb().url && sb().anonKey && App.auth.isAdmin() && (c.cloudVersion || 0) > 0);
+  }
   async function push(manual){
     const c = cfg();
     if (!c.enabled || !c.code) return { ok: false, msg: 'Sinkronisasi belum aktif.' };
@@ -58,7 +105,7 @@ App.sync = (function(){
         method: 'POST', headers: rpcHeaders(),
         body: JSON.stringify({ p_code: c.code, p_data: data, p_device: c.deviceLabel || 'unknown' })
       });
-      if (!res.ok) return { ok: false, msg: 'Cloud menolak penyimpanan (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan database/sync-upgrade.sql di SQL Editor Supabase.' : res.status === 401 ? ' Periksa kredensial di menu Integrasi.' : '') };
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak penyimpanan (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan database/cloud-storefront.sql di SQL Editor Supabase.' : res.status === 401 ? ' Periksa kredensial di menu Integrasi.' : '') };
       c.lastPush = new Date().toISOString();
       c.cloudVersion = (c.cloudVersion || 0) + 1;
       _applying = true; App.db.save(); _applying = false;   /* metadata — jangan picu push ulang */
@@ -79,7 +126,7 @@ App.sync = (function(){
         method: 'POST', headers: rpcHeaders(),
         body: JSON.stringify({ p_code: c.code })
       });
-      if (!res.ok) return { ok: false, msg: 'Cloud menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan database/sync-upgrade.sql di Supabase.' : '') };
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan database/cloud-storefront.sql di Supabase.' : '') };
       const data = await res.json();
       if (!data || !data.products) return { ok: false, msg: 'Belum ada data di cloud untuk kode toko ini.' };
       const info = await infoRpc();
@@ -103,24 +150,245 @@ App.sync = (function(){
     }catch(e){ return null; }
   }
 
-  /* ---------- boot: tarik bila cloud lebih baru ---------- */
+  /* ---------- ANTREAN CLOUD (v0.9.7) — pesanan & akun dari pelanggan ----------
+     Pelanggan tidak menimpa snapshot toko; kirimannya masuk antrean
+     (and_mkt.incoming_queue) lalu dimerge oleh perangkat admin. */
+  async function queuePush(kind, payload){
+    const c = cfg();
+    if (!c.enabled || !c.code || !sb().url || !sb().anonKey) return { ok: false };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_queue_push'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: c.code, p_kind: kind, p_payload: payload })
+      });
+      if (!res.ok) return { ok: false, msg: 'HTTP ' + res.status + (res.status === 404 ? ' — jalankan database/cloud-storefront.sql di Supabase.' : '') };
+      return { ok: true };
+    }catch(e){ return { ok: false, msg: 'jaringan' }; }
+  }
+  /* kirim semua entri pending yang belum terkirim (dipanggil saat daftar/checkout/boot) */
+  async function pushPending(){
+    if (!linked()) return { ok: false, skipped: true };
+    const p = pending(); let sent = 0;
+    for (const e of (p.orders || [])){
+      if (e.pushed) continue;
+      const r = await queuePush('order', { order: e.order, customer: e.customer || null, user: e.user || null });
+      if (r.ok){ e.pushed = true; sent++; }
+    }
+    for (const e of (p.accounts || [])){
+      if (e.pushed) continue;
+      const r = await queuePush('account', { user: e.user, customer: e.customer || null });
+      if (r.ok){ e.pushed = true; sent++; }
+    }
+    if (sent){ _applying = true; App.db.save(); _applying = false; }
+    return { ok: true, sent };
+  }
+  function enqueueOrder({ order, customer, user }){
+    if (!linked() || !order || !order.id) return false;
+    const p = pending();
+    if ((p.orders || []).some(e => e.order && e.order.id === order.id)) return false;
+    p.orders.push({ pushed: false, order, customer: customer || null, user: user || null });
+    _applying = true; App.db.save(); _applying = false;   /* metadata — jangan picu push snapshot */
+    pushPending().catch(() => {});
+    return true;
+  }
+  function enqueueAccount({ user, customer }){
+    if (!linked() || !user || !user.id) return false;
+    const p = pending();
+    if ((p.accounts || []).some(e => e.user && e.user.id === user.id)) return false;
+    p.accounts.push({ pushed: false, user, customer: customer || null });
+    _applying = true; App.db.save(); _applying = false;
+    pushPending().catch(() => {});
+    return true;
+  }
+
+  /* ---------- tarik antrean (khusus perangkat admin) & merge ---------- */
+  async function pullQueue(opts = {}){
+    if (!linked() || !App.auth.isAdmin()) return { ok: false, skipped: true };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_queue_list'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: cfg().code })
+      });
+      if (!res.ok) return { ok: false, msg: 'Antrean menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan database/cloud-storefront.sql di Supabase SQL Editor.' : '') };
+      const rows = await res.json();
+      if (!Array.isArray(rows) || !rows.length) return { ok: true, newOrders: 0, newAccounts: 0 };
+      const doneIds = []; let newOrders = 0, newAccounts = 0;
+      for (const row of rows){
+        const pl = row.payload || {};
+        if (row.kind === 'order'){ if (mergeOrder(pl)) newOrders++; doneIds.push(row.id); }
+        else if (row.kind === 'account'){ if (mergeAccount(pl)) newAccounts++; doneIds.push(row.id); }
+      }
+      if (doneIds.length){
+        try{
+          await fetch(rpcUrl('and_mkt_queue_done'), {
+            method: 'POST', headers: rpcHeaders(),
+            body: JSON.stringify({ p_code: cfg().code, p_ids: doneIds })
+          });
+        }catch(e){ /* antrean akan ditarik ulang nanti — merge di-skip via id */ }
+      }
+      if (newOrders || newAccounts){
+        App.auth.audit('queue_merge', `Antrean cloud: ${newOrders} pesanan + ${newAccounts} akun pelanggan baru dimerge`);
+        App.db.save();   /* memicu push snapshot otomatis (perangkat admin) */
+      }
+      return { ok: true, newOrders, newAccounts };
+    }catch(e){
+      return { ok: false, msg: 'Gagal menghubungi cloud — periksa koneksi internet.' };
+    }
+  }
+  function mergeOrder(pl){
+    const s = App.db.state, o = pl.order;
+    if (!o || !o.id || s.orders.some(x => x.id === o.id)) return false;   /* sudah pernah dimerge */
+    if (pl.customer && !s.customers.some(c => c.id === pl.customer.id)) s.customers.push(pl.customer);
+    if (pl.user && !s.users.some(u => u.id === pl.user.id)) s.users.push(pl.user);
+    s.orders.push(o);
+    /* stok keluar + movement — cermin perilaku App.orders.create() */
+    for (const it of (o.items || [])){
+      const p = s.products.find(x => x.id === it.productId);
+      if (p){
+        p.stock = Math.max(0, p.stock - it.qty);
+        s.movements.unshift({ id: U.uid(), productId: p.id, delta: -it.qty, type: 'order', ref: o.orderNo,
+          note: 'Penjualan online (cloud)', by: o.customerName || 'pelanggan', at: o.createdAt || new Date().toISOString() });
+      }
+    }
+    App.auth.notify('admin', 'Pesanan baru ' + o.orderNo,
+      `${o.customerName || 'Pelanggan'} • ${U.rp(o.total)} • ${(o.paymentMethod || 'cod').toUpperCase()}`, '📦');
+    return true;
+  }
+  function mergeAccount(pl){
+    const s = App.db.state, u = pl.user;
+    if (!u || !u.id || s.users.some(x => x.id === u.id)) return false;
+    s.users.push(u);
+    if (pl.customer && !s.customers.some(c => c.id === pl.customer.id)) s.customers.push(pl.customer);
+    App.auth.notify('admin', 'Pelanggan baru mendaftar', `${u.name || 'Pelanggan'}${u.phone ? ' • WA ' + u.phone : ''}`, '🙋');
+    return true;
+  }
+
+  /* ---------- boot: tarik bila cloud lebih baru + antrean ---------- */
   async function boot(){
     const c = cfg();
     if (!c.enabled || !c.code) return;
+    try{ await pushPending(); }catch(e){ /* coba lagi nanti */ }
     const info = await infoRpc();
     if (info && (info.version || 0) > (c.cloudVersion || 0)){
       const r = await pull({});
       if (r.ok){ App.brands.apply(); App.router.render(); }
     }
+    if (App.auth.isAdmin()){
+      try{ await pullQueue({}); }catch(e){ /* abaikan */ }
+    }
+    startTick();
+  }
+
+  /* ---------- tick berkala (60 dtk): update status pesanan pelanggan
+     + tarik antrean admin — hanya saat tab terlihat & tidak sedang mengisi form ---------- */
+  function startTick(){
+    if (_tickTimer) return;
+    _tickTimer = setInterval(async () => {
+      if (!linked() || !navigator.onLine) return;
+      if (document.visibilityState !== 'visible') return;
+      const ae = document.activeElement;
+      if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+      if (document.querySelector('.modal-backdrop')) return;
+      try{
+        const c = cfg();
+        const info = await infoRpc();
+        if (info && (info.version || 0) > (c.cloudVersion || 0)){
+          const r = await pull({});
+          if (r.ok){ App.brands.apply(); App.router.render(); return; }
+        }
+        if (App.auth.isAdmin()) await pullQueue({});
+      }catch(e){ /* diam */ }
+    }, 60000);
   }
 
   /* ---------- dipanggil dari App.db.save() — push otomatis debounce ---------- */
   function onChange(){
     if (_applying) return;
-    const c = cfg();
-    if (!c.enabled || !c.code) return;
+    if (!canPush()) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => { push(false).then(r => { if (!r.ok && r.msg) console.warn('[sync]', r.msg); }); }, 4000);
+  }
+
+  /* ---------- CLOUD STOREFRONT: sambungkan otomatis (v0.9.7) ---------- */
+  /* selamatkan data nyata di perangkat lama (belum tersambung): pesanan &
+     akun pelanggan lokal → pendingSync, agar (1) tidak hilang saat pull dan
+     (2) terkirim ke antrean cloud → sampai ke Owner. Data seed diabaikan. */
+  function salvageLocal(){
+    const s = App.db.state, p = pending();
+    const seedId = id => /^(u-[a-z]+|cs\d+|o\d+|v\d+|m\d+|p\d+|c\d+)$/.test(String(id));
+    for (const o of (s.orders || [])){
+      if (seedId(o.id)) continue;
+      if ((p.orders || []).some(e => e.order && e.order.id === o.id)) continue;
+      p.orders.push({ pushed: false, order: o,
+        customer: (s.customers || []).find(c => c.id === o.customerId) || null, user: null });
+    }
+    for (const u of (s.users || [])){
+      if (u.role !== 'customer' || seedId(u.id)) continue;   /* akun staf tidak pernah diselamatkan dari perangkat sembarangan */
+      if ((p.accounts || []).some(e => e.user && e.user.id === u.id)) continue;
+      p.accounts.push({ pushed: false, user: u,
+        customer: (s.customers || []).find(c => c.userId === u.id) || null });
+    }
+  }
+  const DISMISS_KEY = 'and_mkt_001_link_dismiss';
+  function showConnectBanner(){
+    if (localStorage.getItem(DISMISS_KEY)) return;
+    if (document.getElementById('cloud-link-banner')) return;
+    const el = document.createElement('div');
+    el.id = 'cloud-link-banner';
+    el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--brand,#2E7D32);color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 -6px 24px rgba(0,0,0,.25);font-size:13.5px';
+    el.innerHTML = `
+      <span style="flex:1;min-width:220px">☁️ <b>Sambungkan ke data toko</b> — agar pesanan &amp; akunmu sampai ke penjual dan tersimpan di semua perangkat.</span>
+      <button class="btn btn-primary btn-sm" id="clb-go" style="background:#fff;color:var(--brand,#2E7D32);border-color:#fff">Sambungkan</button>
+      <button class="btn btn-sm" id="clb-no" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)">Nanti</button>`;
+    document.body.appendChild(el);
+    document.getElementById('clb-go').onclick = async () => {
+      el.remove();
+      App.ui.toast('Menyambungkan ke data toko…', 'ok');
+      const r = await linkNow({ pull: true });
+      if (r.ok){ App.ui.toast('Perangkat tersambung — data toko dimuat 🎉', 'ok'); App.brands.apply(); App.router.render(); }
+      else if (r.empty){ App.ui.toast('Cloud belum berisi data toko — perangkat ini tetap tersambung. Owner perlu mengirim data toko dari Pengaturan → Sinkronisasi.', 'warn'); }
+      else App.ui.toast(r.msg + ' Perangkat ini tetap tersambung — coba lagi nanti.', 'err');
+    };
+    document.getElementById('clb-no').onclick = () => { localStorage.setItem(DISMISS_KEY, '1'); el.remove(); };
+  }
+  /* sambungkan perangkat ini ke toko (kredensial tertanam) — salvage lalu pull */
+  async function linkNow(opts = {}){
+    const CL = baked();
+    if (!CL) return { ok: false, msg: 'Kredensial cloud belum tertanam di config.js.' };
+    salvageLocal();
+    const st = App.db.state.settings;
+    st.supabase = { url: CL.url, anonKey: CL.anonKey, status: 'connected', lastTested: new Date().toISOString() };
+    const c = cfg();
+    c.code = CL.code;
+    if (!c.deviceLabel) c.deviceLabel = deviceGuess();
+    c.enabled = true;
+    _applying = true; App.db.save(); _applying = false;
+    const r = await pull({ toast: false });
+    pushPending().catch(() => {});
+    startTick();
+    return r.ok ? r : (r.msg === 'Belum ada data di cloud untuk kode toko ini.' ? { ok: false, empty: true, msg: r.msg } : r);
+  }
+  /* dipanggil dari main.js SEBELUM router.start() — fresh = browser baru/samar */
+  async function autoConnect(fresh){
+    const CL = baked();
+    if (!CL) return;                                   /* config.js belum diisi → perilaku v0.9.6 */
+    const c = cfg();
+    if (c.enabled && c.code && c.code !== CL.code) return;   /* tersambung ke toko lain via pairing — hormati */
+    if (c.enabled && c.code === CL.code){
+      /* sudah tersambung — pastikan kredensial mutakhir dari config (mis. key diganti) */
+      if (sb().url !== CL.url || sb().anonKey !== CL.anonKey){
+        App.db.state.settings.supabase = { url: CL.url, anonKey: CL.anonKey, status: 'connected', lastTested: new Date().toISOString() };
+        _applying = true; App.db.save(); _applying = false;
+      }
+      return;
+    }
+    if (fresh){
+      /* pengunjung baru / mode samar: sambung otomatis + tarik data toko */
+      await linkNow({ pull: true });
+    } else {
+      /* perangkat lama dengan data lokal: minta persetujuan (banner) */
+      showConnectBanner();
+    }
   }
 
   /* ---------- kode toko & pairing ---------- */
@@ -154,13 +422,14 @@ App.sync = (function(){
   /* ---------- aktifkan / matikan ---------- */
   async function enable(){
     const c = cfg();
-    if (!sb().url || !sb().anonKey)
+    if (!sb().url && !baked())
       return App.ui.toast('Hubungkan Supabase dulu di menu Integrasi (uji koneksi berhasil), lalu aktifkan sinkronisasi.', 'err');
-    if (!c.code) c.code = genCode();
+    if (!c.code) c.code = (baked() ? baked().code : genCode());
     if (!c.deviceLabel) c.deviceLabel = deviceGuess();
     c.enabled = true;
     App.db.save();
     const r = await push(true);
+    startTick();
     if (r.ok) App.auth.audit('sync_enable', 'Sinkronisasi multi-perangkat diaktifkan (kode ' + c.code.slice(0, 8) + '…)');
     App.router.render();
     return r.ok;
@@ -174,7 +443,9 @@ App.sync = (function(){
     App.router.render();
   }
 
-  return { push, pull, boot, onChange, enable, disable, cfg, genCode, shareLink, parsePairing, pairingPayload, applySnapshot, deviceGuess };
+  return { push, pull, boot, onChange, enable, disable, cfg, genCode, shareLink, parsePairing, pairingPayload,
+    applySnapshot, deviceGuess, canPush, linked, baked, autoConnect, linkNow, showConnectBanner,
+    enqueueOrder, enqueueAccount, pushPending, pullQueue, salvageLocal };
 })();
 
 /* ---------- view publik #/pasang — sambungkan perangkat baru ---------- */
@@ -189,7 +460,7 @@ App.views.pasang = (function(){
     App.ui.toast('Menyambungkan perangkat ke data toko…', 'ok');
     /* simpan kredensial + kode toko (tanpa menimpa data lokal dulu) */
     const st = App.db.state.settings;
-    st.supabase = { url: o.u, anonKey: o.k, status: 'connected', lastTested: new Date().toISOString() };
+    st.supabase = { url: o.u, anonKey: o.k || '', status: 'connected', lastTested: new Date().toISOString() };
     const sync = st.sync || (st.sync = {});
     sync.enabled = true; sync.code = o.c; sync.deviceLabel = App.sync.deviceGuess();
     App.db.save();

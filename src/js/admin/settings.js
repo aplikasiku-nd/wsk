@@ -242,14 +242,27 @@ App.views.adminSettings = (function(){
       <p class="tiny muted mt8">Audit log 400 entri terakhir tersimpan. Retensi &amp; ekspor audit: roadmap Phase 6.</p>`;
   }
 
-  /* ---------- TAB SINKRONISASI MULTI-PERANGKAT (v0.8.0) ---------- */
+  /* ---------- TAB SINKRONISASI MULTI-PERANGKAT (v0.8.0) + CLOUD STOREFRONT (v0.9.7) ---------- */
   function syncTab(){
     const s = App.db.state;
     const sb = s.settings.supabase || {};
     const c = App.sync.cfg();
     const stateSize = JSON.stringify(s).length;
+    const baked = App.sync.baked();
     return `
-    <div class="panel">
+    ${baked ? `
+    <div class="panel" style="background:var(--brand-softer)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <h3 style="font-size:15px">🛒 Mode Toko Online (Cloud Storefront) — AKTIF</h3>
+          <p class="tiny muted mt8">Kredensial cloud tertanam di <code>src/js/core/config.js</code> (CLOUD). Semua pengunjung situs — termasuk mode samar/incognito — otomatis melihat data toko ini, bisa daftar/login, dan pesanannya masuk ke akun Owner/Admin lewat antrean cloud.</p>
+        </div>
+        <span class="badge b-green">TERTANAM</span>
+      </div>
+      <div class="tiny muted mt8">Kode toko tertanam: <b style="font-family:monospace">${U.esc(baked.code)}</b> ${baked.code === c.code ? '✅ cocok dengan perangkat ini' : c.code ? '⚠️ <b>BERBEDA</b> dari kode perangkat ini (' + U.esc(c.code) + ') — samakan agar data tidak terpisah!' : ''}</div>
+      ${baked.code !== c.code && c.code ? `<div class="tiny" style="color:var(--danger);margin-top:6px">Perangkat ini memakai kode lama. Bila data toko terbaru ada di perangkat lain, salin kode yang sama ke config.js, atau tekan “Tarik Data Cloud” setelah mengganti kode perangkat ini.</div>` : ''}
+    </div>` : ''}
+    <div class="panel${baked ? ' mt16' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
         <h3 style="font-size:15px">☁️ Sinkronisasi Multi-Perangkat</h3>
         ${c.enabled ? '<span class="badge b-green">AKTIF</span>' : '<span class="badge b-gray">NONAKTIF</span>'}
@@ -258,8 +271,8 @@ App.views.adminSettings = (function(){
       ${!c.enabled ? `
       <div class="panel mt16" style="background:var(--brand-softer);padding:12px 14px">
         <b class="small">Prasyarat</b>
-        <div class="small muted mt8">1. Hubungkan proyek Supabase di menu <a href="#/admin/integrasi"><b>Integrasi Supabase</b></a> (uji koneksi berhasil) — ${sb.url ? '✅ sudah terhubung' : '⬜ belum'}.</div>
-        <div class="small muted">2. Jalankan <code>database/sync-upgrade.sql</code> di Supabase SQL Editor (sekali saja) — fungsi sinkronisasi.</div>
+        <div class="small muted mt8">1. Hubungkan proyek Supabase di menu <a href="#/admin/integrasi"><b>Integrasi Supabase</b></a> (uji koneksi berhasil) — ${(sb.url || baked) ? '✅ sudah terhubung' : '⬜ belum'}.</div>
+        <div class="small muted">2. Jalankan <code>database/cloud-storefront.sql</code> di Supabase SQL Editor (sekali saja) — sudah mencakup fungsi sinkronisasi + antrean pesanan; aman bila SQL lain sudah pernah dijalankan.</div>
         <div style="margin-top:12px"><button class="btn btn-primary" onclick="App.adminSettings.syncEnable()">☁️ Aktifkan Sinkronisasi</button></div>
       </div>` : `
       <div class="mt16" style="border:1px solid var(--line);border-radius:12px;padding:14px">
@@ -268,7 +281,7 @@ App.views.adminSettings = (function(){
             <input class="input" id="sync-code" value="${U.esc(c.code)}" readonly style="font-family:monospace;letter-spacing:1px">
             <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncCopyCode()">Salin Kode</button>
           </div>
-          <div class="hint">Dipakai perangkat lain untuk menarik data toko ini (via tautan / QR / kode sambung di bawah).</div></div>
+          <div class="hint">Dipakai perangkat lain untuk menarik data toko ini (via tautan / QR / kode sambung di bawah). <b>Mode Toko Online:</b> kode inilah yang ditempel di <code>config.js → CLOUD.code</code>.</div></div>
         <div class="field"><label>Nama perangkat ini (muncul di riwayat cloud)</label>
           <div class="coupon-row">
             <input class="input" id="sync-device" value="${U.esc(c.deviceLabel || '')}" placeholder="mis. Kasir 1 / HP Owner">
@@ -278,9 +291,10 @@ App.views.adminSettings = (function(){
           <button class="btn btn-primary" onclick="App.adminSettings.syncShowPair()">📲 Tautan &amp; QR Pairing</button>
           <button class="btn btn-outline" onclick="App.adminSettings.syncPush(true)">⬆️ Kirim Data Sekarang</button>
           <button class="btn btn-outline" onclick="App.adminSettings.syncPull(true)">⬇️ Tarik Data Cloud</button>
+          <button class="btn btn-outline" onclick="App.adminSettings.queuePull()">📥 Tarik Antrean Pesanan</button>
           <button class="btn btn-soft-danger" onclick="App.adminSettings.syncOff()">Matikan</button>
         </div>
-        <div class="tiny muted mt8">Otomatis: data dikirim setiap perubahan (jeda 4 detik) &amp; ditarik saat aplikasi dibuka bila cloud lebih baru. Konflik: tulisan terakhir menang. Sesi login &amp; keranjang belanja <b>tidak</b> ikut disinkronkan (tetap per perangkat).</div>
+        <div class="tiny muted mt8">Otomatis: data dikirim setiap perubahan (jeda 4 detik, <b>hanya dari perangkat yang login sebagai admin</b>) &amp; ditarik saat aplikasi dibuka bila cloud lebih baru. Pesanan pelanggan online masuk lewat <b>antrean cloud</b> lalu dimerge otomatis ke halaman Pesanan (dicek tiap 1 menit saat dashboard terbuka). Konflik: tulisan terakhir menang. Sesi login &amp; keranjang belanja <b>tidak</b> ikut disinkronkan (tetap per perangkat).</div>
       </div>
       <div class="kpi-grid mt16" style="grid-template-columns:repeat(3,1fr)">
         <div class="kpi"><span class="k-label">Terakhir dikirim</span><span class="k-value" style="font-size:14px">${c.lastPush ? U.dt(c.lastPush) : '—'}</span></div>
@@ -292,10 +306,10 @@ App.views.adminSettings = (function(){
       <h3 style="font-size:15px;margin-bottom:8px">📲 Pasang di Perangkat Lain</h3>
       <ol class="small muted" style="padding-left:18px;line-height:1.9">
         <li>Buka aplikasi di perangkat baru (mis. <b>https://aplikasiku-nd.github.io/wsk/</b>) — atau <b>Install</b> dulu dari menu browser (⋮ → Install app / Add to Home Screen).</li>
-        <li>Tekan tombol <b>📲 Tautan &amp; QR Pairing</b> di atas, lalu kirim <b>tautan</b> ke perangkat itu (WhatsApp) atau minta mereka <b>scan QR</b>.</li>
+        <li>Perangkat pelanggan <b>otomatis tersambung</b> bila Mode Toko Online aktif (kredensial tertanam). Untuk perangkat <b>staf/admin</b>: tekan tombol <b>📲 Tautan &amp; QR Pairing</b> di atas, lalu kirim <b>tautan</b> ke perangkat itu (WhatsApp) atau minta mereka <b>scan QR</b>, dan login dengan akun staf.</li>
         <li>Di perangkat baru: buka tautan (atau tempel kode sambung di halaman “Sambungkan Perangkat”) → seluruh data toko otomatis dimuat. Selesai — data selalu sama otomatis.</li>
       </ol>
-      <p class="tiny muted">Kalau tautan pairing hilang: buka aplikasi di perangkat lama yang masih tersambung → Pengaturan → Sinkronisasi → Tautan &amp; QR.</p>
+      <p class="tiny muted">Kalau tautan pairing hilang: buka aplikasi di perangkat lama yang masih tersambung → Pengaturan → Sinkronisasi → Tautan &amp; QR. Panduan lengkap toko online: <b>docs/17-deploy-cloud.md</b>.</p>
     </div>`;
   }
 
@@ -540,6 +554,17 @@ App.views.adminSettings = (function(){
   function syncCopyCodeB(){ copyText(document.getElementById('pair-code').value, 'Kode sambung disalin ✅'); }
   function syncPush(manual){ App.sync.push(manual); }
   function syncPull(manual){ App.sync.pull({ toast: !!manual }).then(r => { if (manual && !r.ok) App.ui.toast(r.msg, 'err'); else if (manual) App.router.render(); }); }
+  /* v0.9.7: tarik antrean pesanan/akun pelanggan dari cloud (toko online) */
+  function queuePull(){
+    App.ui.toast('Menarik antrean dari cloud…', 'ok');
+    App.sync.pullQueue({}).then(r => {
+      if (r.ok && (r.newOrders || r.newAccounts)){
+        App.ui.toast(`✅ ${r.newOrders} pesanan + ${r.newAccounts} akun pelanggan baru diterima.`, 'ok');
+        App.router.render();
+      } else if (r.ok) App.ui.toast('Tidak ada antrean baru di cloud.', 'warn');
+      else if (r.msg) App.ui.toast(r.msg, 'err');
+    });
+  }
 
   return {
     render(){ return App.admin.layout.shell(content(), 'Pengaturan'); },
@@ -607,7 +632,7 @@ App.views.adminSettings = (function(){
     saveBranding, applyPreset, saveTheme, clearLogo, saveBiz, backup, resetData,
     bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage,
     syncEnable, syncOff, doSyncOff, syncSaveDevice, syncCopyCode, syncShowPair,
-    syncCopyLink, syncCopyCodeB, syncPush, syncPull
+    syncCopyLink, syncCopyCodeB, syncPush, syncPull, queuePull
   };
 })();
 App.adminSettings = App.views.adminSettings;
@@ -627,7 +652,8 @@ App.views.adminAudit = (function(){
         order_delete: '🗑️', settlement_generate: '💰', settlement_paid: '💸', settlement_delete: '🗑️',
         payment_verify: '💳', payment_confirm_customer: '💬', pos_sale: '🧾', product_quickedit: '⚡',
         bank_create: '🏦', bank_update: '🏦', bank_delete: '🏦', slot_add: '🕒', slot_delete: '🕒', qris_image_upload: '📱', qris_image_clear: '📱',
-        supabase_test: '🔌', supabase_save: '🔌', supabase_import: '📥' };
+        supabase_test: '🔌', supabase_save: '🔌', supabase_import: '📥',
+        sync_enable: '☁️', sync_disable: '☁️', sync_pairing: '📲', queue_merge: '📥' };
       return App.admin.layout.shell(`
         <h1 style="font-size:20px;margin-bottom:14px">Log Aktivitas (Audit Trail)</h1>
         <div class="tbl-wrap"><table class="tbl">

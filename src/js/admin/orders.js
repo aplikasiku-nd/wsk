@@ -26,6 +26,7 @@ App.views.adminOrders = (function(){
     <div class="tbl-tools">
       <input class="input" id="ord-q" placeholder="Cari no. pesanan / nama / HP…" value="${U.esc(r.params.q || '')}">
       <span class="spacer"></span>
+      ${App.sync.linked() ? `<button class="btn btn-outline btn-sm" onclick="App.adminOrders.pullNew()" title="Tarik pesanan & akun pelanggan baru dari antrean cloud">${U.icon('refresh')} Tarik Pesanan Baru</button>` : ''}
       <button class="btn btn-ghost btn-sm" onclick="App.adminOrders.exportCsv()">${U.icon('dl')} Ekspor CSV</button>
     </div>
     <div class="tbl-wrap"><table class="tbl">
@@ -174,6 +175,17 @@ App.views.adminOrders = (function(){
     App.ui.toast('CSV pesanan diunduh.');
     App.auth.audit('export', 'Ekspor CSV daftar pesanan');
   }
+  /* v0.9.7: tarik antrean cloud (pesanan/akun dari pelanggan online) */
+  async function pullNew(){
+    App.ui.toast('Menarik pesanan baru dari cloud…', 'ok');
+    const r = await App.sync.pullQueue({});
+    if (r.ok){
+      if (r.newOrders || r.newAccounts){
+        App.ui.toast(`✅ ${r.newOrders} pesanan + ${r.newAccounts} akun pelanggan baru diterima.`, 'ok');
+        App.router.render();
+      } else App.ui.toast('Tidak ada pesanan baru di antrean cloud.', 'warn');
+    } else if (r.msg) App.ui.toast(r.msg, 'err');
+  }
   return {
     render(r){ return App.admin.layout.shell(content(r), 'Pesanan'); },
     after(r){
@@ -182,10 +194,13 @@ App.views.adminOrders = (function(){
         const p = new URLSearchParams(); p.set('q', el.value);
         App.router.go('/admin/pesanan?' + p.toString());
       }, 400));
+      /* v0.9.7: tarik antrean cloud otomatis setiap kali halaman pesanan dibuka */
+      if (App.sync.linked() && App.auth.isAdmin())
+        App.sync.pullQueue({}).then(res => { if (res && res.ok && (res.newOrders || res.newAccounts)) App.router.render(); }).catch(() => {});
     },
     setFilter(f){ filterStatus = f; page = 0; App.router.render(); },
     page(d){ page += d; App.router.render(); },
-    detail, move, verifyPay, del, printInvoice, exportCsv
+    detail, move, verifyPay, del, printInvoice, exportCsv, pullNew
   };
 })();
 App.adminOrders = App.views.adminOrders;

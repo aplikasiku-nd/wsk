@@ -75,6 +75,12 @@ App.orders = (function(){
     if (me) App.auth.notify(me.id, 'Pesanan ' + orderNo + ' diterima', 'Pesanan sedang diproses. Pantau statusnya di menu Pesanan.', '🧺');
     App.cart.clear();
     App.db.save();
+    /* v0.9.7 — kirim pesanan ke ANTREAN cloud agar sampai ke akun Owner/Admin
+       (toko online). Perangkat pelanggan tidak menimpa snapshot toko. */
+    try{
+      if (App.sync && App.sync.enqueueOrder)
+        App.sync.enqueueOrder({ order, customer: s.customers.find(x => x.id === cust.id) || null, user: me });
+    }catch(e){ console.warn('[sync] enqueue order', e); }
     return { ok: true, orderNo };
   }
   function byNo(no){ return S().orders.find(o => o.orderNo === no); }

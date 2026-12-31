@@ -19,6 +19,7 @@
 | 14 | `14-test-report.md` | Test report aktual (PASS/FAIL/NOT TESTED) | FINAL |
 | 15 | `15-quality-gate.md` | Quality Gate AND-GOV-007 — skor + cakupan verifikasi | DRAFT |
 | 16 | `16-changelog.md` | Changelog | FINAL |
+| 17 | `17-deploy-cloud.md` | **Deploy toko online (Cloud Storefront)** — kredensial tertanam, antrean pesanan, verifikasi | FINAL |
 
 Dokumen SQL: `database/schema.sql` (DDL DRAFT), `database/seed.sql` (seed DRAFT), `database/rls.sql` (RLS DRAFT), `database/README.md`.
 Hasil uji formula: `tests/formula-test.js` + `tests/REPORT.md`.

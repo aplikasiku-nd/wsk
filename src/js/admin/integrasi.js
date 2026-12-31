@@ -75,9 +75,26 @@ App.views.adminIntegrasi = (function(){
     const used = JSON.stringify(s).length;
     const kt = keyType(sb.anonKey);
     const ki = KEY_INFO[kt];
+    const baked = App.sync.baked();
+    const bakedSecretWarn = (App.cfg.CLOUD && String(App.cfg.CLOUD.anonKey || '').startsWith('sb_secret_'))
+      ? `<div class="panel" style="background:var(--danger-soft,#FDECEC);border:1px solid var(--danger,#C62828)">
+          <b class="small" style="color:var(--danger,#C62828)">🚨 CLOUD.anonKey di config.js berisi SECRET key!</b>
+          <div class="tiny muted" style="margin-top:4px">Secret/service_role key <b>tidak boleh</b> ada di aplikasi publik — siapa pun bisa mengambilnya dari kode halaman dan mengendalikan database Anda. Ganti segera dengan <b>Publishable key</b> (Settings → API Keys), lalu build &amp; deploy ulang.</div>
+        </div>` : '';
     return `
     <h1 style="font-size:20px;margin-bottom:14px">Integrasi Supabase</h1>
-    <div class="panel">
+    ${bakedSecretWarn}
+    ${baked ? `
+    <div class="panel" style="background:var(--brand-softer)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <h3 style="font-size:15px">🛒 Mode Toko Online — kredensial tertanam</h3>
+          <p class="tiny muted mt8">Kredensial dari <code>src/js/core/config.js → CLOUD</code> dipakai otomatis oleh semua pengunjung. URL: <b>${U.esc(baked.url)}</b> • Kode toko: <b style="font-family:monospace">${U.esc(baked.code)}</b>. Perangkat pelanggan otomatis menarik data toko &amp; mengirim pesanan via antrean cloud (baca <b>docs/17-deploy-cloud.md</b>).</p>
+        </div>
+        <span class="badge b-green">TERTANAM DI APLIKASI</span>
+      </div>
+    </div>` : ''}
+    <div class="panel${baked || bakedSecretWarn ? ' mt16' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         <h3 style="font-size:15px">Koneksi Proyek Supabase</h3>
         <div>${statusBadge(sb)}${sb.lastTested ? `<span class="tiny muted" style="margin-left:8px">terakhir diuji ${U.dt(sb.lastTested)}</span>` : ''}</div>

@@ -1,9 +1,12 @@
 -- ============================================================
 -- AND-MKT-001 — SINKRONISASI MULTI-PERANGKAT (UPGRADE v0.8.0)
--- Untuk proyek Supabase yang SUDAH menjalankan all-in-one.sql versi lama:
+-- Untuk proyek Supabase LAMA maupun BARU (database kosong sekalipun):
 -- tempel seluruh file ini di SQL Editor → Run. Aman dijalankan berulang.
 -- Fungsi dibuat di schema public (langsung bisa dipanggil via REST,
 -- TANPA perlu mengubah "Exposed schemas"); tabel data terkunci di and_mkt.
+-- CATATAN v0.9.7: bila memakai Mode Toko Online (Cloud Storefront),
+-- jalankan database/cloud-storefront.sql — sudah mencakup file ini
+-- plus antrean pesanan pelanggan.
 -- ============================================================
 
 -- ---------- sinkronisasi cloud multi-perangkat (v0.8.0) ----------
@@ -13,6 +16,7 @@
 -- — akses HANYA via fungsi security definer di bawah.
 -- Fungsi dibuat di schema PUBLIC agar langsung bisa dipanggil via
 -- /rest/v1/rpc/... tanpa perlu mengubah "Exposed schemas" di Supabase.
+create schema if not exists and_mkt;   -- aman bila proyek belum pernah menjalankan all-in-one.sql
 create table if not exists and_mkt.app_snapshots (
   sync_code text primary key,
   data jsonb not null,

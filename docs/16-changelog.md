@@ -2,6 +2,20 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.9.7-alpha.1] — 2027-01-01
+
+### Added — Mode Toko Online (Cloud Storefront): pesanan pengunjung nyambung ke akun Owner/Admin (laporan Owner)
+- **Masalah yang diperbaiki**: situs publik yang dibuka di browser/mode samar berjalan dengan data demo sendiri — tampilan beda, login gagal, dan pesanan pelanggan tidak pernah sampai ke Owner. Penyebab: kredensial Supabase hanya tersimpan per-browser (menu Integrasi/pairing), bukan tertanam di aplikasi
+- **`CLOUD` di `config.js`** — tempel Project URL + Publishable/Anon key + kode toko sekali; setelah build & deploy, **semua pengunjung otomatis tersambung** ke data toko yang sama (lihat `docs/17-deploy-cloud.md`)
+- **`App.sync.autoConnect()`** — pengunjung baru (termasuk mode samar) otomatis menarik snapshot toko Owner: tampilan identik (branding, produk, harga) dan akun pelanggan bisa dipakai login dari browser mana pun; perangkat lama dengan data lokal diminta lewat banner "☁️ Sambungkan ke data toko" (sekali setuju — pesanan/akun lama yang belum sampai ke Owner ikut dikirim ke antrean cloud; data demo tidak ikut)
+- **Antrean pesanan cloud** (`and_mkt.incoming_queue` + RPC `and_mkt_queue_push/list/done` — `database/cloud-storefront.sql`, juga sudah masuk `all-in-one.sql`): checkout pelanggan dan registrasi akun baru dikirim ke antrean, lalu **dimerge otomatis ke data toko oleh perangkat staf** (Owner/Admin/Kasir/Gudang) — muncul di halaman Pesanan + notifikasi 📦 + stok berkurang, tanpa risiko snapshot saling menimpa antar pelanggan
+- **Push snapshot kini role-gated**: hanya perangkat yang login sebagai staf (dan sudah pernah berhasil tarik/kirim) yang boleh menimpa snapshot cloud — perangkat pelanggan read-only + kirim antrean
+- **`pendingSync` per-perangkat**: pesanan/akun yang dibuat saat offline tetap terlihat pelanggan setelah pull (di-merge ulang) dan dikirim ulang otomatis saat online; tidak ikut membebani snapshot
+- **Update berkala tiap 60 detik** (saat tab terlihat & tidak sedang mengisi form): pelanggan menerima status pesanan terbaru; staf menerima pesanan baru dari antrean; tombol manual **"Tarik Pesanan Baru"** di Admin → Pesanan dan **"Tarik Antrean Pesanan"** di Pengaturan → Sinkronisasi
+- **Peringatan keamanan otomatis di dashboard admin** bila akun staf demo masih memakai sandi default `sayur123` saat toko sudah publik; Integrasi memperingatkan bila `sb_secret_…` tertanam di config.js
+- **Perbaikan SQL + validasi nyata**: `cloud-storefront.sql` kini **mandiri** (mencakup fungsi `sync-upgrade.sql` + `create schema if not exists` — jalan di database kosong) dan memperbaiki error sintaks `CASE … $$` pada `and_mkt_queue_list`; seluruh file SQL database kini **dijalankan & diuji fungsional di PostgreSQL asli** (jalur: database kosong, setelah sync-upgrade, setelah all-in-one — semua idempoten; RPC save/load/info/queue dipanggil satu per satu, RLS terverifikasi menutup tabel dari role anon)
+- Hint di halaman Masuk bila perangkat belum tersambung ke data toko; versi cache service worker dinaikkan agar pembaruan langsung terpasang
+
 ## [0.9.6-alpha.1] — 2027-01-01
 
 ### Added — Kategori aktif/nonaktif: ceklis pengatur tampilan kategori di website (permintaan Owner)

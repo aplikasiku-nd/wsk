@@ -1,14 +1,21 @@
 /* main.js — boot aplikasi AND-MKT-001 */
 (async function boot(){
   const view = document.getElementById('view');
+  const cloudOn = !!(App.cfg.CLOUD && App.cfg.CLOUD.url && App.cfg.CLOUD.anonKey && App.cfg.CLOUD.code);
+  if (cloudOn) view.innerHTML = `<div class="wrap"><div class="empty" style="padding-top:90px">
+    <div class="e-ico" style="font-size:52px">🥬</div><h3>Menyiapkan toko…</h3>
+    <p class="muted small">Menghubungkan ke data toko di cloud.</p></div></div>`;
   const state = App.db.init();
+  const fresh = !state;
   if (!state){
-    view.innerHTML = `<div class="wrap"><div class="empty" style="padding-top:90px">
+    if (!cloudOn) view.innerHTML = `<div class="wrap"><div class="empty" style="padding-top:90px">
       <div class="e-ico" style="font-size:52px">🥬</div><h3>Menyiapkan toko…</h3>
       <p class="muted small">Memuat data demo pertama kali (seed sintetis).</p></div></div>`;
     const seeded = await App.seed.run();
     App.db.adopt(seeded);
   }
+  /* v0.9.7: antrean per-perangkat untuk pengguna data lama */
+  if (!App.db.state.pendingSync){ App.db.state.pendingSync = { orders: [], accounts: [] }; App.db.save(); }
   /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
      pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed
      pertama diberi minPrice = maxPrice, sisanya mode "hingga";
@@ -37,9 +44,25 @@
     }
     if (catChanged) App.db.save();
   }
+  /* v0.9.7 — CLOUD STOREFRONT: pengunjung baru (termasuk mode samar) otomatis
+     tersambung ke data toko Owner; perangkat lama diminta lewat banner. */
+  try{ if (cloudOn) await App.sync.autoConnect(fresh); }catch(e){ console.warn('[sync]', e); }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();
   App.router.start();
+
+  /* v0.9.7: deteksi akun demo berpassword default pada data toko yang sudah
+     publik (cloud storefront) → tampilkan peringatan di dashboard admin */
+  if (cloudOn && App.sync.linked()){
+    try{
+      const DEMO = { 'owner@warungsayurkita.id': 1, 'admin@warungsayurkita.id': 1, 'kasir@warungsayurkita.id': 1, 'gudang@warungsayurkita.id': 1 };
+      const risky = (App.db.state.users || []).find(u => u && DEMO[String(u.email || '').toLowerCase()] && ['owner','admin','kasir','gudang'].includes(u.role));
+      if (risky){
+        const h = await App.util.sha256('sayur123:' + risky.email.toLowerCase());
+        if (h === risky.pwHash) window.App._demoPwRisk = true;
+      }
+    }catch(e){ /* abaikan */ }
+  }
 
   /* PWA: daftarkan service worker (hanya via http/https — bukan file://) */
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){

@@ -56,6 +56,12 @@ App.auth = (function(){
     notify(u.id, 'Selamat datang! 🎉', 'Akun kamu berhasil dibuat. Selamat belanja!');
     audit('register', `Registrasi pelanggan baru: ${u.name} (${u.email || 'WA ' + u.phone})`);
     App.db.save();
+    /* v0.9.7 — kirim akun baru ke ANTREAN cloud agar terdaftar di data toko
+       Owner/Admin (bisa login dari perangkat mana pun setelah dimerge). */
+    try{
+      if (App.sync && App.sync.enqueueAccount)
+        App.sync.enqueueAccount({ user: u, customer: s.customers.find(c => c.userId === u.id) || null });
+    }catch(e){ console.warn('[sync] enqueue account', e); }
     return { ok: true, user: u };
   }
   function logout(){

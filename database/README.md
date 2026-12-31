@@ -10,6 +10,8 @@ Status: **DRAFT — belum dieksekusi pada production** (REQUIRES CONFIGURATION: 
 | `schema.sql` | DDL lengkap: 39 tabel + index + constraint + trigger + kerangka RPC `create_order` atomik + tabel state machine `order_transitions` — **idempoten** (aman dijalankan ulang) |
 | `rls.sql` | RLS deny-by-default: katalog publik (tanpa `cost_price`), customer hanya data miliknya, admin per matrix role, vendor isolation, pola tenant isolation — **idempoten** |
 | `seed.sql` | Data sintetis (tenant, branding JSON, kupon, kategori) — hanya dev/staging, **idempoten** (tidak menduplikasi saat diulang) |
+| `sync-upgrade.sql` | Sinkronisasi snapshot multi-perangkat (v0.8.0): schema + tabel `and_mkt.app_snapshots` + RPC `and_mkt_sync_save/load/info` — mandiri & idempoten (jalan di database kosong) |
+| `cloud-storefront.sql` | **Mode Toko Online** (v0.9.7) — WAJIB agar pesanan pengunjung (termasuk mode samar) sampai ke Owner/Admin. **Mandiri**: mencakup semua di `sync-upgrade.sql` + antrean `and_mkt.incoming_queue` + RPC `and_mkt_queue_push/list/done`. Idempoten, tervalidasi di PostgreSQL nyata |
 
 ## Cara menjalankan (Supabase SQL Editor, proyek DEV)
 

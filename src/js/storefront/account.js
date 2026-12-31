@@ -32,7 +32,12 @@
           if (next.startsWith('/admin') && App.auth.isAdmin()) App.router.go(next);
           else if (role === 'owner' || role === 'admin' || role === 'kasir' || role === 'gudang') App.router.go('/admin');
           else App.router.go(next);
-        } else App.ui.toast(res.msg, 'err');
+        } else {
+          /* v0.9.7: bila perangkat belum tersambung ke data toko (cloud), akun
+             yang dibuat di perangkat lain memang tidak ada di sini — arahkan. */
+          if (!App.sync.linked()) App.ui.toast(res.msg + ' Perangkat ini belum tersambung ke data toko — sambungkan dulu (banner ☁️ di bawah / halaman Sambungkan Perangkat).', 'err');
+          else App.ui.toast(res.msg, 'err');
+        }
       });
     }
     return { render, after };

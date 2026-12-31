@@ -1,9 +1,37 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.9.6-alpha.1',
+  VERSION: 'v0.9.7-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
+
+  /* ============================================================
+     ☁️ CLOUD STOREFRONT (v0.9.7) — KRENSIAL TERTANAM DI APLIKASI.
+     Isi TIGA nilai di bawah agar SEMUA pengunjung (termasuk mode
+     samar/incognito & browser baru) otomatis melihat data toko
+     Anda yang sama dan pesanannya sampai ke akun Owner/Admin.
+
+     Ambil nilainya dari Supabase (http://supabase.com/dashboard):
+       url     → Project Settings → API → Project URL
+                 (contoh: https://abcd1234.supabase.co)
+       anonKey → Project Settings → API Keys → Publishable key
+                 (sb_publishable_…) atau anon key lama (eyJhbGci…).
+                 INI MEMANG PUBLIK BY DESIGN — yang menjaga data
+                 adalah RLS. JANGAN PERNAH menaruh sb_secret_… /
+                 service_role key di sini!
+       code    → Kode toko dari aplikasi: login sebagai Owner →
+                 Admin → Pengaturan → Sinkronisasi → "Salin Kode"
+                 (contoh: WSK-ABCDE-FGHIJ-KLMNO). Kode ini harus
+                 SAMA dengan yang dipakai di perangkat Owner.
+
+     Panduan lengkap: docs/17-deploy-cloud.md
+     Jika ketiganya kosong → aplikasi berjalan seperti v0.9.6
+     (data lokal per-browser, pairing manual). */
+  CLOUD: {
+    url: 'https://elnfanovowptcnclbosm.supabase.co',        // 'https://namaprojek-anda.supabase.co'
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVsbmZhbm92b3dwdGNuY2xib3NtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MzYzMDksImV4cCI6MjExNDIxMjMwOX0.fpBO-CWIIySrF_QpS-TBnA3397G9E2ShSzmJP1Dr5Mk',    // 'sb_publishable_…' atau 'eyJhbGciOi…'
+    code: 'WSK-2NGKZ-SFV3A-PDPJ7'        // 'WSK-XXXXX-XXXXX-XXXXX'
+  },
 
   /* Identitas PENGEMBANG — permanen, tidak berubah saat rebrand merek (§3) */
   DEVELOPER: {
