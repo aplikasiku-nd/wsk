@@ -237,6 +237,63 @@ App.views.adminSettings = (function(){
       <p class="tiny muted mt8">Audit log 400 entri terakhir tersimpan. Retensi &amp; ekspor audit: roadmap Phase 6.</p>`;
   }
 
+  /* ---------- TAB SINKRONISASI MULTI-PERANGKAT (v0.8.0) ---------- */
+  function syncTab(){
+    const s = App.db.state;
+    const sb = s.settings.supabase || {};
+    const c = App.sync.cfg();
+    const stateSize = JSON.stringify(s).length;
+    return `
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+        <h3 style="font-size:15px">☁️ Sinkronisasi Multi-Perangkat</h3>
+        ${c.enabled ? '<span class="badge b-green">AKTIF</span>' : '<span class="badge b-gray">NONAKTIF</span>'}
+      </div>
+      <p class="small muted">Aktifkan sekali di sini — seluruh data toko (produk, gambar, pesanan, pelanggan, pengaturan) otomatis tersimpan ke cloud Supabase dan bisa dibuka di HP / tablet / laptop / komputer lain <b>tanpa mengatur Supabase lagi</b>: cukup buka tautan pairing atau scan QR.</p>
+      ${!c.enabled ? `
+      <div class="panel mt16" style="background:var(--brand-softer);padding:12px 14px">
+        <b class="small">Prasyarat</b>
+        <div class="small muted mt8">1. Hubungkan proyek Supabase di menu <a href="#/admin/integrasi"><b>Integrasi Supabase</b></a> (uji koneksi berhasil) — ${sb.url ? '✅ sudah terhubung' : '⬜ belum'}.</div>
+        <div class="small muted">2. Jalankan <code>database/sync-upgrade.sql</code> di Supabase SQL Editor (sekali saja) — fungsi sinkronisasi.</div>
+        <div style="margin-top:12px"><button class="btn btn-primary" onclick="App.adminSettings.syncEnable()">☁️ Aktifkan Sinkronisasi</button></div>
+      </div>` : `
+      <div class="mt16" style="border:1px solid var(--line);border-radius:12px;padding:14px">
+        <div class="field"><label>Kode Toko (rahasia — jangan disebar ke orang luar toko)</label>
+          <div class="coupon-row">
+            <input class="input" id="sync-code" value="${U.esc(c.code)}" readonly style="font-family:monospace;letter-spacing:1px">
+            <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncCopyCode()">Salin Kode</button>
+          </div>
+          <div class="hint">Dipakai perangkat lain untuk menarik data toko ini (via tautan / QR / kode sambung di bawah).</div></div>
+        <div class="field"><label>Nama perangkat ini (muncul di riwayat cloud)</label>
+          <div class="coupon-row">
+            <input class="input" id="sync-device" value="${U.esc(c.deviceLabel || '')}" placeholder="mis. Kasir 1 / HP Owner">
+            <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncSaveDevice()">Simpan</button>
+          </div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+          <button class="btn btn-primary" onclick="App.adminSettings.syncShowPair()">📲 Tautan &amp; QR Pairing</button>
+          <button class="btn btn-outline" onclick="App.adminSettings.syncPush(true)">⬆️ Kirim Data Sekarang</button>
+          <button class="btn btn-outline" onclick="App.adminSettings.syncPull(true)">⬇️ Tarik Data Cloud</button>
+          <button class="btn btn-soft-danger" onclick="App.adminSettings.syncOff()">Matikan</button>
+        </div>
+        <div class="tiny muted mt8">Otomatis: data dikirim setiap perubahan (jeda 4 detik) &amp; ditarik saat aplikasi dibuka bila cloud lebih baru. Konflik: tulisan terakhir menang. Sesi login &amp; keranjang belanja <b>tidak</b> ikut disinkronkan (tetap per perangkat).</div>
+      </div>
+      <div class="kpi-grid mt16" style="grid-template-columns:repeat(3,1fr)">
+        <div class="kpi"><span class="k-label">Terakhir dikirim</span><span class="k-value" style="font-size:14px">${c.lastPush ? U.dt(c.lastPush) : '—'}</span></div>
+        <div class="kpi"><span class="k-label">Terakhir ditarik</span><span class="k-value" style="font-size:14px">${c.lastPull ? U.dt(c.lastPull) : '—'}</span></div>
+        <div class="kpi"><span class="k-label">Ukuran data toko</span><span class="k-value" style="font-size:14px">${(stateSize / 1024).toFixed(0)} KB / 4 MB</span></div>
+      </div>`}
+    </div>
+    <div class="panel mt16">
+      <h3 style="font-size:15px;margin-bottom:8px">📲 Pasang di Perangkat Lain</h3>
+      <ol class="small muted" style="padding-left:18px;line-height:1.9">
+        <li>Buka aplikasi di perangkat baru (mis. <b>https://aplikasiku-nd.github.io/wsk/</b>) — atau <b>Install</b> dulu dari menu browser (⋮ → Install app / Add to Home Screen).</li>
+        <li>Tekan tombol <b>📲 Tautan &amp; QR Pairing</b> di atas, lalu kirim <b>tautan</b> ke perangkat itu (WhatsApp) atau minta mereka <b>scan QR</b>.</li>
+        <li>Di perangkat baru: buka tautan (atau tempel kode sambung di halaman “Sambungkan Perangkat”) → seluruh data toko otomatis dimuat. Selesai — data selalu sama otomatis.</li>
+      </ol>
+      <p class="tiny muted">Kalau tautan pairing hilang: buka aplikasi di perangkat lama yang masih tersambung → Pengaturan → Sinkronisasi → Tautan &amp; QR.</p>
+    </div>`;
+  }
+
   function content(){
     return `
     <h1 style="font-size:20px;margin-bottom:14px">Pengaturan</h1>
@@ -244,10 +301,11 @@ App.views.adminSettings = (function(){
       <button class="chip ${tab === 'branding' ? 'active' : ''}" onclick="App.adminSettings.setTab('branding')">🎨 Branding</button>
       <button class="chip ${tab === 'tampilan' ? 'active' : ''}" onclick="App.adminSettings.setTab('tampilan')">🖼️ Tampilan</button>
       <button class="chip ${tab === 'biz' ? 'active' : ''}" onclick="App.adminSettings.setTab('biz')">🏢 Bisnis</button>
+      <button class="chip ${tab === 'sinkron' ? 'active' : ''}" onclick="App.adminSettings.setTab('sinkron')">☁️ Sinkronisasi</button>
       <button class="chip ${tab === 'audit' ? 'active' : ''}" onclick="App.adminSettings.setTab('audit')">📋 Log Aktivitas</button>
       <a class="chip" href="#/admin/integrasi">🔌 Integrasi Supabase</a>
     </div>
-    ${tab === 'branding' ? brandingForm() : tab === 'tampilan' ? appearanceForm() : tab === 'biz' ? bizForm() : auditTab()}`;
+    ${tab === 'branding' ? brandingForm() : tab === 'tampilan' ? appearanceForm() : tab === 'biz' ? bizForm() : tab === 'sinkron' ? syncTab() : auditTab()}`;
   }
 
   /* ---------- aksi ---------- */
@@ -402,23 +460,81 @@ App.views.adminSettings = (function(){
   }
 
   async function resetData(){
-    const cloud = App.sync && App.sync.active();
+    const c = App.db.state.settings.sync || {};
     const ok = await App.ui.confirm({ title: 'Reset data demo?', danger: true,
-      message: `Seluruh data (produk, pesanan, pengaturan) akan <b>dibuat ulang dari seed awal</b>${cloud ? ' — <b>termasuk data cloud</b>, sehingga semua perangkat mulai bersih' : ' (lokal)'}. Lanjutkan?`,
+      message: 'Seluruh data lokal (produk, pesanan, pengaturan) akan <b>dibuat ulang dari seed awal</b>. Lanjutkan?' + (c.enabled ? '<br><br>ℹ️ Sinkronisasi cloud aktif — data di cloud <b>tidak ikut terhapus</b>; bila ditarik kembali nanti, data cloud yang akan menimpa seed ini.' : ''),
       okLabel: 'Ya, reset' });
     if (!ok) return;
-    if (cloud){
-      /* reseed lalu dorong ke cloud agar semua perangkat mulai dari data sama */
-      App.db.resetAll();
-      const seeded = await App.seed.run();
-      App.db.adopt(seeded);                       /* save() → dirty → terjadwal push */
-      const r = await App.sync.forcePush();
-      if (!r.ok) App.ui.toast('Data lokal di-reset, namun cloud belum terbarui (jaringan) — akan terkirim otomatis saat online.', 'warn');
-    } else {
-      App.db.resetAll();
-    }
+    App.db.resetAll();
     location.reload();
   }
+
+  /* ---------- aksi sinkronisasi ---------- */
+  function syncEnable(){ App.sync.enable(); }
+  function syncOff(){
+    App.ui.open('Matikan sinkronisasi?', `
+      <p class="small muted">Data di cloud <b>tetap tersimpan</b> — hanya perangkat ini yang berhenti mengirim/menarik otomatis. Perangkat lain yang masih aktif tidak terpengaruh.</p>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminSettings.doSyncOff()">Ya, matikan</button>`);
+  }
+  function doSyncOff(){ App.ui.close(); App.sync.disable(); }
+  function syncSaveDevice(){
+    const c = App.sync.cfg();
+    c.deviceLabel = document.getElementById('sync-device').value.trim() || 'Perangkat';
+    App.db.save();
+    App.ui.toast('Nama perangkat disimpan ✅');
+  }
+  function syncCopyCode(){
+    const code = document.getElementById('sync-code').value;
+    copyText(code, 'Kode toko disalin — kirim ke perangkat lain sebagai “kode sambung”.');
+  }
+  function copyText(txt, msg){
+    const done = () => App.ui.toast(msg, 'ok');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
+    else fallbackCopy(txt, done);
+  }
+  function fallbackCopy(txt, done){
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); done(); }catch(e){ App.ui.toast('Gagal menyalin — salin manual.', 'err'); }
+    ta.remove();
+  }
+  /* modal tautan + QR + kode sambung */
+  function syncShowPair(){
+    const link = App.sync.shareLink();
+    const payload = App.sync.pairingPayload();
+    App.ui.open('Sambungkan Perangkat Lain', `
+      <p class="small muted">Buka <b>tautan</b> ini di perangkat lain (HP/tablet/laptop) — atau minta mereka scan QR di bawah. Data toko otomatis dimuat tanpa mengatur apa pun.</p>
+      <div class="field mt16"><label>Tautan pairing</label>
+        <div class="coupon-row">
+          <input class="input" id="pair-link" value="${U.esc(link)}" readonly>
+          <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncCopyLink()">Salin</button>
+        </div>
+        <div class="hint">Kirim via WhatsApp/chat ke perangkat lain — cukup sekali; setelah itu perangkat otomatis tersinkron.</div></div>
+      <div class="center mt16">
+        <canvas id="pair-qr" style="max-width:240px;width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px"></canvas>
+        <div class="tiny muted mt8">Scan dari kamera HP → buka tautan → data toko dimuat</div>
+      </div>
+      <div class="field mt16"><label>atau salin “kode sambung” (untuk ditempel di halaman Sambungkan Perangkat)</label>
+        <div class="coupon-row">
+          <input class="input" id="pair-code" value="${U.esc(payload)}" readonly style="font-family:monospace;font-size:11px">
+          <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncCopyCodeB()">Salin Kode</button>
+        </div></div>
+      <p class="tiny muted mt8">⚠️ Tautan/kode berisi akses data toko — hanya kirim ke perangkat &amp; orang yang Anda percaya.</p>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Tutup</button>
+       <a class="btn btn-primary" href="${U.waLink(App.db.state.settings.whatsapp, 'Tautan aplikasi ' + App.db.state.settings.storeName + ' — buka di perangkatmu agar data toko otomatis tersambung: ' + link)}" target="_blank" rel="noopener">Kirim via WhatsApp</a>`, true);
+    setTimeout(() => {
+      try{
+        const cv = document.getElementById('pair-qr');
+        if (cv) App.qr.toCanvas(cv, link, 6, 3);
+      }catch(e){ /* QR opsional */ }
+    }, 60);
+  }
+  function syncCopyLink(){ copyText(document.getElementById('pair-link').value, 'Tautan pairing disalin ✅'); }
+  function syncCopyCodeB(){ copyText(document.getElementById('pair-code').value, 'Kode sambung disalin ✅'); }
+  function syncPush(manual){ App.sync.push(manual); }
+  function syncPull(manual){ App.sync.pull({ toast: !!manual }).then(r => { if (manual && !r.ok) App.ui.toast(r.msg, 'err'); else if (manual) App.router.render(); }); }
 
   return {
     render(){ return App.admin.layout.shell(content(), 'Pengaturan'); },
@@ -484,7 +600,9 @@ App.views.adminSettings = (function(){
     },
     setTab(t){ tab = t; App.router.render(); },
     saveBranding, applyPreset, saveTheme, clearLogo, saveBiz, backup, resetData,
-    bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage
+    bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage,
+    syncEnable, syncOff, doSyncOff, syncSaveDevice, syncCopyCode, syncShowPair,
+    syncCopyLink, syncCopyCodeB, syncPush, syncPull
   };
 })();
 App.adminSettings = App.views.adminSettings;

@@ -343,22 +343,25 @@ Perbaikan error `42P01: relation "vendors" does not exist` yang dilaporkan Owner
 | Q-08 | `all-in-one.sql`: gabungan 3 berkas urutan benar, nol rujukan tanpa prefix | **PASS** |
 | Q-09 | Eksploitasi policy publik dirapikan: `products_public_read` kini `using (active)` (sebelumnya `or true` — selalu benar) | **PASS (diperbaiki)** |
 
-## R. Sinkronisasi Data Cloud — v0.7.5 (laporan pengguna: data belum sama antar perangkat)
+---
 
-**Metode**: (1) 48 asersi otomatis `tests/sync-test.js` — modul asli (config/db/sync) dimuat di VM Node dengan simulator server RPC yang mencerminkan `database/sync.sql` (validasi passphrase sha256, upsert, revisi monotonik, jendela inisialisasi); (2) E2E browser headless Chromium pada `dist/index.html` dengan mock `fetch` Supabase; (3) parse SQL via parser PostgreSQL asli (pglast).
+## Q. Sinkronisasi multi-perangkat + PWA installable — v0.8.0-alpha.1
 
-| ID | Skenario | Hasil | Bukti |
-|---|---|---|---|
-| R-01 | Aktivasi sinkronisasi: URL + key + passphrase → cloud terinisialisasi (65 produk, passphrase terkunci) | **PASS** | `window.__server.state.revision=1..2`, `tokenHash` terpasang |
-| R-02 | Simulasi perangkat baru (state lokal dihapus): boot → data otomatis ditarik dari cloud (rev 2, 65 produk) | **PASS** | `App.db.state._sync.rev=2`, produk = data cloud |
-| R-03 | Perangkat baru dapat login owner (akun ikut data cloud) | **PASS** | `role()=owner`, email owner |
-| R-04 | Perubahan dari perangkat lain (rev+1) → poll menarik & menerapkan + toast + re-render | **PASS** | nama produk berubah, toast "🔄 Data diperbarui dari cloud (rev 4)" |
-| R-05 | Edit lokal (ubah harga) → otomatis ter-push ke cloud setelah debounce 2,5 dtk | **PASS** | harga di cloud = 12345, `pushedRev=5` |
-| R-06 | Passphrase salah → HTTP 403, mode `locked`, toast jelas, data lokal tak tersentuh (penyerang tidak bisa menimpa) | **PASS** | `pullStatus=locked`, produk asli tetap |
-| R-07 | Badge status Integrasi: "☁️ CLOUD AKTIF — TERSINKRON" + "Mode data: ☁️ CLOUD" | **PASS** | screenshot `mock/integrasi-sync-panel.png` |
-| R-08 | Nol error konsol selama seluruh alur E2E | **PASS** | `agent-browser errors` kosong |
-| R-09 | Parse SQL: `sync.sql` 16 stmt, `all-in-one.sql` 120 stmt valid parser PostgreSQL asli | **PASS** | pglast |
-| R-10 | CI menjalankan ketiga suite (formula 36 + QR 6 + sync 48) tiap push | **PASS** | `.github/workflows/ci.yml` |
-| R-11 | 48 asersi otomatis (11 skenario: push/pull/konflik/reset/restart/validasi/versi) | **PASS** | `node tests/sync-test.js` → 48 PASS, 0 FAIL |
+Diuji dengan mock endpoint RPC Supabase (sync_save/load/info) + dua sesi browser terpisah (profil localStorage berbeda = dua perangkat berbeda) + verifikasi visual AI.
 
-**Catatan jujur**: konflik edit bersamaan dua perangkat = penulis terakhir menang (tanpa merge per-field); pengunjung tanpa kredensial tetap mode lokal-demo; passphrase kuat (≥16) disarankan karena pemilik URL+key dapat mencoba menebak.
+| ID | Skenario | Hasil |
+|---|---|---|
+| Y-01 | Tab Pengaturan → Sinkronisasi tampil lengkap (status, prasyarat, tombol aktifkan) | **PASS** |
+| Y-02 | Aktifkan → Kode Toko dibuat (WSK-XXXXX-XXXXX-XXXXX, 21 karakter), perangkat dideteksi otomatis, push pertama terkirim | **PASS** |
+| Y-03 | Payload push berisi data penuh (65 produk, 23 pesanan, settings) dan **tanpa** sesi login & keranjang | **PASS** |
+| Y-04 | Auto-push: ubah data → terkirim otomatis setelah debounce 4 dtk (produk ke-66 ikut) | **PASS** |
+| Y-05 | Modal Tautan & QR Pairing: tautan `#/pasang?d=…`, QR ter-render di canvas, kode sambung + tombol salin + kirim WA | **PASS** |
+| Y-06 | **Perangkat kedua (profil browser baru)**: buka tautan pairing → 66 produk dimuat, Kode Toko sama, kredensial Supabase otomatis terpasang, sesi login tetap kosong, otomatis kembali ke beranda | **PASS** |
+| Y-07 | Auto-push juga bekerja dari perangkat kedua (ubah stok → terkirim) | **PASS** |
+| Y-08 | Halaman publik `#/pasang`: form kode sambung merender baik (tanpa tautan = tampil form) | **PASS** |
+| Y-09 | PWA: service worker terdaftar (via http), tombol 📲 Instal Aplikasi muncul di footer, fungsi prompt + panduan iOS tersedia | **PASS** |
+| Y-10 | Reset branding tidak lagi menghapus konfigurasi Supabase/sinkronisasi/gateway | **PASS** |
+| Y-11 | RPC sync_save/load/info: SQL tervalidasi parser PostgreSQL (pglast) — 11 stmt sync-upgrade.sql, 116 stmt all-in-one.sql | **PASS** |
+| Y-12 | Ikon PWA: PNG any 192/512 + maskable + apple-touch-icon dibuat & masuk manifest | **PASS** |
+
+**Total kumulatif: 159 skenario browser PASS (97 + 37 + 13 + 12 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**

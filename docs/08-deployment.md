@@ -28,30 +28,14 @@ Cloudflare Pages → *Create project → Connect to Git* → pilih repo →
 
 ## 3. Supabase setup
 
-1. SQL Editor → **cara cepat: tempel seluruh `database/all-in-one.sql` sekali lalu Run** (schema + RLS + seed + **sinkronisasi cloud**, urutan sudah benar). Alternatif bertahap: jalankan berurutan `database/schema.sql` → `database/rls.sql` → (opsional demo) `database/seed.sql` → `database/sync.sql` — semua idempoten, aman dijalankan ulang. **Sudah menjalankan versi ≤0.7.4?** Cukup jalankan `database/sync.sql`.
-2. **Settings → API** → kolom **Exposed schemas** → tambahkan `and_mkt` (wajib agar RPC sinkronisasi & impor produk dapat diakses via REST)
-3. Auth → Providers: aktifkan Email; konfirmasi via OTP/WhatsApp (roadmap)
-4. Storage → bucket `product-images` (public, policy: hanya owner/vendor tulis), `invoices` (private)
-5. Buat akun owner pertama via SQL seed; nonaktifkan sign-up publik jika perlu
-
-## 3b. Sinkronisasi data cloud antar perangkat (v0.7.5)
-
-Menjawab masalah: *"aplikasi sudah online via GitHub Pages, tetapi saat dibuka di HP/tablet/komputer lain datanya belum sama"*. Setelah SQL di atas dijalankan:
-
-1. Buka aplikasi → login Owner → **Admin → Integrasi Supabase**
-2. Isi **Project URL** + **Publishable key** (`sb_publishable_…`) → *Uji Koneksi* (harus TERHUBUNG)
-3. Isi **Passphrase Sinkronisasi** (min. 8 karakter, disarankan ≥16) → centang *Push & pull otomatis* → **Simpan & Aktifkan Sinkronisasi**
-   - Cloud kosong → data perangkat ini otomatis menjadi data utama (perangkat pertama juga MENETAPKAN passphrase)
-   - Cloud sudah berisi data → dialog pemilihan arah: *Gunakan data cloud* atau *Kirim data perangkat ini (timpa cloud)*
-4. Di setiap perangkat lain (HP/tablet/PC): buka aplikasi → Integrasi → isi URL + key + **passphrase yang sama** → data otomatis ditarik
-
-**Perilaku**: setiap perubahan otomatis ter-push (debounce 2,5 dtk; antre saat offline); data terbaru ditarik saat aplikasi dibuka, tiap 45 dtk, dan saat tab aktif. Sesi login & keranjang tetap per-perangkat. Konflik edit bersamaan: penulis terakhir menang. **Lupa passphrase**: jalankan `delete from and_mkt.sync_config;` di SQL Editor lalu aktifkan ulang dari aplikasi.
-
-**Arsitektur**: snapshot state penuh (jsonb) di tabel `and_mkt.app_state` melalui RPC `sync_pull`/`sync_push` (divalidasi passphrase, hash SHA-256 server-side; akses tabel langsung ditolak — RLS aktif tanpa policy). Lihat `database/sync.sql`. Ini model single-blob per toko; model per-tabel + Supabase Auth tetap fase berikutnya (lihat roadmap).
+1. SQL Editor → **cara cepat: tempel seluruh `database/all-in-one.sql` sekali lalu Run** (schema + RLS + seed, urutan sudah benar). Alternatif bertahap: jalankan berurutan `database/schema.sql` → `database/rls.sql` → (opsional demo) `database/seed.sql` — semua idempoten, aman dijalankan ulang.
+2. Auth → Providers: aktifkan Email; konfirmasi via OTP/WhatsApp (roadmap)
+3. Storage → bucket `product-images` (public, policy: hanya owner/vendor tulis), `invoices` (private)
+4. Buat akun owner pertama via SQL seed; nonaktifkan sign-up publik jika perlu
 
 ## 4. Migrasi data demo → Supabase
 
-Sejak v0.7.5 migrasi ini **otomatis** lewat sinkronisasi cloud (§3b) — tidak perlu ETL manual. Backup JSON (Pengaturan → Bisnis → **Ekspor Backup**) tetap tersedia sebagai cadangan.
+Data localStorage demo dapat diekspor (Pengaturan → Bisnis → **Ekspor Backup** JSON) lalu diimpor ke tabel via skrip ETL sederhana — struktur field disamakan dengan `database/seed.sql`.
 
 ## 5. Monitoring & operasional
 

@@ -2,22 +2,19 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
-## [0.7.5] — 2026-12-31
+## [0.8.0-alpha.1] — 2026-12-31
 
-### Added — ☁️ Sinkronisasi Data Cloud otomatis antar perangkat (dilaporkan Owner: "setelah di-GitHub-kan, saat dibuka di HP/tablet/komputer lain, data di Supabase belum otomatis tersimpan sama")
-- **Akar masalah**: aplikasi hanya menyimpan state di `localStorage` per-browser — integrasi Supabase lama sekadar menguji koneksi + impor produk read-only (dokumentasi lama pun mengakui "mode data tetap LOKAL"). Data tidak pernah dikirim/ditarik otomatis, sehingga tiap perangkat melihat data berbeda
-- **Solusi: modul `src/js/core/sync.js` (baru) + tabel snapshot di Supabase**
-  - **PUSH otomatis** — setiap `App.db.save()` menjadwalkan pengiriman snapshot state (debounce 2,5 dtk, antre otomatis saat online kembali, coba ulang 20 dtk bila gagal) ke RPC `and_mkt.sync_push` → tabel `and_mkt.app_state` (jsonb). Snapshot mengecualikan **sesi login & keranjang** (tetap per-perangkat) dan wishlist tamu
-  - **PULL otomatis** — perangkat tanpa data lokal menarik snapshot saat boot (sebelum seed); semua perangkat menarik data terbaru tiap 45 detik, saat tab kembali aktif, dan saat online kembali. Edit lokal yang belum terkirim **tidak pernah ditimpa pull** (push menyusul — last-writer-wins)
-  - **Revisi monotonik** — server menghitung `max(revisi cloud, revisi dasar perangkat)+1` sehingga revisi tidak pernah mundur; penanda dirty tersimpan lintas restart (perubahan saat offline tetap terkirim setelahnya)
-- **SQL `database/sync.sql` (baru, juga dalam `all-in-one.sql` BAGIAN 4/4)**: tabel `and_mkt.app_state` + `and_mkt.sync_config` + RPC `sync_pull`/`sync_push` (SECURITY DEFINER, akses tabel langsung ditolak: RLS tanpa policy + tanpa grant). Semua tervalidasi parser PostgreSQL asli (pglast) — idempoten
-- **Keamanan akses cloud**: data hanya bisa dibaca/ditulis dengan **Passphrase Sinkronisasi** (min. 8 karakter, SHA-256 server-side) — perangkat pertama menetapkannya; perangkat lain wajib sama; salah passphrase → HTTP 403 jelas (bukan hasil kosong menyesatkan). Lupa passphrase → `delete from and_mkt.sync_config;` lalu aktifkan ulang. Helper internal (`sync_token_ok`/`sync_can_init`) tidak diekspos sebagai RPC
-- **UI halaman Integrasi**: panel baru "☁️ Sinkronisasi Data Cloud" — status (badge CLOUD AKTIF / OFFLINE / TERKUNCI / …), detail (revisi, perangkat terakhir push, waktu pull/push), field passphrase + toggle otomatis, tombol **Sinkronkan Sekarang / Tarik Data Cloud / Kirim Data Ini ke Cloud**, dialog pemilihan arah data saat aktivasi pertama (bila cloud sudah berisi data → pilih "gunakan data cloud" atau "timpa cloud" — mencegah kehilangan data diam-diam), panduan setup diperbarui
-- **Perangkat baru**: kredensial disimpan juga di penyimpanan perangkat (boot config) sehingga boot berikutnya langsung menarik data cloud sebelum seed; `main.js` mem-pull lebih dulu, seed hanya bila cloud kosong/tak terjangkau (dan seed tidak otomatis menimpa cloud)
-- **Reset data** kini juga me-reset cloud (seed didorong setelah konfirmasi) sehingga semua perangkat mulai bersih; versi cache service worker dinaikkan agar semua perangkat mengambil app v0.7.5
-- **Bug terkait yang diperbaiki**: uji koneksi menandai TERHUBUNG otomatis setelah sinkronisasi RPC berhasil (sebelumnya badge tetap "BELUM DIKONFIGURASI" meski sinkron jalan)
-- **Konflik bersamaan**: penulis terakhir menang (last-writer-wins) — jujur ditampilkan di UI & docs; hindari mengedit di dua perangkat pada saat bersamaan. Pengunjung tanpa kredensial tetap mode lokal-demo (tanpa akses data toko)
-- Verifikasi: **48 asersi otomatis PASS** (`tests/sync-test.js` — 11 skenario: boot perangkat baru, push debounce, poll lintas perangkat, passphrase salah, dirty tidak tertimpa, reset cloud, inisialisasi cloud kosong, revisi monotonik, dirty lintas restart, validasi, snapshot versi lama) + **E2E headless browser** (aktivasi → cloud terinisialisasi 65 produk; simulasi perangkat baru → data turun & login owner berhasil; perubahan perangkat lain diterima + toast; edit lokal ter-push; passphrase salah ditolak jelas; badge CLOUD AKTIF; nol error konsol) + CI menjalankan ketiga suite
+### Added — Sinkronisasi Cloud Multi-Perangkat + PWA Installable (fitur utama)
+- **Data otomatis sama di semua perangkat** (HP / tablet / laptop / komputer, termasuk hasil deploy GitHub Pages): seluruh data toko (produk, gambar, pesanan, pelanggan, pengaturan) disimpan sebagai snapshot di cloud Supabase per **Kode Toko** — Owner mengaktifkan SEKALI, perangkat lain cukup buka **tautan pairing / scan QR / tempel kode sambung**, tanpa mengatur Supabase lagi
+- **Panel Pengaturan → Sinkronisasi**: aktifkan/matikan, Kode Toko (bisa disalin), nama perangkat, **Tautan & QR Pairing** (kirim via WhatsApp / scan), Kirim/Tarik manual, statistik terakhir dikirim/ditarik + ukuran data (maks 4 MB)
+- **Otomatis**: kirim tiap perubahan (jeda 4 dtk) + tarik saat aplikasi dibuka bila cloud lebih baru; konflik = tulisan terakhir menang; **sesi login & keranjang belanja tidak ikut disinkronkan** (tetap per perangkat)
+- **Halaman publik `#/pasang`**: sambungkan perangkat baru via tautan/kode — data toko langsung dimuat
+- **PWA bisa diinstal**: service worker kini benar-benar diregistrasi, ikon PNG (any + maskable) + apple-touch-icon, tombol **📲 Instal Aplikasi** di footer toko (dengan panduan manual utk iOS Safari)
+- **Database**: `app_snapshots` (tabel snapshot, RLS terkunci) + 3 RPC `security definer` di schema `public` (`and_mkt_sync_save/load/info`) — langsung bisa dipanggil via REST **tanpa** mengubah Exposed schemas; file baru **`database/sync-upgrade.sql`** untuk proyek Supabase yang sudah berjalan
+- `reset branding` tidak lagi menghapus konfigurasi Supabase/sinkronisasi/gateway
+
+### Terverifikasi
+- Mock RPC end-to-end: aktivasi (kode 21 karakter, push 65 produk/23 pesanan tanpa sesi & keranjang), auto-push perubahan (debounce), **simulasi perangkat kedua** (profil browser terpisah + tautan pairing → 66 produk dimuat, kode sama, kredensial otomatis, sesi lokal kosong, kembali ke beranda), auto-push dari perangkat 2, SW terdaftar, tombol instal tampil, modal QR ter-render
 
 ## [0.7.4-alpha.1] — 2026-12-30
 

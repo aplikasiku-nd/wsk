@@ -428,3 +428,58 @@ create index if not exists idx_subs_customer_status on and_mkt.subscriptions (cu
 
 -- payment gateway adapter (§12): hanya petunjuk, kunci rahasia di server
 -- konfigurasi disimpan di app_settings scope='payments'
+
+-- ---------- sinkronisasi cloud multi-perangkat (v0.8.0) ----------
+-- Snapshot seluruh data toko (produk, pesanan, pelanggan, pengaturan, gambar)
+-- disimpan sebagai SATU baris JSON per "kode sinkronisasi toko".
+-- Tabel di schema and_mkt dengan RLS aktif TANPA policy (tertutup utk semua role)
+-- — akses HANYA via fungsi security definer di bawah.
+-- Fungsi dibuat di schema PUBLIC agar langsung bisa dipanggil via
+-- /rest/v1/rpc/... tanpa perlu mengubah "Exposed schemas" di Supabase.
+create table if not exists and_mkt.app_snapshots (
+  sync_code text primary key,
+  data jsonb not null,
+  device_label text,
+  version bigint not null default 1,
+  updated_at timestamptz not null default now()
+);
+alter table and_mkt.app_snapshots enable row level security;
+
+create or replace function public.and_mkt_sync_save(p_code text, p_data jsonb, p_device text default null)
+returns boolean
+language plpgsql security definer set search_path = and_mkt as $$
+begin
+  if p_code is null or length(btrim(p_code)) < 16 then
+    raise exception 'kode sinkronisasi tidak valid';
+  end if;
+  insert into and_mkt.app_snapshots (sync_code, data, device_label, version, updated_at)
+  values (btrim(p_code), p_data, coalesce(btrim(p_device), 'unknown'), 1, now())
+  on conflict (sync_code) do update
+    set data = excluded.data,
+        device_label = excluded.device_label,
+        version = and_mkt.app_snapshots.version + 1,
+        updated_at = now();
+  return true;
+end $$;
+revoke all on function public.and_mkt_sync_save(text, jsonb, text) from public;
+grant execute on function public.and_mkt_sync_save(text, jsonb, text) to anon, authenticated;
+
+create or replace function public.and_mkt_sync_load(p_code text)
+returns jsonb
+language sql stable security definer set search_path = and_mkt as $$
+  select case when p_code is null or length(btrim(p_code)) < 16 then null
+    else (select data from and_mkt.app_snapshots where sync_code = btrim(p_code)) end
+$$;
+revoke all on function public.and_mkt_sync_load(text) from public;
+grant execute on function public.and_mkt_sync_load(text) to anon, authenticated;
+
+create or replace function public.and_mkt_sync_info(p_code text)
+returns jsonb
+language sql stable security definer set search_path = and_mkt as $$
+  select case when p_code is null or length(btrim(p_code)) < 16 then null
+    else (select jsonb_build_object('version', version, 'updated_at', updated_at,
+                    'device', coalesce(device_label, ''))
+          from and_mkt.app_snapshots where sync_code = btrim(p_code)) end
+$$;
+revoke all on function public.and_mkt_sync_info(text) from public;
+grant execute on function public.and_mkt_sync_info(text) to anon, authenticated;

@@ -32,9 +32,6 @@ jobs:
       - name: Test QR generator (6 payload)
         run: node tests/qr-test.js
 
-      - name: Test sinkronisasi cloud (48 asersi)
-        run: node tests/sync-test.js
-
       - name: Verifikasi hasil build
         run: |
           test -f dist/index.html

@@ -85,7 +85,9 @@ eq('118000 → 11 poin', pointsOf(118000), 11);
 eq('9999 → 0 poin', pointsOf(9999), 0);
 
 console.log('F-09 nomor pesanan');
-eq('format', orderNo('WSK', 4), 'WSK-261230-004');
+const _d = new Date();
+const _dstr = String(_d.getFullYear()).slice(2) + String(_d.getMonth() + 1).padStart(2, '0') + String(_d.getDate()).padStart(2, '0');
+eq('format', orderNo('WSK', 4), 'WSK-' + _dstr + '-004');
 
 console.log('State machine (mirror ORDER_STATUS)');
 eq('menunggu_konfirmasi → dikirim DITOLAK', can('menunggu_konfirmasi', 'dikirim'), false);

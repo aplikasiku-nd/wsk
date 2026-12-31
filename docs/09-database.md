@@ -34,10 +34,6 @@ semua tabel → audit_logs (trigger)
 
 **app_settings** — `app_id`, `scope text ('branding'|'biz'|'payments'|'delivery')`, `key`, `value jsonb`, `version int`, `updated_by` — * Dynamic branding & feature flags tingkat database.*
 
-**app_state** *(v0.7.5 — sinkronisasi cloud)* — `app_code text PK`, `data jsonb` (snapshot state aplikasi utuh), `revision bigint` (monotonik, `max(revisi, dasar)+1` per push), `updated_at timestamptz`, `device text`. *Satu baris per aplikasi; dibaca/ditulis HANYA lewat RPC `sync_pull`/`sync_push`.*
-
-**sync_config** *(v0.7.5)* — `id int PK (selalu 1)`, `token_hash text` (SHA-256 hex passphrase sinkronisasi). *Perangkat pertama yang push menetapkan passphrase; hash dipakai untuk validasi semua RPC.*
-
 ## Invariant & transaction boundary (RPC)
 
 | RPC | Atomicitas |
@@ -46,7 +42,5 @@ semua tabel → audit_logs (trigger)
 | `reserve_stock(items)` | `SELECT … FOR UPDATE` per produk; tolak jika `on_hand − reserved < qty` (anti-overselling/anti-stok-negatif) |
 | `transition_order(order_no, to)` | cek state machine di DB ( tabel `order_transitions`), tulis `order_status_history`, retur stok jika `dibatalkan` |
 | `apply_coupon(code, subtotal)` | kunci baris kupon, cek `min_buy`, hitung diskon server-side |
-| `sync_push(token, app_code, data, base_rev, device)` *(v0.7.5)* | validasi passphrase (atau jendela inisialisasi token ≥8) → upsert snapshot + revisi monotonik → kunci passphrase perangkat pertama — **satu transaksi**; akses tabel langsung ditolak (RLS aktif tanpa policy) |
-| `sync_pull(token, meta, app_code)` *(v0.7.5)* | validasi passphrase → kembalikan snapshot (atau meta ringan); salah passphrase = HTTP 403 eksplisit |
 
 Indeks: `products(store_id, category_id, active)`, `orders(customer_id, created_at desc)`, `orders(status, created_at)`, `stock_movements(product_id, at desc)`, `coupons(code unique)`.

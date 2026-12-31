@@ -29,7 +29,7 @@ App.router = (function(){
     const map = { katalog: V.catalog, keranjang: V.cart, checkout: V.checkout, pesanan: V.orders,
       sukses: V.success, wishlist: V.wishlist, notifikasi: V.notifs, bantuan: V.help,
       masuk: V.login, daftar: V.register, akun: V.account, produk: V.product,
-      mitra: V.mitra, langganan: V.langganan };
+      mitra: V.mitra, langganan: V.langganan, pasang: V.pasang };
     if (a === 'produk' && b) return { view: V.product, path: '/produk' };
     if (a === 'pesanan' && b) return { view: V.orderTrack, path: '/pesanan' };
     if (a === 'sukses' && b) return { view: V.success, path: '/sukses' };

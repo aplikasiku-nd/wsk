@@ -37,9 +37,15 @@ App.brands = (function(){
     }
   }
   function reset(){
+    /* pertahankan konfigurasi koneksi & sinkronisasi (reset hanya identitas visual) */
+    const s = App.db.state;
+    const keep = {
+      supabase: s.settings.supabase || { url: '', anonKey: '', status: 'not_configured', lastTested: null },
+      paymentGateway: s.settings.paymentGateway || { provider: 'none', merchantId: '', serverKeyHint: '', status: 'not_configured', note: '' },
+      sync: s.settings.sync || { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null }
+    };
     App.db.state.settings = { ...structuredClone(App.cfg.DEFAULT_BRAND), ...structuredClone(App.cfg.DEFAULT_BIZ),
-      coupons: structuredClone(App.cfg.DEFAULT_COUPONS), website: structuredClone(App.cfg.DEFAULT_WEBSITE),
-      supabase: { url: '', anonKey: '', status: 'not_configured', lastTested: null } };
+      coupons: structuredClone(App.cfg.DEFAULT_COUPONS), website: structuredClone(App.cfg.DEFAULT_WEBSITE), ...keep };
     App.db.save();
     apply();
     App.router.render();
@@ -133,6 +139,7 @@ App.chrome = (function(){
       <div>
         <h4>Jelajahi</h4>
         <a href="#/katalog">Semua Produk</a><a href="#/pesanan">Lacak Pesanan</a><a href="#/bantuan">Bantuan</a><a href="#/mitra">🤝 Jadi Mitra</a>
+        <button id="install-btn" class="small hidden" style="display:block;background:none;border:none;color:var(--brand);cursor:pointer;padding:4px 0;font-weight:600" onclick="App.installNow()">📲 Instal Aplikasi</button>
       </div>
       <div>
         <h4>Informasi</h4>

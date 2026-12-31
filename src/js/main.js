@@ -1,35 +1,51 @@
-/* main.js — boot aplikasi AND-MKT-001
-   v0.7.5: bila sinkronisasi cloud dikonfigurasi, data DITARIK DARI
-   SUPABASE lebih dulu — perangkat baru otomatis mendapat data yang sama
-   (tidak lagi seed demo lokal). App.sync.start() menjalankan push/pull
-   otomatis di latar belakang. */
+/* main.js — boot aplikasi AND-MKT-001 */
 (async function boot(){
   const view = document.getElementById('view');
   const state = App.db.init();
   if (!state){
     view.innerHTML = `<div class="wrap"><div class="empty" style="padding-top:90px">
       <div class="e-ico" style="font-size:52px">🥬</div><h3>Menyiapkan toko…</h3>
-      <p class="muted small">Memuat data lokal / cloud…</p></div></div>`;
-    let cloud = null;
-    if (App.sync.active()){
-      try { cloud = await App.sync.pullFirst(); } catch(e){ console.warn('Pull cloud gagal, fallback seed', e); }
-    }
-    if (cloud){
-      App.db.adoptCloud(cloud);
-      App.sync.restoreCfgToState();     /* bila snapshot cloud tanpa kredensial, pakai punya perangkat */
-    } else {
-      App.db.adopt(await App.seed.run());
-      /* seed demo JANGAN otomatis didorong — cloud mungkin berisi data asli
-         (pull di atas gagal karena jaringan). Bila cloud benar-benar kosong,
-         poll() akan menginisialisasi cloud dari perangkat ini. */
-      if (App.sync.active()){
-        App.sync.restoreCfgToState();   /* bawa kredensial perangkat ke state hasil seed */
-        App.db.clearDirty();
-      }
-    }
+      <p class="muted small">Memuat data demo pertama kali (seed sintetis).</p></div></div>`;
+    const seeded = await App.seed.run();
+    App.db.adopt(seeded);
   }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();
   App.router.start();
-  App.sync.start();
+
+  /* PWA: daftarkan service worker (hanya via http/https — bukan file://) */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    try{ navigator.serviceWorker.register('./sw.js'); }catch(e){ /* abaikan */ }
+  }
+  /* PWA: tangkap prompt instal untuk tombol "Instal Aplikasi" */
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    window.App._installEvt = e;
+    const b = document.getElementById('install-btn');
+    if (b) b.classList.remove('hidden');
+  });
+  window.App.installNow = async function(){
+    const evt = window.App._installEvt;
+    if (evt){
+      evt.prompt();
+      const c = await evt.userChoice;
+      window.App._installEvt = null;
+      const b = document.getElementById('install-btn');
+      if (b) b.classList.add('hidden');
+      if (c && c.outcome === 'accepted') App.ui.toast('Aplikasi terpasang di perangkat ini 📲', 'ok');
+    } else {
+      /* iOS Safari & browser tanpa prompt — panduan manual */
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      App.ui.open('Instal Aplikasi di Perangkat Ini', `
+        <div class="center" style="font-size:44px">📲</div>
+        <p class="small muted mt8" style="text-align:center">${isIOS
+          ? 'Di iPhone/iPad: buka <b>Share</b> (ikon kotak dengan panah ke atas) → pilih <b>"Add to Home Screen"</b> / <b>"Tambahkan ke Layar Utama"</b>.'
+          : 'Buka menu browser (<b>⋮</b>) → pilih <b>"Install app"</b> / <b>"Pasang aplikasi"</b> / <b>"Add to Home Screen"</b>.'}</p>
+        <p class="tiny muted center mt8">Setelah terpasang, aplikasi terbuka seperti aplikasi biasa (layar penuh, ikon sendiri) dan tetap bisa dipakai offline-ringan.</p>`,
+        `<button class="btn btn-primary" onclick="App.ui.close()">Mengerti</button>`);
+    }
+  };
+
+  /* sinkronisasi cloud: tarik bila versi cloud lebih baru (non-blocking) */
+  try{ App.sync.boot(); }catch(e){ console.warn('[sync]', e); }
 })();

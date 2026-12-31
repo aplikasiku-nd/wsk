@@ -9,8 +9,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon-192.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WarungSayur">
 <title>Warung Sayur Kita</title>
-<!-- AND-MKT-001 v0.7.5 | Aplikasiku.ND | Status: DRAFT -->
+<!-- AND-MKT-001 v0.2.0-alpha.1 | Aplikasiku.ND | Status: DRAFT -->
 <style>
 /* ===== src/css/base.css ===== */
 /* ============================================================
@@ -911,7 +916,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.7.5',
+  VERSION: 'v0.8.0-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -1107,17 +1112,11 @@ App.cfg = {
 
 
 // ===== src/js/core/db.js =====
-/* db.js — data adapter. Default: LocalAdapter (localStorage).
-   v0.7.5: sinkronisasi cloud otomatis — save() menandai dirty lalu
-   App.sync menjadwalkan PUSH snapshot ke Supabase; pull berkala
-   menarik perubahan dari perangkat lain (lihat core/sync.js).
-   Sesi login (session) & keranjang (carts) TETAP per-perangkat —
-   tidak ikut disinkronkan. Status: sync cloud AKTIF bila dikonfigurasi. */
+/* db.js — data adapter. Default: LocalAdapter (mode demo, data di browser).
+   Antarmuka CRUD dirancang agar dapat diganti ke SupabaseAdapter tanpa
+   mengubah UI (lihat docs/08-deployment). Status: DEMO. */
 App.db = (function(){
-  const DIRTY_KEY = 'and_mkt_001_dirty';   /* penanda ada perubahan belum terkirim ke cloud */
   let state = null;
-  let dirty = false;
-
   function init(){
     const raw = localStorage.getItem(App.cfg.STORE_KEY);
     if (raw){
@@ -1125,50 +1124,16 @@ App.db = (function(){
       catch(e){ console.warn('State korup, reseed', e); state = null; }
     }
     if (!state || state._v !== 5){ state = null; }
-    /* perubahan yang belum sempat terkirim sebelum aplikasi ditutup */
-    try { dirty = state ? localStorage.getItem(DIRTY_KEY) === '1' : false; } catch(e){}
     return state;
   }
-  function persist(){
+  function adopt(seeded){ state = seeded; save(); }
+  function save(){
     try{ localStorage.setItem(App.cfg.STORE_KEY, JSON.stringify(state)); }
     catch(e){ console.error('Gagal menyimpan state', e); }
+    /* sinkronisasi cloud multi-perangkat (v0.8.0) — push otomatis bila aktif */
+    if (window.App && App.sync) App.sync.onChange();
   }
-  function save(){
-    persist();
-    dirty = true;
-    try{ localStorage.setItem(DIRTY_KEY, '1'); }catch(e){}
-    if (App.sync) App.sync.onSave();        /* jadwalkan push cloud (v0.7.5) */
-  }
-  /* simpan lokal TANPA menandai dirty — dipakai hasil pull cloud & info revisi */
-  function saveLocal(){ persist(); }
-  function adopt(seeded){ state = seeded; save(); }
-  /* adopsi state dari cloud — sesi login & keranjang LOKAL dipertahankan */
-  function adoptCloud(row){
-    const localSession = state ? state.session : {};
-    const localCarts = state ? state.carts : {};
-    state = Object.assign({}, row.data, { session: localSession, carts: localCarts });
-    state._sync = { rev: Number(row.revision) || 0, at: new Date().toISOString(), from: row.device || 'cloud' };
-    dirty = false;
-    try{ localStorage.removeItem(DIRTY_KEY); }catch(e){}
-    persist();
-  }
-  /* dicatat setelah push berhasil — state lokal kini identik dengan cloud */
-  function markSynced(rev, at){
-    if (!state) return;
-    state._sync = { rev: Number(rev) || 0, at: at || new Date().toISOString() };
-    dirty = false;
-    try{ localStorage.removeItem(DIRTY_KEY); }catch(e){}
-    persist();
-  }
-  function clearDirty(){
-    dirty = false;
-    try{ localStorage.removeItem(DIRTY_KEY); }catch(e){}
-  }
-  function isDirty(){ return dirty; }
-  function resetAll(){
-    state = null; dirty = false;
-    try{ localStorage.removeItem(App.cfg.STORE_KEY); localStorage.removeItem(DIRTY_KEY); }catch(e){}
-  }
+  function resetAll(){ localStorage.removeItem(App.cfg.STORE_KEY); }
   function exportJson(){ return JSON.stringify(state, null, 2); }
   function importJson(text){
     const data = JSON.parse(text);
@@ -1177,364 +1142,9 @@ App.db = (function(){
     state = data; save();
   }
   return {
-    init, adopt, adoptCloud, markSynced, clearDirty, isDirty,
-    save, saveLocal, resetAll, exportJson, importJson,
+    init, adopt, save, resetAll, exportJson, importJson,
     get state(){ return state; }
   };
-})();
-
-
-// ===== src/js/core/sync.js =====
-/* sync.js — sinkronisasi CLOUD otomatis via Supabase (v0.7.5).
-   Masalah yang diperbaiki: sebelumnya data hanya tersimpan di localStorage
-   per-perangkat — saat aplikasi dibuka di HP/tablet/komputer lain, data
-   tidak sama. Kini:
-   • PUSH  — setiap App.db.save() menjadwalkan pengiriman snapshot state
-     (tanpa session/carts) ke RPC and_mkt.sync_push (tabel and_mkt.app_state),
-     debounce 2,5 detik; otomatis diulang saat online kembali.
-   • PULL  — data terbaru ditarik via RPC and_mkt.sync_pull saat boot
-     (perangkat tanpa data lokal), berkala tiap 45 detik, dan saat tab
-     kembali aktif. Edit lokal yang belum terkirim tidak pernah ditimpa.
-   • AMAN  — akses cloud dilindungi passphrase sinkronisasi (min. 8 karakter,
-     sama di semua perangkat; perangkat pertama menetapkannya — server-side).
-   Konflik antar perangkat: last-writer-wins (revisi server monotonik) —
-   hindari mengedit di dua perangkat bersamaan. Tamu tanpa kredensial
-   tetap mode lokal-demo (lihat admin/integrasi.js). */
-App.sync = (function(){
-  const POLL_MS = 45000;            /* cek revisi cloud tiap 45 detik */
-  const PUSH_DEBOUNCE_MS = 2500;    /* kirim 2,5 dtk setelah perubahan terakhir */
-  const PUSH_RETRY_MS = 20000;      /* ulangi otomatis bila gagal */
-  const DEVICE_KEY = 'and_mkt_001_device';
-
-  let deviceId = null, deviceLabel = null;
-  let pollTimer = null, pushTimer = null;
-  let pushing = false, pendingPush = false, started = false;
-  let lastToastKey = null;
-  /* status untuk tampilan (halaman Integrasi) */
-  const st = {
-    mode: 'idle',          /* idle | synced | pushing | offline | locked | error */
-    lastPullAt: null, lastPushAt: null, lastError: null,
-    cloudRev: 0, cloudAt: null, cloudDevice: null
-  };
-
-  /* ---------- konfigurasi ----------
-     Dua sumber: state.settings.supabase (ikut tersinkron antar perangkat)
-     dan "boot config" perangkat (localStorage) — dipakai saat state belum
-     ada (perangkat baru menarik data cloud SEBELUM seed) atau setelah reset. */
-  const BOOT_CFG_KEY = 'and_mkt_001_sb';
-  function readBootCfg(){
-    try { const raw = localStorage.getItem(BOOT_CFG_KEY); return raw ? JSON.parse(raw) : null; }
-    catch(e){ return null; }
-  }
-  function writeBootCfg(c){
-    try {
-      localStorage.setItem(BOOT_CFG_KEY, JSON.stringify({
-        url: c.url || '', anonKey: c.anonKey || '',
-        syncToken: c.syncToken || '', autoSync: !!c.autoSync
-      }));
-    } catch(e){}
-  }
-  /* salin kredensial perangkat ke state bila state belum punya (mis. setelah
-     seed/reset) — agar snapshot yang di-push selalu membawa kredensial */
-  function restoreCfgToState(){
-    const s = App.db.state;
-    if (!s || !s.settings) return;
-    const boot = readBootCfg();
-    const cur = s.settings.supabase;
-    if (boot && (boot.url || boot.anonKey) && !(cur && cur.url)){
-      s.settings.supabase = Object.assign({}, cur || {}, {
-        url: boot.url, anonKey: boot.anonKey, syncToken: boot.syncToken || '', autoSync: !!boot.autoSync,
-        status: (cur && cur.status) || 'not_configured', lastTested: null, testDetail: null
-      });
-      App.db.saveLocal();
-    }
-  }
-  function cfg(){
-    const s = App.db.state;
-    const a = (s && s.settings && s.settings.supabase) || null;
-    const b = readBootCfg();
-    if (a && (a.url || a.anonKey)) return a;
-    if (b && (b.url || b.anonKey)) return b;
-    return a || b || null;
-  }
-  /* simpan konfigurasi perangkat (dipanggil halaman Integrasi saat menyimpan) */
-  function persistCfg(){
-    const c = cfg();
-    if (c) writeBootCfg(c);
-  }
-  /* sinkronisasi otomatis aktif: kredensial + passphrase valid + toggle nyala */
-  function active(){
-    const c = cfg();
-    return !!(c && c.autoSync && /^https:\/\/.+/.test(c.url || '') && c.anonKey && (c.syncToken || '').length >= 8);
-  }
-  /* siap untuk aksi manual (toggle boleh mati) */
-  function ready(){
-    const c = cfg();
-    return !!(c && /^https:\/\/.+/.test(c.url || '') && c.anonKey && (c.syncToken || '').length >= 8);
-  }
-  function localRev(){ return (App.db.state && App.db.state._sync && App.db.state._sync.rev) || 0; }
-
-  /* ---------- identitas perangkat (diagnostic cloud) ---------- */
-  function device(){
-    if (deviceId) return deviceId;
-    try { deviceId = localStorage.getItem(DEVICE_KEY) || ''; } catch(e){}
-    if (!deviceId){
-      deviceId = (App.util.uid ? App.util.uid() : 'dev-' + Date.now());
-      try { localStorage.setItem(DEVICE_KEY, deviceId); } catch(e){}
-    }
-    return deviceId;
-  }
-  function label(){
-    if (deviceLabel) return deviceLabel;
-    const ua = navigator.userAgent || '';
-    const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
-      : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'Perangkat';
-    const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome'
-      : /Firefox\//i.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-    deviceLabel = br + ' • ' + os + ' • #' + device().slice(0, 4);
-    return deviceLabel;
-  }
-
-  /* ---------- panggilan RPC Supabase ---------- */
-  async function rpc(fn, body, timeoutMs){
-    const c = cfg();
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), timeoutMs || 20000);
-    try{
-      const res = await fetch((c.url || '').replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, {
-        method: 'POST',
-        headers: { 'apikey': c.anonKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: ctl.signal
-      });
-      let json = null;
-      try { json = await res.json(); } catch(e){ /* body kosong */ }
-      return { res, json };
-    } finally { clearTimeout(t); }
-  }
-
-  /* ---------- PUSH: kirim snapshot ---------- */
-  function snapshot(){
-    const s = App.db.state;
-    const out = {};
-    /* sesi login & keranjang = per-perangkat, tidak ikut cloud */
-    for (const k in s) if (k !== 'session' && k !== 'carts' && k !== '_sync') out[k] = s[k];
-    if (out.wishlist && typeof out.wishlist === 'object'){
-      const w = Object.assign({}, out.wishlist);
-      delete w['g:anon'];          /* wishlist tamu = per-perangkat */
-      out.wishlist = w;
-    }
-    return out;
-  }
-  async function pushNow(opts = {}){
-    if (!active() && !opts.force){ return { ok: false, why: 'inactive' }; }
-    if (!App.db.state){ return { ok: false, why: 'nostate' }; }
-    if (!navigator.onLine && !opts.force){ st.mode = 'offline'; return { ok: false, why: 'offline' }; }
-    const c = cfg();
-    restoreCfgToState();          /* snapshot harus membawa kredensial bila state belum punya */
-    try{
-      st.mode = 'pushing';
-      const { res, json } = await rpc('sync_push', {
-        p_token: c.syncToken,
-        p_app_code: App.cfg.APP_CODE,
-        p_data: snapshot(),
-        p_base_revision: localRev(),
-        p_device: label()
-      }, opts.timeoutMs);
-      if (!res.ok){
-        if (res.status === 401 || res.status === 403){
-          st.mode = 'locked';
-          st.lastError = 'Passphrase sinkronisasi DITOLAK cloud (HTTP ' + res.status + '). Periksa halaman Integrasi — passphrase harus sama dengan perangkat pertama.';
-          toastOnce('locked', '❌ Passphrase sinkronisasi ditolak cloud', 'err');
-          return { ok: false, why: 'locked' };
-        }
-        st.mode = 'error';
-        st.lastError = 'Gagal mengirim ke cloud: HTTP ' + res.status +
-          ((json && json.message) ? ' — ' + json.message : '');
-        toastOnce('error', '⚠️ Gagal mengirim ke cloud — dicoba lagi otomatis', 'warn');
-        return { ok: false, why: 'http' + res.status };
-      }
-      const row = (Array.isArray(json) && json[0]) || {};
-      App.db.markSynced(row.v_revision || (localRev() + 1), row.v_updated_at || new Date().toISOString());
-      st.mode = 'synced'; st.lastPushAt = new Date().toISOString();
-      st.cloudRev = localRev(); st.lastError = null; lastToastKey = null;
-      writeBootCfg(cfg());        /* segarkan salinan kredensial perangkat */
-      return { ok: true };
-    }catch(e){
-      st.mode = navigator.onLine ? 'error' : 'offline';
-      st.lastError = 'Jaringan gagal saat mengirim: ' + ((e && e.message) || e);
-      return { ok: false, why: 'network' };
-    }
-  }
-
-  /* ---------- PULL: tarik snapshot ---------- */
-  async function pullOnce(opts = {}){
-    const c = cfg();
-    if (!c || !/^https:\/\/.+/.test(c.url || '') || !c.anonKey) return { status: 'noconfig' };
-    try{
-      const { res, json } = await rpc('sync_pull', {
-        p_token: c.syncToken || '',
-        p_meta: !!opts.meta,
-        p_app_code: App.cfg.APP_CODE
-      }, opts.timeoutMs);
-      if (res.status === 401 || res.status === 403){
-        st.mode = 'locked';
-        st.lastError = 'Passphrase sinkronisasi DITOLAK cloud (HTTP ' + res.status + ').';
-        toastOnce('locked', '❌ Passphrase sinkronisasi ditolak cloud', 'err');
-        return { status: 'locked' };
-      }
-      if (!res.ok){
-        st.mode = 'error';
-        st.lastError = 'Gagal menarik data cloud: HTTP ' + res.status +
-          ((json && json.message) ? ' — ' + json.message : '');
-        return { status: 'error' };
-      }
-      const rows = Array.isArray(json) ? json : [];
-      if (!rows.length){ st.lastError = null; return { status: 'empty' }; }
-      const r = rows[0];
-      st.lastPullAt = new Date().toISOString(); st.lastError = null;
-      const row = { data: r.data, revision: Number(r.revision) || 0, updated_at: r.updated_at, device: r.device };
-      st.cloudRev = row.revision; st.cloudAt = row.updated_at; st.cloudDevice = row.device;
-      return { status: 'ok', row };
-    }catch(e){
-      st.mode = navigator.onLine ? 'error' : 'offline';
-      st.lastError = 'Jaringan gagal saat menarik data: ' + ((e && e.message) || e);
-      return { status: 'error' };
-    }
-  }
-  /* tarik & terapkan bila cloud lebih baru. Edit lokal belum terkirim
-     TIDAK ditimpa (push akan menyusul — last-writer-wins). */
-  async function pullAndApply(opts = {}){
-    if (!App.db.state) return { status: 'nostate' };
-    const r = await pullOnce(opts);
-    if (r.status !== 'ok') return r;
-    const row = r.row;
-    if (!opts.force && row.revision <= localRev()) return { status: 'same' };
-    if (!opts.force && App.db.isDirty()) return { status: 'pending' };
-    if (!row.data || row.data._v !== App.db.state._v){   /* snapshot versi beda — jangan rusak state lokal */
-      st.lastError = 'Snapshot cloud berversi _v=' + (row.data && row.data._v) + ' — tidak kompatibel dengan aplikasi ini (_v=' + App.db.state._v + ').';
-      return { status: 'incompatible' };
-    }
-    App.db.adoptCloud(row);
-    restoreCfgToState();          /* bila snapshot cloud tanpa kredensial, pakai punya perangkat ini */
-    st.mode = 'synced';
-    if (opts.rerender !== false){
-      try { if (App.router && App.router.render) App.router.render(); } catch(e){}
-    }
-    return { status: 'adopted', row };
-  }
-
-  /* ---------- pemanggilan dari db.save() ---------- */
-  function onSave(){
-    if (!active()) return;
-    schedulePush();
-  }
-  function schedulePush(delay){
-    if (!active()) return;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(runPush, delay == null ? PUSH_DEBOUNCE_MS : delay);
-  }
-  async function runPush(){
-    if (!active()) return;
-    if (!App.db.isDirty()){ return; }   /* tidak ada perubahan — jangan dorong snapshot identikal (revisi sia-sia) */
-    if (pushing){ pendingPush = true; return; }
-    pushing = true;
-    try{
-      const r = await pushNow();
-      if (!r.ok && (r.why === 'offline' || r.why === 'network' || r.why && r.why.startsWith('http'))){
-        schedulePush(PUSH_RETRY_MS);   /* ulangi otomatis */
-      }
-    } finally {
-      pushing = false;
-      if (pendingPush){ pendingPush = false; schedulePush(100); }
-    }
-  }
-
-  /* ---------- polling & siklus ---------- */
-  async function poll(){
-    if (!active() || !App.db.state) return;
-    if (App.db.isDirty()){ schedulePush(300); return; }   /* dorong dulu perubahan lokal */
-    const m = await pullOnce({ meta: true });
-    if (m.status === 'empty'){
-      /* cloud masih kosong & perangkat ini belum pernah sinkron → inisialisasi */
-      if (!App.db.state._sync){ await pushNow({ force: true }); }
-      return;
-    }
-    if (m.status === 'ok' && m.row.revision > localRev()){
-      const r = await pullAndApply({ rerender: true });
-      if (r.status === 'adopted'){
-        App.ui.toast('🔄 Data diperbarui dari cloud (rev ' + m.row.revision + ')', 'ok');
-        lastToastKey = null;
-      }
-    }
-  }
-  function pollSoon(delay){
-    setTimeout(poll, delay == null ? 1500 : delay);
-  }
-
-  function start(){
-    if (started) return;
-    started = true;
-    if (!active()){ st.mode = 'idle'; }
-    window.addEventListener('online', () => {
-      if (active()){ schedulePush(500); pollSoon(800); }
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && active()){
-        pollSoon(400);
-        if (App.db.isDirty()) schedulePush();
-      }
-    });
-    pollTimer = setInterval(poll, POLL_MS);
-    /* dorong perubahan yang belum terkirim (mis. aplikasi ditutup saat offline) */
-    if (active() && App.db.isDirty()) schedulePush(1200);
-    pollSoon(2500);
-  }
-
-  /* ---------- boot: perangkat tanpa data lokal ---------- */
-  async function pullFirst(){
-    /* dipanggil main.js SEBELUM seeding — kembalikan row cloud atau null */
-    if (!active()) return null;
-    const r = await pullOnce({ timeoutMs: 9000 });
-    if (r.status === 'ok' && r.row && r.row.data && r.row.data._v === 5) return r.row;
-    if (r.status === 'ok') st.lastError = 'Snapshot cloud berversi _v=' + (r.row.data && r.row.data._v) + ' (aplikasi ini _v=5) — diabaikan.';
-    return null;
-  }
-
-  /* ---------- aksi manual (halaman Integrasi) ---------- */
-  async function syncNow(){
-    if (!ready()) return { status: 'notready' };
-    let pushed = null;
-    if (App.db.isDirty()) pushed = await pushNow({ force: true });
-    const r = await pullAndApply({ rerender: true });
-    return { pushed: pushed && pushed.ok, pull: r.status, row: r.row || null };
-  }
-  async function forcePush(){ return pushNow({ force: true }); }
-  async function forcePull(){ return pullAndApply({ force: true, rerender: true }); }
-
-  /* ---------- status untuk UI ---------- */
-  function getStatus(){
-    return {
-      active: active(), ready: ready(),
-      mode: st.mode, lastError: st.lastError,
-      lastPullAt: st.lastPullAt, lastPushAt: st.lastPushAt,
-      localRev: localRev(), cloudRev: st.cloudRev,
-      cloudAt: st.cloudAt, cloudDevice: st.cloudDevice,
-      dirty: App.db.isDirty(),
-      device: label(), deviceId: device()
-    };
-  }
-
-  /* toast sekali per jenis masalah (tidak spam tiap 45 dtk) */
-  function toastOnce(key, msg, type){
-    if (lastToastKey === key) return;
-    lastToastKey = key;
-    try { App.ui.toast(msg, type); } catch(e){}
-  }
-
-  return { active, ready, onSave, start, pullFirst, pullOnce, pullAndApply,
-    pushNow, syncNow, forcePush, forcePull, getStatus, snapshot,
-    persistCfg, restoreCfgToState, _poll: poll, _st: st };
 })();
 
 
@@ -2366,6 +1976,246 @@ App.subs = (function(){
 })();
 
 
+// ===== src/js/core/sync.js =====
+/* sync.js — Sinkronisasi cloud multi-perangkat (v0.8.0)
+   Seluruh data toko (produk, pesanan, pelanggan, pengaturan, gambar) disimpan
+   sebagai SATU snapshot JSON di Supabase per "kode toko". Owner mengaktifkan
+   sekali; perangkat lain cukup membuka tautan/QR pairing — data otomatis sama.
+   - Push otomatis (debounce) setiap data berubah; pull otomatis saat boot bila
+     cloud lebih baru. Konflik: penulis-terakhir-menang (versi di server).
+   - Sesi login & keranjang belanja TIDAK disinkronkan (per perangkat).
+   - Kode toko = "sandi" data: siapa pun yang tahu kodenya dapat membaca/menimpa. */
+App.sync = (function(){
+  const U = App.util;
+  const SIZE_LIMIT = 4 * 1024 * 1024;   /* batas aman body request Supabase */
+  let pushTimer = null, _applying = false;
+
+  function cfg(){ return App.db.state.settings.sync || (App.db.state.settings.sync = { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null }); }
+  function sb(){ return App.db.state.settings.supabase || {}; }
+
+  /* header sesuai jenis key (publishable baru: cukup apikey) */
+  function rpcHeaders(){
+    const k = sb().anonKey || '';
+    const h = { 'apikey': k, 'Content-Type': 'application/json' };
+    if (k.startsWith('eyJ')) h['Authorization'] = 'Bearer ' + k;
+    return h;
+  }
+  function rpcUrl(fn){ return sb().url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn; }
+
+  /* ---------- snapshot: salin state minus hal per-perangkat ---------- */
+  function snapshot(){
+    const s = JSON.parse(JSON.stringify(App.db.state));
+    delete s.session;          /* sesi login tetap lokal */
+    delete s.carts;            /* keranjang belanja tetap lokal */
+    return s;
+  }
+  function applySnapshot(data, cloudVersion){
+    const localSession = App.db.state.session || {};
+    const localCarts = App.db.state.carts || {};
+    const localDevice = cfg().deviceLabel;
+    _applying = true;
+    try{
+      data.session = localSession;
+      data.carts = localCarts;
+      if (!data.settings) data.settings = {};
+      data.settings.sync = Object.assign({}, data.settings.sync || {}, { enabled: true, deviceLabel: localDevice || 'perangkat ini', cloudVersion });
+      App.db.adopt(data);
+    } finally { _applying = false; }
+  }
+
+  /* ---------- kirim (push) ---------- */
+  async function push(manual){
+    const c = cfg();
+    if (!c.enabled || !c.code) return { ok: false, msg: 'Sinkronisasi belum aktif.' };
+    if (!sb().url || !sb().anonKey) return { ok: false, msg: 'Kredensial Supabase belum diatur (menu Integrasi).' };
+    const data = snapshot();
+    const size = JSON.stringify(data).length;
+    if (size > SIZE_LIMIT)
+      return { ok: false, msg: `Ukuran data ${(size / 1048576).toFixed(1)} MB melebihi batas cloud 4 MB — kurangi gambar produk (hapus sebagian) lalu ulangi.` };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_sync_save'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: c.code, p_data: data, p_device: c.deviceLabel || 'unknown' })
+      });
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak penyimpanan (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan database/sync-upgrade.sql di SQL Editor Supabase.' : res.status === 401 ? ' Periksa kredensial di menu Integrasi.' : '') };
+      c.lastPush = new Date().toISOString();
+      c.cloudVersion = (c.cloudVersion || 0) + 1;
+      _applying = true; App.db.save(); _applying = false;   /* metadata — jangan picu push ulang */
+      if (manual) App.ui.toast('Data terkirim ke cloud ☁️', 'ok');
+      return { ok: true };
+    }catch(e){
+      return { ok: false, msg: 'Gagal menghubungi cloud — periksa koneksi internet.' };
+    }
+  }
+
+  /* ---------- ambil (pull) ---------- */
+  async function pull(opts = {}){
+    const c = cfg();
+    if (!c.code) return { ok: false, msg: 'Kode toko belum ada.' };
+    if (!sb().url || !sb().anonKey) return { ok: false, msg: 'Kredensial Supabase belum diatur.' };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_sync_load'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: c.code })
+      });
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan database/sync-upgrade.sql di Supabase.' : '') };
+      const data = await res.json();
+      if (!data || !data.products) return { ok: false, msg: 'Belum ada data di cloud untuk kode toko ini.' };
+      const info = await infoRpc();
+      applySnapshot(data, info ? (info.version || 1) : 1);
+      c.lastPull = new Date().toISOString();
+      _applying = true; App.db.save(); _applying = false;   /* metadata — jangan picu push ulang */
+      if (opts.toast) App.ui.toast('Data diperbarui dari cloud ☁️', 'ok');
+      return { ok: true };
+    }catch(e){
+      return { ok: false, msg: 'Gagal menghubungi cloud — periksa koneksi internet.' };
+    }
+  }
+
+  async function infoRpc(){
+    const c = cfg();
+    if (!c.code || !sb().url) return null;
+    try{
+      const res = await fetch(rpcUrl('and_mkt_sync_info'), { method: 'POST', headers: rpcHeaders(), body: JSON.stringify({ p_code: c.code }) });
+      if (!res.ok) return null;
+      return await res.json();
+    }catch(e){ return null; }
+  }
+
+  /* ---------- boot: tarik bila cloud lebih baru ---------- */
+  async function boot(){
+    const c = cfg();
+    if (!c.enabled || !c.code) return;
+    const info = await infoRpc();
+    if (info && (info.version || 0) > (c.cloudVersion || 0)){
+      const r = await pull({});
+      if (r.ok){ App.brands.apply(); App.router.render(); }
+    }
+  }
+
+  /* ---------- dipanggil dari App.db.save() — push otomatis debounce ---------- */
+  function onChange(){
+    if (_applying) return;
+    const c = cfg();
+    if (!c.enabled || !c.code) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => { push(false).then(r => { if (!r.ok && r.msg) console.warn('[sync]', r.msg); }); }, 4000);
+  }
+
+  /* ---------- kode toko & pairing ---------- */
+  function genCode(){
+    const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   /* tanpa huruf mirip angka */
+    const grp = () => Array.from({ length: 5 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+    return 'WSK-' + grp() + '-' + grp() + '-' + grp();   /* 23 karakter */
+  }
+  function deviceGuess(){
+    const ua = navigator.userAgent;
+    if (/android/i.test(ua)) return 'HP Android';
+    if (/iphone|ipad|ipod/i.test(ua)) return 'Perangkat Apple';
+    if (/windows/i.test(ua)) return 'Komputer Windows';
+    if (/mac os/i.test(ua)) return 'Mac';
+    if (/linux/i.test(ua)) return 'Linux';
+    return 'Perangkat';
+  }
+  function pairingPayload(){
+    const c = cfg();
+    return btoa(unescape(encodeURIComponent(JSON.stringify({ u: sb().url || '', k: sb().anonKey || '', c: c.code }))));
+  }
+  function shareLink(){ return location.origin + location.pathname + '#/pasang?d=' + pairingPayload(); }
+  function parsePairing(b64){
+    try{
+      const o = JSON.parse(decodeURIComponent(escape(atob(b64.trim()))));
+      if (!o || !o.u || !o.c) return null;
+      return o;
+    }catch(e){ return null; }
+  }
+
+  /* ---------- aktifkan / matikan ---------- */
+  async function enable(){
+    const c = cfg();
+    if (!sb().url || !sb().anonKey)
+      return App.ui.toast('Hubungkan Supabase dulu di menu Integrasi (uji koneksi berhasil), lalu aktifkan sinkronisasi.', 'err');
+    if (!c.code) c.code = genCode();
+    if (!c.deviceLabel) c.deviceLabel = deviceGuess();
+    c.enabled = true;
+    App.db.save();
+    const r = await push(true);
+    if (r.ok) App.auth.audit('sync_enable', 'Sinkronisasi multi-perangkat diaktifkan (kode ' + c.code.slice(0, 8) + '…)');
+    App.router.render();
+    return r.ok;
+  }
+  function disable(){
+    const c = cfg();
+    c.enabled = false;
+    App.auth.audit('sync_disable', 'Sinkronisasi multi-perangkat dimatikan');
+    App.db.save();
+    App.ui.toast('Sinkronisasi dimatikan — data kembali lokal di perangkat ini.', 'warn');
+    App.router.render();
+  }
+
+  return { push, pull, boot, onChange, enable, disable, cfg, genCode, shareLink, parsePairing, pairingPayload, applySnapshot, deviceGuess };
+})();
+
+/* ---------- view publik #/pasang — sambungkan perangkat baru ---------- */
+App.views = App.views || {};
+App.views.pasang = (function(){
+  const U = App.util;
+  let busy = false;
+  async function applyPairing(d){
+    const o = App.sync.parsePairing(d);
+    if (!o) return App.ui.toast('Kode sambung tidak valid — minta tautan/QR baru dari pengelola.', 'err');
+    busy = true;
+    App.ui.toast('Menyambungkan perangkat ke data toko…', 'ok');
+    /* simpan kredensial + kode toko (tanpa menimpa data lokal dulu) */
+    const st = App.db.state.settings;
+    st.supabase = { url: o.u, anonKey: o.k, status: 'connected', lastTested: new Date().toISOString() };
+    const sync = st.sync || (st.sync = {});
+    sync.enabled = true; sync.code = o.c; sync.deviceLabel = App.sync.deviceGuess();
+    App.db.save();
+    /* tarik data cloud */
+    const r = await App.sync.pull({ toast: false });
+    busy = false;
+    if (r.ok){
+      App.auth.audit('sync_pairing', 'Perangkat disambungkan ke data toko (cloud)');
+      App.ui.toast('Perangkat tersambung — data toko berhasil dimuat 🎉', 'ok');
+      App.router.go('/');
+      App.router.render();
+    } else {
+      App.ui.toast(r.msg + ' Konfigurasi tetap tersimpan — coba “Tarik Data” dari Pengaturan → Sinkronisasi.', 'err');
+      App.router.go('/');
+      App.router.render();
+    }
+  }
+  function render(r){
+    const d = r.params.d || '';
+    if (d && !busy){
+      setTimeout(() => applyPairing(d), 60);   /* render dulu, lalu proses */
+    }
+    return `
+    <div class="wrap" style="max-width:560px">
+      <div class="panel" style="padding:26px;margin-top:26px;text-align:center">
+        <div style="font-size:52px">☁️</div>
+        <h1 style="font-size:21px;margin:10px 0 6px">Sambungkan Perangkat Ini</h1>
+        <p class="small muted">Buka <b>tautan pairing</b> dari pengelola (Admin/Owner) — biasanya lewat WhatsApp / scan QR — dan data toko otomatis dimuat di perangkat ini. Atau tempel <b>kode sambung</b> di bawah.</p>
+        ${d ? `<div class="kpi mt16" style="background:var(--brand-softer);padding:14px"><span class="small">⏳ Menyambungkan…</span></div>` : ''}
+        <div class="field mt16" style="text-align:left">
+          <label>Kode sambung (dari Pengaturan → Sinkronisasi, tombol “Salin Kode”)</label>
+          <input class="input" id="pair-input" placeholder="-tempel kode sambung di sini-" style="font-family:monospace">
+        </div>
+        <button class="btn btn-primary btn-block mt8" onclick="App.views.pasang.go()">${U.icon('plug')} Sambungkan Sekarang</button>
+        <p class="tiny muted mt8">Tanpa kode sambung, aplikasi ini berjalan dengan data demo lokal tersendiri.</p>
+      </div>
+    </div>`;
+  }
+  function go(){
+    const v = document.getElementById('pair-input').value.trim();
+    if (!v) return App.ui.toast('Tempel kode sambung dari pengelola dulu.', 'err');
+    applyPairing(v);
+  }
+  return { render, go };
+})();
+
+
 // ===== src/js/core/router.js =====
 /* router.js — hash router + guard akses */
 App.router = (function(){
@@ -2398,7 +2248,7 @@ App.router = (function(){
     const map = { katalog: V.catalog, keranjang: V.cart, checkout: V.checkout, pesanan: V.orders,
       sukses: V.success, wishlist: V.wishlist, notifikasi: V.notifs, bantuan: V.help,
       masuk: V.login, daftar: V.register, akun: V.account, produk: V.product,
-      mitra: V.mitra, langganan: V.langganan };
+      mitra: V.mitra, langganan: V.langganan, pasang: V.pasang };
     if (a === 'produk' && b) return { view: V.product, path: '/produk' };
     if (a === 'pesanan' && b) return { view: V.orderTrack, path: '/pesanan' };
     if (a === 'sukses' && b) return { view: V.success, path: '/sukses' };
@@ -2475,9 +2325,15 @@ App.brands = (function(){
     }
   }
   function reset(){
+    /* pertahankan konfigurasi koneksi & sinkronisasi (reset hanya identitas visual) */
+    const s = App.db.state;
+    const keep = {
+      supabase: s.settings.supabase || { url: '', anonKey: '', status: 'not_configured', lastTested: null },
+      paymentGateway: s.settings.paymentGateway || { provider: 'none', merchantId: '', serverKeyHint: '', status: 'not_configured', note: '' },
+      sync: s.settings.sync || { enabled: false, code: '', deviceLabel: '', cloudVersion: 0, lastPush: null, lastPull: null }
+    };
     App.db.state.settings = { ...structuredClone(App.cfg.DEFAULT_BRAND), ...structuredClone(App.cfg.DEFAULT_BIZ),
-      coupons: structuredClone(App.cfg.DEFAULT_COUPONS), website: structuredClone(App.cfg.DEFAULT_WEBSITE),
-      supabase: { url: '', anonKey: '', status: 'not_configured', lastTested: null } };
+      coupons: structuredClone(App.cfg.DEFAULT_COUPONS), website: structuredClone(App.cfg.DEFAULT_WEBSITE), ...keep };
     App.db.save();
     apply();
     App.router.render();
@@ -2571,6 +2427,7 @@ App.chrome = (function(){
       <div>
         <h4>Jelajahi</h4>
         <a href="#/katalog">Semua Produk</a><a href="#/pesanan">Lacak Pesanan</a><a href="#/bantuan">Bantuan</a><a href="#/mitra">🤝 Jadi Mitra</a>
+        <button id="install-btn" class="small hidden" style="display:block;background:none;border:none;color:var(--brand);cursor:pointer;padding:4px 0;font-weight:600" onclick="App.installNow()">📲 Instal Aplikasi</button>
       </div>
       <div>
         <h4>Informasi</h4>
@@ -5228,6 +5085,63 @@ App.views.adminSettings = (function(){
       <p class="tiny muted mt8">Audit log 400 entri terakhir tersimpan. Retensi &amp; ekspor audit: roadmap Phase 6.</p>`;
   }
 
+  /* ---------- TAB SINKRONISASI MULTI-PERANGKAT (v0.8.0) ---------- */
+  function syncTab(){
+    const s = App.db.state;
+    const sb = s.settings.supabase || {};
+    const c = App.sync.cfg();
+    const stateSize = JSON.stringify(s).length;
+    return `
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+        <h3 style="font-size:15px">☁️ Sinkronisasi Multi-Perangkat</h3>
+        ${c.enabled ? '<span class="badge b-green">AKTIF</span>' : '<span class="badge b-gray">NONAKTIF</span>'}
+      </div>
+      <p class="small muted">Aktifkan sekali di sini — seluruh data toko (produk, gambar, pesanan, pelanggan, pengaturan) otomatis tersimpan ke cloud Supabase dan bisa dibuka di HP / tablet / laptop / komputer lain <b>tanpa mengatur Supabase lagi</b>: cukup buka tautan pairing atau scan QR.</p>
+      ${!c.enabled ? `
+      <div class="panel mt16" style="background:var(--brand-softer);padding:12px 14px">
+        <b class="small">Prasyarat</b>
+        <div class="small muted mt8">1. Hubungkan proyek Supabase di menu <a href="#/admin/integrasi"><b>Integrasi Supabase</b></a> (uji koneksi berhasil) — ${sb.url ? '✅ sudah terhubung' : '⬜ belum'}.</div>
+        <div class="small muted">2. Jalankan <code>database/sync-upgrade.sql</code> di Supabase SQL Editor (sekali saja) — fungsi sinkronisasi.</div>
+        <div style="margin-top:12px"><button class="btn btn-primary" onclick="App.adminSettings.syncEnable()">☁️ Aktifkan Sinkronisasi</button></div>
+      </div>` : `
+      <div class="mt16" style="border:1px solid var(--line);border-radius:12px;padding:14px">
+        <div class="field"><label>Kode Toko (rahasia — jangan disebar ke orang luar toko)</label>
+          <div class="coupon-row">
+            <input class="input" id="sync-code" value="${U.esc(c.code)}" readonly style="font-family:monospace;letter-spacing:1px">
+            <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncCopyCode()">Salin Kode</button>
+          </div>
+          <div class="hint">Dipakai perangkat lain untuk menarik data toko ini (via tautan / QR / kode sambung di bawah).</div></div>
+        <div class="field"><label>Nama perangkat ini (muncul di riwayat cloud)</label>
+          <div class="coupon-row">
+            <input class="input" id="sync-device" value="${U.esc(c.deviceLabel || '')}" placeholder="mis. Kasir 1 / HP Owner">
+            <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncSaveDevice()">Simpan</button>
+          </div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+          <button class="btn btn-primary" onclick="App.adminSettings.syncShowPair()">📲 Tautan &amp; QR Pairing</button>
+          <button class="btn btn-outline" onclick="App.adminSettings.syncPush(true)">⬆️ Kirim Data Sekarang</button>
+          <button class="btn btn-outline" onclick="App.adminSettings.syncPull(true)">⬇️ Tarik Data Cloud</button>
+          <button class="btn btn-soft-danger" onclick="App.adminSettings.syncOff()">Matikan</button>
+        </div>
+        <div class="tiny muted mt8">Otomatis: data dikirim setiap perubahan (jeda 4 detik) &amp; ditarik saat aplikasi dibuka bila cloud lebih baru. Konflik: tulisan terakhir menang. Sesi login &amp; keranjang belanja <b>tidak</b> ikut disinkronkan (tetap per perangkat).</div>
+      </div>
+      <div class="kpi-grid mt16" style="grid-template-columns:repeat(3,1fr)">
+        <div class="kpi"><span class="k-label">Terakhir dikirim</span><span class="k-value" style="font-size:14px">${c.lastPush ? U.dt(c.lastPush) : '—'}</span></div>
+        <div class="kpi"><span class="k-label">Terakhir ditarik</span><span class="k-value" style="font-size:14px">${c.lastPull ? U.dt(c.lastPull) : '—'}</span></div>
+        <div class="kpi"><span class="k-label">Ukuran data toko</span><span class="k-value" style="font-size:14px">${(stateSize / 1024).toFixed(0)} KB / 4 MB</span></div>
+      </div>`}
+    </div>
+    <div class="panel mt16">
+      <h3 style="font-size:15px;margin-bottom:8px">📲 Pasang di Perangkat Lain</h3>
+      <ol class="small muted" style="padding-left:18px;line-height:1.9">
+        <li>Buka aplikasi di perangkat baru (mis. <b>https://aplikasiku-nd.github.io/wsk/</b>) — atau <b>Install</b> dulu dari menu browser (⋮ → Install app / Add to Home Screen).</li>
+        <li>Tekan tombol <b>📲 Tautan &amp; QR Pairing</b> di atas, lalu kirim <b>tautan</b> ke perangkat itu (WhatsApp) atau minta mereka <b>scan QR</b>.</li>
+        <li>Di perangkat baru: buka tautan (atau tempel kode sambung di halaman “Sambungkan Perangkat”) → seluruh data toko otomatis dimuat. Selesai — data selalu sama otomatis.</li>
+      </ol>
+      <p class="tiny muted">Kalau tautan pairing hilang: buka aplikasi di perangkat lama yang masih tersambung → Pengaturan → Sinkronisasi → Tautan &amp; QR.</p>
+    </div>`;
+  }
+
   function content(){
     return `
     <h1 style="font-size:20px;margin-bottom:14px">Pengaturan</h1>
@@ -5235,10 +5149,11 @@ App.views.adminSettings = (function(){
       <button class="chip ${tab === 'branding' ? 'active' : ''}" onclick="App.adminSettings.setTab('branding')">🎨 Branding</button>
       <button class="chip ${tab === 'tampilan' ? 'active' : ''}" onclick="App.adminSettings.setTab('tampilan')">🖼️ Tampilan</button>
       <button class="chip ${tab === 'biz' ? 'active' : ''}" onclick="App.adminSettings.setTab('biz')">🏢 Bisnis</button>
+      <button class="chip ${tab === 'sinkron' ? 'active' : ''}" onclick="App.adminSettings.setTab('sinkron')">☁️ Sinkronisasi</button>
       <button class="chip ${tab === 'audit' ? 'active' : ''}" onclick="App.adminSettings.setTab('audit')">📋 Log Aktivitas</button>
       <a class="chip" href="#/admin/integrasi">🔌 Integrasi Supabase</a>
     </div>
-    ${tab === 'branding' ? brandingForm() : tab === 'tampilan' ? appearanceForm() : tab === 'biz' ? bizForm() : auditTab()}`;
+    ${tab === 'branding' ? brandingForm() : tab === 'tampilan' ? appearanceForm() : tab === 'biz' ? bizForm() : tab === 'sinkron' ? syncTab() : auditTab()}`;
   }
 
   /* ---------- aksi ---------- */
@@ -5393,23 +5308,81 @@ App.views.adminSettings = (function(){
   }
 
   async function resetData(){
-    const cloud = App.sync && App.sync.active();
+    const c = App.db.state.settings.sync || {};
     const ok = await App.ui.confirm({ title: 'Reset data demo?', danger: true,
-      message: `Seluruh data (produk, pesanan, pengaturan) akan <b>dibuat ulang dari seed awal</b>${cloud ? ' — <b>termasuk data cloud</b>, sehingga semua perangkat mulai bersih' : ' (lokal)'}. Lanjutkan?`,
+      message: 'Seluruh data lokal (produk, pesanan, pengaturan) akan <b>dibuat ulang dari seed awal</b>. Lanjutkan?' + (c.enabled ? '<br><br>ℹ️ Sinkronisasi cloud aktif — data di cloud <b>tidak ikut terhapus</b>; bila ditarik kembali nanti, data cloud yang akan menimpa seed ini.' : ''),
       okLabel: 'Ya, reset' });
     if (!ok) return;
-    if (cloud){
-      /* reseed lalu dorong ke cloud agar semua perangkat mulai dari data sama */
-      App.db.resetAll();
-      const seeded = await App.seed.run();
-      App.db.adopt(seeded);                       /* save() → dirty → terjadwal push */
-      const r = await App.sync.forcePush();
-      if (!r.ok) App.ui.toast('Data lokal di-reset, namun cloud belum terbarui (jaringan) — akan terkirim otomatis saat online.', 'warn');
-    } else {
-      App.db.resetAll();
-    }
+    App.db.resetAll();
     location.reload();
   }
+
+  /* ---------- aksi sinkronisasi ---------- */
+  function syncEnable(){ App.sync.enable(); }
+  function syncOff(){
+    App.ui.open('Matikan sinkronisasi?', `
+      <p class="small muted">Data di cloud <b>tetap tersimpan</b> — hanya perangkat ini yang berhenti mengirim/menarik otomatis. Perangkat lain yang masih aktif tidak terpengaruh.</p>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminSettings.doSyncOff()">Ya, matikan</button>`);
+  }
+  function doSyncOff(){ App.ui.close(); App.sync.disable(); }
+  function syncSaveDevice(){
+    const c = App.sync.cfg();
+    c.deviceLabel = document.getElementById('sync-device').value.trim() || 'Perangkat';
+    App.db.save();
+    App.ui.toast('Nama perangkat disimpan ✅');
+  }
+  function syncCopyCode(){
+    const code = document.getElementById('sync-code').value;
+    copyText(code, 'Kode toko disalin — kirim ke perangkat lain sebagai “kode sambung”.');
+  }
+  function copyText(txt, msg){
+    const done = () => App.ui.toast(msg, 'ok');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
+    else fallbackCopy(txt, done);
+  }
+  function fallbackCopy(txt, done){
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); done(); }catch(e){ App.ui.toast('Gagal menyalin — salin manual.', 'err'); }
+    ta.remove();
+  }
+  /* modal tautan + QR + kode sambung */
+  function syncShowPair(){
+    const link = App.sync.shareLink();
+    const payload = App.sync.pairingPayload();
+    App.ui.open('Sambungkan Perangkat Lain', `
+      <p class="small muted">Buka <b>tautan</b> ini di perangkat lain (HP/tablet/laptop) — atau minta mereka scan QR di bawah. Data toko otomatis dimuat tanpa mengatur apa pun.</p>
+      <div class="field mt16"><label>Tautan pairing</label>
+        <div class="coupon-row">
+          <input class="input" id="pair-link" value="${U.esc(link)}" readonly>
+          <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncCopyLink()">Salin</button>
+        </div>
+        <div class="hint">Kirim via WhatsApp/chat ke perangkat lain — cukup sekali; setelah itu perangkat otomatis tersinkron.</div></div>
+      <div class="center mt16">
+        <canvas id="pair-qr" style="max-width:240px;width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px"></canvas>
+        <div class="tiny muted mt8">Scan dari kamera HP → buka tautan → data toko dimuat</div>
+      </div>
+      <div class="field mt16"><label>atau salin “kode sambung” (untuk ditempel di halaman Sambungkan Perangkat)</label>
+        <div class="coupon-row">
+          <input class="input" id="pair-code" value="${U.esc(payload)}" readonly style="font-family:monospace;font-size:11px">
+          <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncCopyCodeB()">Salin Kode</button>
+        </div></div>
+      <p class="tiny muted mt8">⚠️ Tautan/kode berisi akses data toko — hanya kirim ke perangkat &amp; orang yang Anda percaya.</p>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Tutup</button>
+       <a class="btn btn-primary" href="${U.waLink(App.db.state.settings.whatsapp, 'Tautan aplikasi ' + App.db.state.settings.storeName + ' — buka di perangkatmu agar data toko otomatis tersambung: ' + link)}" target="_blank" rel="noopener">Kirim via WhatsApp</a>`, true);
+    setTimeout(() => {
+      try{
+        const cv = document.getElementById('pair-qr');
+        if (cv) App.qr.toCanvas(cv, link, 6, 3);
+      }catch(e){ /* QR opsional */ }
+    }, 60);
+  }
+  function syncCopyLink(){ copyText(document.getElementById('pair-link').value, 'Tautan pairing disalin ✅'); }
+  function syncCopyCodeB(){ copyText(document.getElementById('pair-code').value, 'Kode sambung disalin ✅'); }
+  function syncPush(manual){ App.sync.push(manual); }
+  function syncPull(manual){ App.sync.pull({ toast: !!manual }).then(r => { if (manual && !r.ok) App.ui.toast(r.msg, 'err'); else if (manual) App.router.render(); }); }
 
   return {
     render(){ return App.admin.layout.shell(content(), 'Pengaturan'); },
@@ -5475,7 +5448,9 @@ App.views.adminSettings = (function(){
     },
     setTab(t){ tab = t; App.router.render(); },
     saveBranding, applyPreset, saveTheme, clearLogo, saveBiz, backup, resetData,
-    bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage
+    bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage,
+    syncEnable, syncOff, doSyncOff, syncSaveDevice, syncCopyCode, syncShowPair,
+    syncCopyLink, syncCopyCodeB, syncPush, syncPull
   };
 })();
 App.adminSettings = App.views.adminSettings;
@@ -5913,19 +5888,19 @@ App.adminPos = App.views.adminPos;
 
 
 // ===== src/js/admin/integrasi.js =====
-/* admin/integrasi.js — Koneksi Supabase + SINKRONISASI CLOUD OTOMATIS (v0.7.5)
-   + payment gateway adapter. Owner saja.
-   v0.7.5 memperbaiki: "data belum otomatis tersimpan sama di perangkat lain".
-   Kini setelah kredensial + passphrase sinkronisasi diisi, SEMUA perangkat
-   (HP, tablet, komputer) otomatis push/pull snapshot state dari/ke Supabase
-   (lihat core/sync.js). Sesi login & keranjang tetap per-perangkat.
-   Catatan lama tetap berlaku: endpoint root REST `GET /rest/v1/` hanya
-   menerima secret key — publishable key mendapat 401 BY DESIGN; uji koneksi
-   memakai `/auth/v1/health` sebagai penentu utama. */
+/* admin/integrasi.js — Koneksi Supabase: uji koneksi nyata (auth health + REST),
+   status kredensial, impor produk read-only, info data lokal. Owner saja.
+   Catatan jujur: mode data aplikasi tetap LOKAL (demo); sinkronisasi penuh
+   dua arah adalah fase berikutnya setelah kredensial nyata tersedia.
+
+   PENTING (v0.7.3): endpoint root REST `GET /rest/v1/` HANYA menerima secret key —
+   publishable key (sb_publishable_…) mendapat 401 di situ BY DESIGN, meski key valid.
+   Uji koneksi kini memakai `/auth/v1/health` (menerima anon legacy, publishable,
+   bahkan secret) sebagai penentu utama + probe REST root hanya sebagai info. */
 App.views.adminIntegrasi = (function(){
   const U = App.util;
 
-  function st(){ return App.db.state.settings.supabase || { url: '', anonKey: '', status: 'not_configured', lastTested: null, testDetail: null, syncToken: '', autoSync: false }; }
+  function st(){ return App.db.state.settings.supabase || { url: '', anonKey: '', status: 'not_configured', lastTested: null, testDetail: null }; }
   function gw(){ return App.db.state.settings.paymentGateway || { provider: 'none', merchantId: '', serverKeyHint: '', status: 'not_configured', note: '' }; }
 
   /* deteksi jenis key: publishable baru / secret baru (⚠ jangan di frontend) / anon JWT legacy */
@@ -5946,7 +5921,10 @@ App.views.adminIntegrasi = (function(){
     none: { badge: 'b-gray', label: '' }
   };
 
-  /* header untuk panggilan API sesuai jenis key (impor produk read-only) */
+  /* header untuk panggilan API sesuai jenis key:
+     - publishable/secret baru: cukup header `apikey` (BUKAN JWT — jangan dipaksa
+       sebagai Authorization Bearer)
+     - anon JWT legacy: apikey + Authorization Bearer (peran dibaca dari JWT) */
   function apiHeaders(key){
     const t = keyType(key);
     const h = { apikey: key };
@@ -5981,45 +5959,6 @@ App.views.adminIntegrasi = (function(){
     </div>`;
   }
 
-  /* ============ panel sinkronisasi cloud (v0.7.5) ============ */
-  function syncBadge(){
-    const g = App.sync ? App.sync.getStatus() : null;
-    if (!g) return '<span class="badge b-gray">—</span>';
-    const map = {
-      idle:    ['b-gray',  '⏸ SINKRONISASI NONAKTIF'],
-      manual:  ['b-amber', '⏸ MODE MANUAL (otomatis mati)'],
-      locked:  ['b-red',   '🔒 PASSPHRASE DITOLAK'],
-      offline: ['b-amber', '📡 OFFLINE — ANTRI OTOMATIS'],
-      error:   ['b-red',   '❌ GAGAL — LIHAT DETAIL'],
-      pushing: ['b-brand', '⬆️ MENGIRIM KE CLOUD…'],
-      pend:    ['b-amber', '⏳ ANTRE KIRIM (perubahan lokal)'],
-      synced:  ['b-green', '☁️ CLOUD AKTIF — TERSINKRON']
-    };
-    let key = g.mode;
-    if (g.active && g.mode === 'synced' && g.dirty) key = 'pend';
-    if (g.ready && !g.active && (g.mode === 'idle' || g.mode === 'synced')) key = 'manual';
-    const [cls, label] = map[key] || map.idle;
-    return `<span class="badge ${cls}">${label}</span>`;
-  }
-
-  function syncDetail(){
-    const g = App.sync ? App.sync.getStatus() : null;
-    if (!g) return '';
-    const s = App.db.state;
-    const rows = [
-      ['Data', g.active ? '<b style="color:var(--ok)">CLOUD — tersimpan sama di semua perangkat</b>' : '<b>LOKAL (per-browser)</b>'],
-      ['Revisi lokal', 'rev ' + g.localRev + (g.dirty ? ' • <span style="color:var(--warn)">ada perubahan belum terkirim</span>' : ' • tersinkron')],
-      ['Cloud terakhir', g.cloudRev ? `rev ${g.cloudRev}${g.cloudAt ? ' • ' + U.dt(g.cloudAt) : ''}${g.cloudDevice ? ' • dari ' + U.esc(g.cloudDevice) : ''}` : '—'],
-      ['Perangkat ini', U.esc(g.device)],
-      ['Pull terakhir', g.lastPullAt ? U.dt(g.lastPullAt) : '—'],
-      ['Push terakhir', g.lastPushAt ? U.dt(g.lastPushAt) : '—']
-    ];
-    if (g.lastError) rows.push(['Masalah', `<span style="color:var(--danger)">${U.esc(g.lastError)}</span>`]);
-    return `<table class="tiny" style="width:100%;border-collapse:collapse;margin-top:10px">
-      ${rows.map(r => `<tr><td class="muted" style="padding:3px 10px 3px 0;white-space:nowrap;vertical-align:top">${r[0]}</td><td style="padding:3px 0">${r[1]}</td></tr>`).join('')}
-    </table>`;
-  }
-
   function content(){
     const s = App.db.state;
     const sb = st();
@@ -6047,51 +5986,20 @@ App.views.adminIntegrasi = (function(){
       <p class="tiny muted mt8">Uji koneksi memanggil <code>/auth/v1/health</code> (menerima anon legacy maupun publishable key baru) lalu probe <code>/rest/v1/</code>. Catatan: root <code>/rest/v1/</code> memang menolak publishable key dengan 401 (by design — hanya terima secret key); itu <b>bukan</b> berarti key Anda salah. Bila diuji dari file lokal gagal karena CORS, jalankan aplikasi via http (lihat docs/08-deployment).</p>
     </div>
 
-    <div class="panel mt16" style="border-left:4px solid var(--brand,#2E7D32)">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-        <h3 style="font-size:15px">☁️ Sinkronisasi Data Cloud <span class="badge b-brand">BARU v0.7.5</span></h3>
-        <div>${syncBadge()}</div>
-      </div>
-      <p class="tiny muted">Bila aktif, data aplikasi (produk, pesanan, pelanggan, pengaturan, dll.) <b>otomatis tersimpan ke Supabase</b> dan <b>otomatis ditarik</b> ke semua perangkat yang memakai passphrase yang sama — HP, tablet, maupun komputer melihat data yang sama. Sesi login &amp; keranjang tetap per-perangkat.</p>
-      ${syncDetail()}
-      <div class="frow" style="margin-top:12px">
-        <div class="field"><label>Passphrase Sinkronisasi (min. 8 karakter — SAMA di semua perangkat)</label>
-          <input class="input" type="password" id="sb-sync-token" placeholder="mis. warung-sayur-rahasia-2026" value="${U.esc(sb.syncToken || '')}"></div>
-        <div class="field" style="max-width:220px"><label>Otomatis</label>
-          <label class="input" style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:400">
-            <input type="checkbox" id="sb-sync-on" ${sb.autoSync ? 'checked' : ''} style="width:auto">
-            <span class="small">Push &amp; pull otomatis</span>
-          </label></div>
-      </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
-        <button class="btn btn-primary" onclick="App.adminIntegrasi.saveSync()">${U.icon('check')} Simpan &amp; Aktifkan Sinkronisasi</button>
-        <button class="btn btn-outline" onclick="App.adminIntegrasi.syncNow()">${U.icon('refresh')} Sinkronkan Sekarang</button>
-        <button class="btn btn-ghost" onclick="App.adminIntegrasi.pullOverwrite()">⬇️ Tarik Data Cloud (timpa lokal)</button>
-        <button class="btn btn-ghost" onclick="App.adminIntegrasi.pushOverwrite()">⬆️ Kirim Data Ini ke Cloud</button>
-      </div>
-      <div class="demo-cred mt8" style="margin-top:12px">
-        <b>Aturan sinkronisasi</b>
-        <div class="small mt8">• Perangkat <b>pertama</b> yang sinkron MENETAPKAN passphrase — perangkat lain wajib memakai passphrase yang sama.</div>
-        <div class="small">• Konflik edit bersamaan: <b>penulis terakhir menang</b> (last-writer-wins) — hindari mengedit di dua perangkat dalam waktu yang sama; data ditarik ulang tiap 45 detik / saat tab aktif.</div>
-        <div class="small">• Lupa passphrase? Jalankan <code>delete from and_mkt.sync_config;</code> di SQL Editor, lalu aktifkan ulang dari aplikasi.</div>
-        <div class="small">• Pengunjung toko tanpa kredensial tetap mode lokal-demo (tanpa akses data toko Anda).</div>
-      </div>
-    </div>
-
     <div class="panel mt16">
-      <h3 style="font-size:15px;margin-bottom:10px">Langkah Setup Database</h3>
+      <h3 style="font-size:15px;margin-bottom:10px">Langkah Setup Database (SQL DRAFT tersedia)</h3>
       <ol class="small muted" style="padding-left:18px;line-height:1.9">
         <li>Buat proyek di <b>supabase.com</b> (pilih region Singapura untuk latensi ID)</li>
-        <li>SQL Editor → tempel seluruh <code>database/all-in-one.sql</code> sekali lalu Run (schema <code>and_mkt</code> + RLS + seed + <b>tabel sinkronisasi <code>app_state</code> + RPC <code>sync_pull/sync_push</code></b>). <b>Sudah pernah menjalankan versi lama (≤0.7.4)?</b> Cukup jalankan <code>database/sync.sql</code>.</li>
-        <li><b>Settings → API</b> → kolom <b>Exposed schemas</b> → tambahkan <code>and_mkt</code> (agar RPC sinkronisasi &amp; tabel bisa diakses via REST)</li>
+        <li>SQL Editor → tempel seluruh <code>database/all-in-one.sql</code> sekali lalu Run (schema <code>and_mkt</code> + RLS + seed, urutan sudah benar)</li>
+        <li><b>Settings → API</b> → kolom <b>Exposed schemas</b> → tambahkan <code>and_mkt</code> (agar tabel bisa diakses via REST untuk Impor Produk)</li>
         <li>Masukkan Project URL + key di atas → <b>Uji Koneksi</b>. Gunakan <b>Publishable key</b> (<code>sb_publishable_…</code>) dari Settings → API Keys — <b>bukan</b> secret key (<code>sb_secret_…</code>)</li>
-        <li>Isi <b>Passphrase Sinkronisasi</b> di panel atas → <b>Simpan &amp; Aktifkan Sinkronisasi</b> → di perangkat lain: buka aplikasi → halaman ini → isi URL + key + <b>passphrase yang sama</b> → data otomatis turun.</li>
+        <li>Buat akun Owner di Authentication lalu isi tabel <code>and_mkt.users</code> + <code>role_memberships</code></li>
       </ol>
       <div class="demo-cred">
         <b>Keamanan (§23 master prompt)</b>
         <div class="small mt8">• Publishable/anon key memang boleh di sisi klien — RLS yang menjaga data.</div>
-        <div class="small">• Data cloud hanya bisa dibaca/ditulis dengan <b>passphrase sinkronisasi</b> (divalidasi server-side, disimpan sebagai hash SHA-256) — gunakan yang panjang (≥16 karakter).</div>
         <div class="small">• <b>JANGAN PERNAH</b> memasukkan secret key / service_role key di aplikasi.</div>
+        <div class="small">• RLS wajib aktif sebelum tabel dipakai (sudah di rls.sql).</div>
       </div>
     </div>
 
@@ -6114,22 +6022,22 @@ App.views.adminIntegrasi = (function(){
       <div class="demo-cred mt8" style="margin-top:10px">
         <b>Keamanan &amp; kejujuran (§12)</b>
         <div class="small mt8">• <b>Server key / secret TIDAK disimpan di aplikasi</b> — hanya petunjuknya. Kunci rahasia disimpan di Edge Function/backend saat produksi.</div>
-        <div class="small">• Webhook pembayaran membutuhkan domain publik + signature verification + idempotency — diimplementasikan pada fase integrasi nyata.</div>
+        <div class="small">• Webhook pembayaran memerlukan domain publik + signature verification + idempotency — diimplementasikan pada fase integrasi nyata.</div>
         <div class="small">• Klaim "gateway aktif" hanya setelah konfigurasi &amp; pengujian aktual selesai.</div>
       </div>`; })()}
     </div>
 
     <div class="panel mt16">
-      <h3 style="font-size:15px;margin-bottom:10px">Data Lokal &amp; Cloud</h3>
+      <h3 style="font-size:15px;margin-bottom:10px">Data Lokal (mode demo)</h3>
       <div class="frow3 small" style="gap:8px">
         <div class="sp-stat"><b>${s.products.length}</b> produk</div>
         <div class="sp-stat"><b>${s.orders.length}</b> pesanan</div>
         <div class="sp-stat"><b>${s.customers.length}</b> pelanggan</div>
         <div class="sp-stat"><b>${s.users.length}</b> akun</div>
-        <div class="sp-stat"><b>${(used / 1024).toFixed(1)} KB</b> ukuran snapshot</div>
-        <div class="sp-stat">Mode data: <b>${App.sync && App.sync.active() ? '☁️ CLOUD' : 'LOKAL'}</b></div>
+        <div class="sp-stat"><b>${(used / 1024).toFixed(1)} KB</b> tersimpan (localStorage)</div>
+        <div class="sp-stat">Mode data: <b>LOKAL</b></div>
       </div>
-      <p class="tiny muted mt8">Snapshot berisi seluruh data toko (tanpa sesi login &amp; keranjang per-perangkat). Bila sinkronisasi aktif, snapshot ini yang otomatis tersimpan ke Supabase dan dibagikan ke semua perangkat.</p>
+      <p class="tiny muted mt8">Mode data aplikasi saat ini masih lokal per-browser (demo). Kredensial di atas digunakan untuk memverifikasi ketersediaan proyek &amp; mengimpor produk secara read-only; sinkronisasi dua arah penuh menjadi fase berikutnya (lihat docs/13-roadmap).</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
         <button class="btn btn-outline btn-sm" onclick="App.adminSettings.backup()">${U.icon('dl')} Ekspor Backup JSON</button>
         <a class="btn btn-ghost btn-sm" href="#/admin/pengaturan">Pengaturan lengkap →</a>
@@ -6197,146 +6105,7 @@ App.views.adminIntegrasi = (function(){
     App.db.state.settings.supabase = sb;
     App.auth.audit('supabase_save', url ? 'Kredensial Supabase disimpan (' + keyType(anonKey) + ')' : 'Kredensial Supabase dikosongkan');
     App.db.save();
-    if (App.sync) App.sync.persistCfg();   /* simpan juga di penyimpanan perangkat (boot cloud) */
     App.ui.toast('Kredensial tersimpan 🔐');
-    App.router.render();
-  }
-
-  /* ============ aksi sinkronisasi cloud (v0.7.5) ============ */
-  function readSyncInputs(){
-    const syncToken = (document.getElementById('sb-sync-token').value || '').trim();
-    const autoSync = !!(document.getElementById('sb-sync-on') && document.getElementById('sb-sync-on').checked);
-    return { syncToken, autoSync };
-  }
-  /* RPC sinkronisasi berhasil = bukti URL+key valid → tandai terhubung */
-  function markConnected(){
-    const sb = st();
-    if (sb.status === 'connected') return;
-    sb.status = 'connected'; sb.lastTested = new Date().toISOString(); sb.testDetail = null;
-    App.db.state.settings.supabase = sb;
-    App.db.save();
-  }
-
-  async function saveSync(){
-    const { syncToken, autoSync } = readSyncInputs();
-    const { url, anonKey } = readInputs();
-    const sb = st();
-    Object.assign(sb, { url: url || sb.url, anonKey: anonKey || sb.anonKey, syncToken, autoSync });
-
-    if (autoSync){
-      if (!/^https:\/\/.+/.test(sb.url || '')) return App.ui.toast('Isi Project URL dulu (panel Koneksi di atas).', 'err');
-      if (!sb.anonKey) return App.ui.toast('Isi Anon/Publishable Key dulu (panel Koneksi di atas).', 'err');
-      if (keyType(sb.anonKey) === 'secret') return App.ui.toast('Itu SECRET key — gunakan Publishable key.', 'err');
-      if ((syncToken || '').length < 8) return App.ui.toast('Passphrase sinkronisasi minimal 8 karakter.', 'err');
-      if (!/^https:\/\/.+/.test(sb.url)) return App.ui.toast('URL proyek tidak valid.', 'err');
-    }
-    App.db.state.settings.supabase = sb;
-    App.auth.audit('sync_config', autoSync
-      ? 'Sinkronisasi cloud diaktifkan (passphrase ' + (syncToken.length) + ' karakter)'
-      : 'Sinkronisasi cloud dinonaktifkan');
-    App.db.save();
-    if (App.sync) App.sync.persistCfg();   /* simpan di penyimpanan perangkat agar boot berikutnya langsung sinkron */
-    if (!autoSync){
-      App.ui.toast('Sinkronisasi otomatis dimatikan — data kembali LOKAL.', 'warn');
-      return App.router.render();
-    }
-
-    /* --- aktivasi pertama perangkat ini: pastikan arah data aman --- */
-    App.ui.toast('Mengaktifkan sinkronisasi cloud…', 'ok');
-    if (!App.db.state._sync){
-      const probe = await App.sync.pullOnce({ meta: true, timeoutMs: 9000 });
-      if (probe.status === 'ok'){
-        return chooseDirection(probe.row);   /* cloud sudah berisi data → pilih arah */
-      }
-      if (probe.status === 'empty'){
-        /* cloud kosong → inisialisasi dari perangkat ini */
-        const r = await App.sync.forcePush();
-        if (r.ok) markConnected();
-        App.ui.toast(r.ok ? '☁️ Cloud diinisialisasi dari data perangkat ini — perangkat lain akan otomatis mengikuti.' : 'Gagal mengirim: ' + (App.sync.getStatus().lastError || 'jaringan'), r.ok ? 'ok' : 'err');
-        return App.router.render();
-      }
-      /* locked / error → biarkan status tampil, sinkronisasi tetap aktif (retry otomatis) */
-      if (probe.status === 'locked') App.ui.toast('Passphrase ditolak — cloud sudah dikunci perangkat lain. Gunakan passphrase yang sama.', 'err');
-      return App.router.render();
-    }
-    /* sudah pernah sinkron: tarik data terbaru lalu selesai */
-    const r = await App.sync.syncNow();
-    if (r.pull === 'adopted') App.ui.toast('🔄 Data diperbarui dari cloud.', 'ok');
-    else if (r.pushed) App.ui.toast('☁️ Perubahan lokal terkirim ke cloud.', 'ok');
-    if (r.pull === 'adopted' || r.pushed || r.pull === 'same') markConnected();
-    App.router.render();
-  }
-
-  /* dialog arah data saat aktivasi pertama (cloud vs lokal) */
-  function chooseDirection(cloudRow){
-    const s = App.db.state;
-    const sameStore = cloudRow && cloudRow.data && cloudRow.data.settings && cloudRow.data.settings.storeName
-      ? cloudRow.data.settings.storeName : '—';
-    App.ui.open('Cloud sudah berisi data',
-      `<p class="small" style="font-size:14.5px">Cloud berisi snapshot <b>rev ${cloudRow.revision}</b>${cloudRow.updated_at ? ' (diperbarui ' + U.dt(cloudRow.updated_at) + ')' : ''} dari <b>${U.esc(cloudRow.device || 'perangkat lain')}</b> — toko <b>${U.esc(sameStore)}</b> dengan ${cloudRow.data && cloudRow.data.products ? cloudRow.data.products.length : '?'} produk.</p>
-       <p class="small muted">Perangkat ini saat ini punya ${s.products.length} produk (lokal). Pilih arah data:</p>`,
-      `<button class="btn btn-primary" id="sc-cloud">⬇️ Gunakan data cloud (timpa lokal)</button>
-       <button class="btn btn-outline" id="sc-local">⬆️ Kirim data perangkat ini (timpa cloud)</button>
-       <button class="btn btn-ghost" id="sc-cancel">Batal</button>`);
-    document.getElementById('sc-cloud').onclick = async () => {
-      App.ui.close();
-      const r = await App.sync.forcePull();
-      if (r.status === 'adopted') markConnected();
-      App.auth.audit('sync_pull', 'Aktivasi: ambil data cloud (rev ' + cloudRow.revision + ') ke perangkat ini');
-      App.ui.toast(r.status === 'adopted' ? '✅ Data cloud dipakai di perangkat ini.' : 'Gagal: ' + (App.sync.getStatus().lastError || r.status), r.status === 'adopted' ? 'ok' : 'err');
-      App.router.render();
-    };
-    document.getElementById('sc-local').onclick = async () => {
-      App.ui.close();
-      const r = await App.sync.forcePush();
-      if (r.ok) markConnected();
-      App.auth.audit('sync_push', 'Aktivasi: kirim data perangkat ini ke cloud (menimpa rev ' + cloudRow.revision + ')');
-      App.ui.toast(r.ok ? '✅ Data perangkat ini dikirim ke cloud.' : 'Gagal: ' + (App.sync.getStatus().lastError || 'jaringan'), r.ok ? 'ok' : 'err');
-      App.router.render();
-    };
-    document.getElementById('sc-cancel').onclick = () => App.ui.close();
-  }
-
-  async function syncNow(){
-    if (!App.sync.ready()) return App.ui.toast('Lengkapi URL, key, dan passphrase sinkronisasi dulu.', 'err');
-    App.ui.toast('Menyinkronkan…', 'ok');
-    const r = await App.sync.syncNow();
-    if (r.pull === 'adopted') App.ui.toast('🔄 Data diperbarui dari cloud.', 'ok');
-    else if (r.pushed) App.ui.toast('☁️ Perubahan lokal terkirim ke cloud.', 'ok');
-    else if (r.pull === 'same') App.ui.toast('✅ Sudah tersinkron (rev ' + App.sync.getStatus().localRev + ').', 'ok');
-    else if (r.pull === 'pending') App.ui.toast('Antre kirim sedang berjalan — coba lagi sejenak.', 'warn');
-    else if (r.pull === 'empty') App.ui.toast('Cloud masih kosong — gunakan "Kirim Data Ini ke Cloud".', 'warn');
-    else App.ui.toast('Sinkronisasi gagal: ' + (App.sync.getStatus().lastError || r.pull), 'err');
-    App.router.render();
-  }
-
-  async function pullOverwrite(){
-    if (!App.sync.ready()) return App.ui.toast('Lengkapi URL, key, dan passphrase sinkronisasi dulu.', 'err');
-    const ok = await App.ui.confirm({ title: 'Tarik data cloud?',
-      message: 'Data perangkat ini akan <b>ditimpa dengan snapshot cloud terbaru</b> (sesi login & keranjang tetap). Lanjutkan?', okLabel: 'Ya, tarik' });
-    if (!ok) return;
-    App.ui.toast('Menarik data cloud…', 'ok');
-    const r = await App.sync.forcePull();
-    if (r.status === 'adopted'){
-      App.auth.audit('sync_pull', 'Tarik data cloud manual (rev ' + (r.row ? r.row.revision : '?') + ')');
-      App.ui.toast('✅ Data cloud diterapkan di perangkat ini.', 'ok');
-    } else if (r.status === 'empty') App.ui.toast('Cloud masih kosong — tidak ada yang ditarik.', 'warn');
-    else if (r.status === 'incompatible') App.ui.toast('Versi snapshot cloud tidak kompatibel.', 'err');
-    else App.ui.toast('Gagal: ' + (App.sync.getStatus().lastError || r.status), 'err');
-    App.router.render();
-  }
-
-  async function pushOverwrite(){
-    if (!App.sync.ready()) return App.ui.toast('Lengkapi URL, key, dan passphrase sinkronisasi dulu.', 'err');
-    const ok = await App.ui.confirm({ title: 'Kirim data ke cloud?',
-      message: 'Snapshot perangkat ini akan <b>menimpa data cloud</b> — perangkat lain akan menerima data ini. Lanjutkan?', danger: true, okLabel: 'Ya, kirim' });
-    if (!ok) return;
-    App.ui.toast('Mengirim data ke cloud…', 'ok');
-    const r = await App.sync.forcePush();
-    if (r.ok){
-      App.auth.audit('sync_push', 'Kirim data ke cloud manual (rev ' + App.sync.getStatus().localRev + ')');
-      App.ui.toast('✅ Data perangkat ini tersimpan di cloud.', 'ok');
-    } else App.ui.toast('Gagal: ' + (App.sync.getStatus().lastError || r.why), 'err');
     App.router.render();
   }
 
@@ -6402,8 +6171,8 @@ App.views.adminIntegrasi = (function(){
     App.router.render();
   }
   return {
-    render(){ return App.admin.layout.shell(content(), 'Integrasi & Sinkronisasi Cloud'); },
-    after(){}, test, save, saveSync, syncNow, pullOverwrite, pushOverwrite, importProducts, saveGw, keyType
+    render(){ return App.admin.layout.shell(content(), 'Integrasi & Payment Gateway'); },
+    after(){}, test, save, importProducts, saveGw, keyType
   };
 })();
 App.adminIntegrasi = App.views.adminIntegrasi;
@@ -7507,40 +7276,56 @@ function U2s(n){ return App.util.rp(n); }
 
 
 // ===== src/js/main.js =====
-/* main.js — boot aplikasi AND-MKT-001
-   v0.7.5: bila sinkronisasi cloud dikonfigurasi, data DITARIK DARI
-   SUPABASE lebih dulu — perangkat baru otomatis mendapat data yang sama
-   (tidak lagi seed demo lokal). App.sync.start() menjalankan push/pull
-   otomatis di latar belakang. */
+/* main.js — boot aplikasi AND-MKT-001 */
 (async function boot(){
   const view = document.getElementById('view');
   const state = App.db.init();
   if (!state){
     view.innerHTML = `<div class="wrap"><div class="empty" style="padding-top:90px">
       <div class="e-ico" style="font-size:52px">🥬</div><h3>Menyiapkan toko…</h3>
-      <p class="muted small">Memuat data lokal / cloud…</p></div></div>`;
-    let cloud = null;
-    if (App.sync.active()){
-      try { cloud = await App.sync.pullFirst(); } catch(e){ console.warn('Pull cloud gagal, fallback seed', e); }
-    }
-    if (cloud){
-      App.db.adoptCloud(cloud);
-      App.sync.restoreCfgToState();     /* bila snapshot cloud tanpa kredensial, pakai punya perangkat */
-    } else {
-      App.db.adopt(await App.seed.run());
-      /* seed demo JANGAN otomatis didorong — cloud mungkin berisi data asli
-         (pull di atas gagal karena jaringan). Bila cloud benar-benar kosong,
-         poll() akan menginisialisasi cloud dari perangkat ini. */
-      if (App.sync.active()){
-        App.sync.restoreCfgToState();   /* bawa kredensial perangkat ke state hasil seed */
-        App.db.clearDirty();
-      }
-    }
+      <p class="muted small">Memuat data demo pertama kali (seed sintetis).</p></div></div>`;
+    const seeded = await App.seed.run();
+    App.db.adopt(seeded);
   }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();
   App.router.start();
-  App.sync.start();
+
+  /* PWA: daftarkan service worker (hanya via http/https — bukan file://) */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    try{ navigator.serviceWorker.register('./sw.js'); }catch(e){ /* abaikan */ }
+  }
+  /* PWA: tangkap prompt instal untuk tombol "Instal Aplikasi" */
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    window.App._installEvt = e;
+    const b = document.getElementById('install-btn');
+    if (b) b.classList.remove('hidden');
+  });
+  window.App.installNow = async function(){
+    const evt = window.App._installEvt;
+    if (evt){
+      evt.prompt();
+      const c = await evt.userChoice;
+      window.App._installEvt = null;
+      const b = document.getElementById('install-btn');
+      if (b) b.classList.add('hidden');
+      if (c && c.outcome === 'accepted') App.ui.toast('Aplikasi terpasang di perangkat ini 📲', 'ok');
+    } else {
+      /* iOS Safari & browser tanpa prompt — panduan manual */
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      App.ui.open('Instal Aplikasi di Perangkat Ini', `
+        <div class="center" style="font-size:44px">📲</div>
+        <p class="small muted mt8" style="text-align:center">${isIOS
+          ? 'Di iPhone/iPad: buka <b>Share</b> (ikon kotak dengan panah ke atas) → pilih <b>"Add to Home Screen"</b> / <b>"Tambahkan ke Layar Utama"</b>.'
+          : 'Buka menu browser (<b>⋮</b>) → pilih <b>"Install app"</b> / <b>"Pasang aplikasi"</b> / <b>"Add to Home Screen"</b>.'}</p>
+        <p class="tiny muted center mt8">Setelah terpasang, aplikasi terbuka seperti aplikasi biasa (layar penuh, ikon sendiri) dan tetap bisa dipakai offline-ringan.</p>`,
+        `<button class="btn btn-primary" onclick="App.ui.close()">Mengerti</button>`);
+    }
+  };
+
+  /* sinkronisasi cloud: tarik bila versi cloud lebih baru (non-blocking) */
+  try{ App.sync.boot(); }catch(e){ console.warn('[sync]', e); }
 })();
 
 

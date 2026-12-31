@@ -6,18 +6,17 @@ Status: **DRAFT — belum dieksekusi pada production** (REQUIRES CONFIGURATION: 
 
 | File | Isi |
 |---|---|
-| **`all-in-one.sql`** ⭐ | **Paling gampang: gabungan schema + RLS + seed + sinkronisasi cloud dalam satu file, urutan sudah benar — tempel sekali di SQL Editor lalu Run** |
+| **`all-in-one.sql`** ⭐ | **Paling gampang: gabungan schema + RLS + seed dalam satu file, urutan sudah benar — tempel sekali di SQL Editor lalu Run** |
 | `schema.sql` | DDL lengkap: 39 tabel + index + constraint + trigger + kerangka RPC `create_order` atomik + tabel state machine `order_transitions` — **idempoten** (aman dijalankan ulang) |
 | `rls.sql` | RLS deny-by-default: katalog publik (tanpa `cost_price`), customer hanya data miliknya, admin per matrix role, vendor isolation, pola tenant isolation — **idempoten** |
 | `seed.sql` | Data sintetis (tenant, branding JSON, kupon, kategori) — hanya dev/staging, **idempoten** (tidak menduplikasi saat diulang) |
-| `sync.sql` | **(v0.7.5) Sinkronisasi cloud antar perangkat**: tabel `app_state` (snapshot jsonb) + `sync_config` (hash passphrase) + RPC `sync_pull`/`sync_push` — proteksi passphrase SHA-256, revisi monotonik. Jalankan ini saja bila schema lama sudah ada |
 
 ## Cara menjalankan (Supabase SQL Editor, proyek DEV)
 
 **Cara cepat — satu tempel:**
 1. Buka Supabase → **SQL Editor** → *New query*
 2. Tempel seluruh isi **`all-in-one.sql`** → klik **Run**
-3. Selesai — schema `and_mkt`, RLS, data demo, dan sinkronisasi cloud siap.
+3. Selesai — schema `and_mkt`, RLS, dan data demo siap.
 
 **Cara bertahap (3 file terpisah):**
 1. `schema.sql` → Run
