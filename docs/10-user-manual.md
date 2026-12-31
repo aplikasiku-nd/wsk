@@ -4,11 +4,12 @@
 Tanpa perlu login kamu sudah bisa melihat katalog dan memesan. Masuk (`#/masuk`) bila ingin riwayat pesanan, wishlist permanen, dan poin loyalti. Akun demo pelanggan: `budi@contoh.id` / `sayur123`.
 
 ## Alur belanja
-1. **Cari produk** — ketik di kolom pencarian atas (mis. "sayur", "beras") atau pilih kategori.
+1. **Cari produk** — ketik di kolom pencarian atas (mis. "sayur", "beras") atau pilih kategori. Kategori bisa tampil dengan **gambar asli** (bila toko mengunggah) atau emoji.
 2. **Buka produk** — tekan kartu produk untuk detail: harga, stok, satuan, tanggal panen, grade, dan produk serupa.
 3. **Masukkan keranjang** — tombol **+ Keranjang**. Di halaman produk atur jumlah lewat stepper (− / +), estimasi harga tampil langsung.
 4. **Keranjang** (`#/keranjang`) — ubah jumlah, tulis catatan khusus per item (mis. "pilih yang segar"), hapus item.
 5. **Kupon** — masukkan kode, mis. `SEGAR10` (10% maks Rp20rb, min. Rp50rb) atau `ONGKIR0` (gratis ongkir, min. Rp30rb). Diskon langsung terlihat di ringkasan.
+5b. **Menu paketan (🎁 Paket Hemat)** — di beranda & bagian atas katalog ada chip paket mis. "🎁 Rp5.000": klik untuk melihat isi paket. Ada dua macam: *sesuai harga* (semua produk serba 5 ribu / di bawah batas) atau *pilihan toko* (produk kurasi khusus yang dipilih sendiri oleh toko — harga boleh macam-macam). Di dalam paket kamu tetap bisa memilih kategori; tekan **✖ Keluar paket** untuk kembali ke katalog biasa.
 6. **Checkout** — isi nama, nomor HP (WA), alamat; pilih **Diantar kurir** (pilih slot waktu) atau **Ambil di toko**; pilih **COD** (bayar saat tiba) atau **Transfer** (nomor rekening tampil setelah pesanan dibuat). Tekan **Buat Pesanan** lalu konfirmasi.
 7. **Sukses** — catat nomor pesanan (format `WSK-YYMMDD-NNN`). Untuk **QRIS**: buka halaman Pelacakan → **📱 Lihat Kode QRIS** → pindai dengan e-wallet/m-banking apa pun (bila toko mengunggah QRIS statisnya, masukkan totalnya sesuai yang tertera), lalu tekan **✅ Saya Sudah Bayar**. Untuk **transfer**: transfer ke rekening yang tertera di halaman pelacakan, lalu tekan tombol yang sama — admin akan memverifikasi dan pesananmu langsung diproses.
 8. **Kirim bukti lewat WhatsApp** — setelah bayar (QRIS/transfer), kamu juga bisa menekan **💬 Kirim Bukti via WA**: chat WhatsApp toko terbuka dengan pesan yang sudah terisi (nomor pesanan, total, metode) — tinggal **lampirkan screenshot bukti pembayaran** di chat itu. Bisa keduanya: tekan "Saya Sudah Bayar" di aplikasi *dan* kirim buktinya via WA.

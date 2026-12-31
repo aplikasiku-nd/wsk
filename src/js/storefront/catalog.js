@@ -8,8 +8,18 @@ App.views.catalog = (function(){
     const bundles = allBundles.filter(b => b.active);
     const curBundle = bundle ? allBundles.find(b => b.id === bundle && b.active) : null;
     let list = s.products.filter(p => p.active);
-    if (curBundle) list = list.filter(p => (p.promoPrice || p.price) <= curBundle.maxPrice);
-    else if (cat) list = list.filter(p => p.categoryId === cat);
+    /* paket: mode 'custom' = isi pilihan manual (v0.9.2); mode 'auto' = rentang harga.
+       lalu kategori DIGABUNG (bukan saling meniadakan) */
+    if (curBundle){
+      if (curBundle.mode === 'custom'){
+        const ids = curBundle.productIds || [];
+        list = list.filter(p => ids.includes(p.id));
+      } else {
+        const min = curBundle.minPrice || 0;
+        list = list.filter(p => { const pr = p.promoPrice || p.price; return pr >= min && pr <= curBundle.maxPrice; });
+      }
+    }
+    if (cat) list = list.filter(p => p.categoryId === cat);
     if (q){ const needle = q.toLowerCase();
       list = list.filter(p => (p.name + ' ' + (p.description || '')).toLowerCase().includes(needle)); }
     const sales = Object.fromEntries(s.products.map(p => [p.id, p.sold || 0]));
@@ -24,24 +34,34 @@ App.views.catalog = (function(){
     const useSort = r.params.sort || (curBundle ? 'murah' : 'baru');
     list.sort(sorters[useSort] || sorters.baru);
     const activeCat = s.categories.find(c => c.id === cat);
+    const bp = curBundle ? 'bundle=' + curBundle.id + '&' : '';   /* pertahankan paket saat pilih kategori */
+    const priceDesc = curBundle
+      ? (curBundle.mode === 'custom'
+          ? `Isi paket <b>pilihan toko</b> — produk kurasi khusus, harga boleh macam-macam \u{1F381}`
+          : (curBundle.minPrice && curBundle.minPrice > 0
+              ? (curBundle.minPrice === curBundle.maxPrice
+                  ? `Produk berharga <b>tepat ${U.rp(curBundle.maxPrice)}</b> (serba ${U.rp(curBundle.maxPrice)}) \u{1F381}`
+                  : `Produk berharga <b>${U.rp(curBundle.minPrice)} – ${U.rp(curBundle.maxPrice)}</b> \u{1F381}`)
+              : `Semua produk berharga <b>hingga ${U.rp(curBundle.maxPrice)}</b> — boleh campur \u{1F381}`))
+      : null;
     return `
     <div class="wrap">
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span>
-        <span>${curBundle ? U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Semua Produk'}</span>
+        ${curBundle ? `<a href="#/katalog?bundle=${curBundle.id}">${U.esc(curBundle.label)}</a>` : ''}
+        ${activeCat ? `${curBundle ? '<span class="sep">›</span>' : ''}<span>${U.esc(activeCat.name)}</span>` : ''}
+        ${!curBundle && !activeCat ? '<span>Semua Produk</span>' : ''}
         ${q ? `<span class="sep">›</span><span>"${U.esc(q)}"</span>` : ''}</div>
-      <h1 style="font-size:22px;margin-bottom:4px">${curBundle ? curBundle.emoji + ' ' + U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}</h1>
-      <p class="muted small mb8">${curBundle
-        ? `Semua produk berharga hingga <b>${U.rp(curBundle.maxPrice)}</b> — pilih sesukamu, boleh campur \u{1F381}`
-        : `Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}`}</p>
+      <h1 style="font-size:22px;margin-bottom:4px">${curBundle ? curBundle.emoji + ' ' + U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}${curBundle && activeCat ? ` <span class="muted" style="font-size:15px">· ${U.esc(activeCat.name)}</span>` : ''}</h1>
+      <p class="muted small mb8">${priceDesc || `Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}`}</p>
       ${bundles.length ? `<div class="cat-scroll" style="margin-bottom:6px">
         ${bundles.map(b => `<button class="chip ${curBundle && bundle === b.id ? 'active' : ''}" onclick="App.router.go('/katalog?bundle=${b.id}')">
           <span class="cico">${b.emoji}</span>${U.esc(b.label.replace(/^Paket\s*/, ''))}</button>`).join('')}
         ${curBundle ? `<button class="chip" onclick="App.router.go('/katalog')">\u2716 Keluar paket</button>` : ''}
       </div>` : ''}
       <div class="cat-scroll">
-        <button class="chip ${!cat && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog')">\u{1F6D2} Semua</button>
-        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog?cat=${c.id}')">
-          <span class="cico">${c.emoji}</span>${U.esc(c.name)}</button>`).join('')}
+        <button class="chip ${!cat ? 'active' : ''}" onclick="App.router.go('/katalog${curBundle ? '?bundle=' + curBundle.id : ''}')">\u{1F6D2} Semua${curBundle ? ' (paket)' : ''}</button>
+        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id ? 'active' : ''}" onclick="App.router.go('/katalog?${bp}cat=${c.id}')">
+          <span class="cico">${U.catArt(c)}</span>${U.esc(c.name)}</button>`).join('')}
       </div>
       <div class="cat-toolbar">
         <span class="result-info" style="flex:1">${list.length} produk ditemukan</span>

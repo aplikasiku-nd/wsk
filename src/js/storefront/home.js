@@ -12,7 +12,9 @@ App.views.home = (function(){
     const best = [...prods].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 10);
     const cats = s.categories;
     const bundles = (s.settings.priceBundles || []).filter(b => b.active)
-      .map(b => ({ ...b, n: prods.filter(p => (p.promoPrice || p.price) <= b.maxPrice).length }))
+      .map(b => ({ ...b, n: b.mode === 'custom'
+        ? prods.filter(p => (b.productIds || []).includes(p.id)).length
+        : prods.filter(p => { const pr = p.promoPrice || p.price; return pr >= (b.minPrice || 0) && pr <= b.maxPrice; }).length }))
       .filter(b => b.n > 0);
     const heroBadge = w.heroBadge || ('Gratis ongkir belanja ' + U.rp(st.delivery.freeOngkirMin));
     return `
@@ -32,7 +34,7 @@ App.views.home = (function(){
         <div class="sec-head"><h2>Kategori</h2><a class="link-all" href="#/katalog">Semua produk →</a></div>
         <div class="cat-scroll">
           ${cats.map((c, i) => `<div class="cat-card" onclick="App.router.go('/katalog?cat=${c.id}')">
-            <div class="cc cgrad-${i + 1}">${c.emoji}</div><div class="cn">${U.esc(c.name)}</div></div>`).join('')}
+            <div class="cc cgrad-${i + 1}">${U.catArt(c)}</div><div class="cn">${U.esc(c.name)}</div></div>`).join('')}
         </div>
       </section>
 

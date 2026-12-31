@@ -41,7 +41,8 @@ KPI nilai persediaan; **Stok Masuk** (pembelian supplier/retur/opname) dan **Sto
 Tabel dengan segmen (Loyal ≥3 pesanan, Repeat, Baru), total belanja, poin; **modal Riwayat** per pelanggan (info, KPI pesanan/belanja/AOV, pesanan terakhir, seluruh riwayat); ekspor CSV. **CRUD lengkap (v0.7.0)**: **Tambah** pelanggan (nama/HP/email/alamat/poin — HP harus unik), **Edit**, dan **Hapus** — pelanggan yang sudah punya riwayat pesanan tidak dapat dihapus (data transaksi harus tetap utuh).
 
 ## Promosi
-**Paket Serba Harga (v0.9.0)** — menu paketan toko: tambah/edit/hapus paket (mis. “Paket Rp5.000” dengan batas harga Rp5.000). Saat diklik pelanggan di beranda/katalog, tampil semua produk ≤ batas tersebut; atur sesuai kondisi kapan pun.
+**Paket Serba Harga (v0.9.0)** — menu paketan toko: tambah/edit/hapus paket (mis. “Paket Rp5.000” dengan batas harga Rp5.000). Saat diklik pelanggan di beranda/katalog, tampil semua produk sesuai batas; atur sesuai kondisi kapan pun.
+**Jenis isi paket (v0.9.2)**: (1) **Sesuai harga** — otomatis: Tepat (serba 5 ribu: hanya yang pas Rp5.000) / Hingga (≤) / Rentang; atau (2) **Pilihan manual** — kurasi sendiri isi paket: centang produk macam-macam dari daftar (ada pencarian, harga bebas — tidak terbatas batas harga), "Pilih semua yang tampil"/"Kosongkan pilihan", minimal 1 produk. Bisa ganti jenis kapan pun tanpa kehilangan data; tabel menampilkan badge jenis isi (🧺 Pilihan manual / Tepat / Hingga / Rentang).
 
 Kelola kupon dengan **CRUD penuh (v0.7.0)**: **Tambah** & **Edit** lewat modal (kode 4–12 karakter, tipe persen/gratis ongkir, nilai, maks diskon, min. belanja, status aktif), **aktifkan/matikan**, dan **Hapus** (kupon yang sudah terpakai tetap tersimpan di riwayat pesanan). Ringkasan produk flash/promo aktif — lengkap dengan gambar produk bila diunggah.
 
@@ -64,6 +65,7 @@ Tambah pengelola (nama/email/HP/role/sandi), edit, **nonaktifkan** (login ditola
 
 ## Kelola Kategori & Ubah Cepat (Produk)
 - **📂 Kelola Kategori**: tambah/edit/rename kategori (nama + emoji); hapus hanya bila kosong dari produk.
+- **Gambar kategori (v0.9.2)**: di form kategori ada **Unggah Gambar** (PNG/JPG/WebP/GIF/SVG, maks 5 MB, otomatis diperkecil) — gambar asli menggantikan emoji di kartu kategori beranda & chip katalog; emoji tetap jadi fallback bila gambar dihapus. Kategori bergambar diberi badge 🖼️ di daftar.
 - **⚡ Ubah Cepat**: ubah stok, harga jual, dan promo sekaligus — perubahan stok otomatis tercatat sebagai mutasi penyesuaian.
 
 ## Manajemen Website (owner/admin)

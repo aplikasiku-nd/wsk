@@ -9,10 +9,25 @@
     const seeded = await App.seed.run();
     App.db.adopt(seeded);
   }
-  /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja */
+  /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
+     pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed
+     pertama diberi minPrice = maxPrice, sisanya mode "hingga";
+     pra-v0.9.2: paket diberi mode isi ('auto' harga | 'custom' pilihan manual)
+     + productIds kosong (kategori tanpa imageUrl tetap aman — fallback emoji) */
   if (App.db.state.settings && !App.db.state.settings.priceBundles){
     App.db.state.settings.priceBundles = structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES);
     App.db.save();
+  } else if (App.db.state.settings && Array.isArray(App.db.state.settings.priceBundles)){
+    let changed = false;
+    for (const b of App.db.state.settings.priceBundles){
+      if (b.minPrice === undefined){
+        b.minPrice = (b.id === 'pb1') ? b.maxPrice : 0;
+        changed = true;
+      }
+      if (b.mode === undefined){ b.mode = 'auto'; changed = true; }
+      if (!Array.isArray(b.productIds)){ b.productIds = []; changed = true; }
+    }
+    if (changed) App.db.save();
   }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();

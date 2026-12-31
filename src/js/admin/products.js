@@ -7,6 +7,7 @@ App.views.adminProducts = (function(){
   const PER = 10;
   let catMode = 'list', catEditId = null;
   let pendingImage = null;   /* data URL gambar produk pada form aktif */
+  let pendingCatImage = null; /* data URL gambar kategori pada form kategori aktif */
 
   function content(){
     const s = App.db.state;
@@ -42,7 +43,7 @@ App.views.adminProducts = (function(){
         return `<tr style="${p.active ? '' : 'opacity:.5'}">
         <td>${U.thumb(p)} <b>${U.esc(p.name)}</b><br><span class="tiny muted">per ${U.esc(p.unit)} • ${p.vendor ? U.esc(p.vendor) : ''}</span></td>
         <td class="tiny">${U.esc(p.sku)}</td>
-        <td class="small">${c ? c.emoji + ' ' + U.esc(c.name) : '—'}</td>
+        <td class="small">${c ? `<span class="pthumb cat-th">${U.catArt(c)}</span> ` + U.esc(c.name) : '—'}</td>
         <td class="num small">${U.rp(p.costPrice)}</td>
         <td class="num"><b>${U.rp(p.price)}</b></td>
         <td class="num">${p.promoPrice ? '<b style="color:var(--ok)">' + U.rp(p.promoPrice) + '</b>' : '—'}</td>
@@ -261,7 +262,7 @@ App.views.adminProducts = (function(){
         </div>
       </div>
       <div class="pd-specs" style="margin-top:4px">
-        <div class="sp"><div class="l">Kategori</div><div class="v">${c ? c.emoji + ' ' + U.esc(c.name) : '—'}</div></div>
+        <div class="sp"><div class="l">Kategori</div><div class="v">${c ? `<span class="pthumb cat-th">${U.catArt(c)}</span> ` + U.esc(c.name) : '—'}</div></div>
         <div class="sp"><div class="l">Vendor</div><div class="v">${p.vendor ? U.esc(p.vendor) : '—'}</div></div>
         <div class="sp"><div class="l">Stok</div><div class="v">${p.stock} ${U.esc(p.unit)} (min ${p.minStock})</div></div>
         <div class="sp"><div class="l">Kelipatan pesan</div><div class="v">${p.step} ${U.esc(p.unit)}</div></div>
@@ -287,13 +288,17 @@ App.views.adminProducts = (function(){
     if (usedInOrders)
       return App.ui.toast('Produk sudah memiliki riwayat pesanan — nonaktifkan saja (⏸) agar riwayat transaksi tetap utuh.', 'err');
     const affectedPkgs = s.packages.filter(pk => (pk.items || []).some(it => it.productId === p.id));
+    const affectedBundles = (s.settings.priceBundles || []).filter(b => (b.productIds || []).includes(p.id));
     const ok = await App.ui.confirm({ title: 'Hapus produk?', danger: true,
-      message: `Produk <b>${U.esc(p.name)}</b> akan dihapus permanen beserta gambarnya.${affectedPkgs.length ? `<br><br>⚠️ Produk ini dipakai ${affectedPkgs.length} paket langganan (${affectedPkgs.map(x => U.esc(x.name)).join(', ')}) — produk akan dikeluarkan dari paket tersebut.` : ''}`,
+      message: `Produk <b>${U.esc(p.name)}</b> akan dihapus permanen beserta gambarnya.${affectedPkgs.length ? `<br><br>⚠️ Produk ini dipakai ${affectedPkgs.length} paket langganan (${affectedPkgs.map(x => U.esc(x.name)).join(', ')}) — produk akan dikeluarkan dari paket tersebut.` : ''}${affectedBundles.length ? `<br><br>⚠️ Produk ini adalah isi ${affectedBundles.length} paket serba harga (${affectedBundles.map(x => U.esc(x.label)).join(', ')}) — produk akan dikeluarkan dari paket tersebut.` : ''}`,
       okLabel: 'Ya, hapus' });
     if (!ok) return;
     s.products = s.products.filter(x => x.id !== p.id);
     for (const pk of s.packages){
       if (pk.items) pk.items = pk.items.filter(it => it.productId !== p.id);
+    }
+    for (const b of (s.settings.priceBundles || [])){
+      if (Array.isArray(b.productIds)) b.productIds = b.productIds.filter(x => x !== p.id);
     }
     for (const k of Object.keys(s.wishlist)) s.wishlist[k] = (s.wishlist[k] || []).filter(x => x !== p.id);
     for (const k of Object.keys(s.carts)){
@@ -346,20 +351,39 @@ App.views.adminProducts = (function(){
     App.router.render();
   }
 
-  /* ---------- kelola kategori (CRUD) ---------- */
+  /* ---------- kelola kategori (CRUD + gambar kategori v0.9.2) ---------- */
   function catModal(){ catMode = 'list'; catEditId = null; renderCatModal(); }
+  function catImgPreviewHtml(){
+    return pendingCatImage
+      ? `<img src="${pendingCatImage}" alt="pratinjau gambar kategori">`
+      : `<span class="tiny muted">Belum ada gambar —<br>fallback emoji ikon</span>`;
+  }
   function renderCatModal(){
     const s = App.db.state;
     if (catMode === 'form'){
       const c = catEditId ? s.categories.find(x => x.id === catEditId) : null;
+      pendingCatImage = c ? (c.imageUrl || null) : null;
       return App.ui.open(catEditId ? 'Edit Kategori' : 'Kategori Baru', `
         <div class="frow">
           <div class="field"><label>Nama kategori <span class="req">*</span></label><input class="input" id="ct-name" value="${c ? U.esc(c.name) : ''}" placeholder="mis. Produk Beku"></div>
-          <div class="field"><label>Emoji</label>
+          <div class="field"><label>Emoji (fallback bila tanpa gambar)</label>
             <div class="emoji-pick-row">
               <input class="input" id="ct-emoji" value="${c ? U.esc(c.emoji) : '🛒'}" maxlength="4">
               <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('ct-emoji')">😊 Pilih</button>
             </div></div>
+        </div>
+        <div class="field">
+          <label>Gambar kategori (v0.9.2) — tampil di beranda &amp; chip katalog pengganti emoji</label>
+          <div class="img-up">
+            <div class="img-prev" id="ct-img-prev">${catImgPreviewHtml()}</div>
+            <div>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer">${U.icon('up')} Unggah Gambar
+                <input type="file" id="ct-img" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" class="hidden" onchange="App.adminProducts.pickCatImage(this)"></label>
+              <div class="mt8" id="ct-img-clearwrap" style="${pendingCatImage ? '' : 'display:none'}">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="App.adminProducts.clearCatImage()">Hapus Gambar</button></div>
+              <div class="hint">PNG/JPG/WebP/GIF/SVG, maks 5 MB — otomatis diperkecil. Bila tanpa gambar, kategori tampil dengan emoji.</div>
+            </div>
+          </div>
         </div>
         <p class="tiny muted">Slug dibuat otomatis dari nama. Produk dapat dipindahkan kategorinya lewat form edit produk.</p>`,
         `<button class="btn btn-ghost" onclick="App.adminProducts.catModal()">← Kembali</button>
@@ -370,15 +394,38 @@ App.views.adminProducts = (function(){
         <thead><tr><th>Kategori</th><th class="num">Produk</th><th>Aksi</th></tr></thead>
         <tbody>${s.categories.map(c => {
           const n = s.products.filter(p => p.categoryId === c.id).length;
-          return `<tr><td>${c.emoji} ${U.esc(c.name)}</td><td class="num">${n}</td>
+          return `<tr><td><span class="pthumb cat-th">${U.catArt(c)}</span> ${U.esc(c.name)}${c.imageUrl ? ' <span class="badge b-brand">🖼️</span>' : ''}</td><td class="num">${n}</td>
           <td><div style="display:flex;gap:5px">
             <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminProducts.catForm('${c.id}')">${U.icon('edit')}</button>
             <button class="btn btn-ghost btn-sm" ${n ? 'disabled title="Pindahkan produk dari kategori ini dulu"' : 'title="Hapus"'} onclick="App.adminProducts.catDelete('${c.id}')">${U.icon('trash')}</button>
           </div></td></tr>`; }).join('')}
         </tbody></table></div>
       <button class="btn btn-outline btn-sm" onclick="App.adminProducts.catForm()">+ Tambah Kategori</button>
-      <p class="tiny muted mt8">Kategori yang masih memiliki produk tidak dapat dihapus — pindahkan produk lewat form produk terlebih dahulu.</p>`,
+      <p class="tiny muted mt8">Kategori yang masih memiliki produk tidak dapat dihapus — pindahkan produk lewat form produk terlebih dahulu. Unggah gambar kategori lewat tombol Edit (pengganti emoji).</p>`,
       `<button class="btn btn-primary" onclick="App.ui.close()">Selesai</button>`);
+  }
+  /* upload gambar kategori (v0.9.2) — alur sama seperti gambar produk */
+  async function pickCatImage(input){
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const res = await U.readImageFile(file, { maxDim: 600, quality: .82 });
+    if (!res.ok){ input.value = ''; return App.ui.toast(res.msg, 'err'); }
+    pendingCatImage = res.dataUrl;
+    const prev = document.getElementById('ct-img-prev');
+    if (prev) prev.innerHTML = catImgPreviewHtml();
+    const clr = document.getElementById('ct-img-clearwrap');
+    if (clr) clr.style.display = '';
+    App.ui.toast('Gambar kategori siap disimpan 🖼️');
+  }
+  function clearCatImage(){
+    pendingCatImage = null;
+    const prev = document.getElementById('ct-img-prev');
+    if (prev) prev.innerHTML = catImgPreviewHtml();
+    const clr = document.getElementById('ct-img-clearwrap');
+    if (clr) clr.style.display = 'none';
+    const f = document.getElementById('ct-img');
+    if (f) f.value = '';
+    App.ui.toast('Gambar dihapus — kategori akan memakai emoji.', 'warn');
   }
   function catForm(id){ catMode = 'form'; catEditId = id || null; renderCatModal(); }
   function catSave(){
@@ -390,12 +437,12 @@ App.views.adminProducts = (function(){
     if (catEditId){
       const c = s.categories.find(x => x.id === catEditId);
       if (s.categories.some(x => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())) return App.ui.toast('Nama kategori sudah ada.', 'err');
-      c.name = name; c.emoji = emoji; c.slug = slug;
-      App.auth.audit('category_update', 'Kategori diperbarui: ' + name);
+      c.name = name; c.emoji = emoji; c.slug = slug; c.imageUrl = pendingCatImage;
+      App.auth.audit('category_update', 'Kategori diperbarui: ' + name + (pendingCatImage ? ' (dengan gambar)' : ''));
     } else {
       if (s.categories.some(x => x.name.toLowerCase() === name.toLowerCase())) return App.ui.toast('Nama kategori sudah ada.', 'err');
-      s.categories.push({ id: U.uid(), name, emoji, slug });
-      App.auth.audit('category_create', 'Kategori baru: ' + name);
+      s.categories.push({ id: U.uid(), name, emoji, slug, imageUrl: pendingCatImage });
+      App.auth.audit('category_create', 'Kategori baru: ' + name + (pendingCatImage ? ' (dengan gambar)' : ''));
     }
     App.db.save();
     App.ui.toast('Kategori disimpan ✅');
@@ -440,6 +487,7 @@ App.views.adminProducts = (function(){
     form, save, toggle, quickEdit, doQuickEdit,
     pickImage, clearImage, detail, del,
     catModal, catForm, catSave, catDelete,
+    pickCatImage, clearCatImage,
     exportCsv
   };
 })();

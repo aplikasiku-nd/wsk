@@ -87,6 +87,12 @@ App.util = (function(){
   }
   /* thumbnail produk: gambar bila ada, jatuh ke emoji — dipakai tabel/list admin */
   const thumb = (p, size) => `<span class="pthumb"${size ? ` style="width:${size}px;height:${size}px"` : ''}>${p && p.imageUrl ? `<img src="${p.imageUrl}" alt="${esc(p.name || '')}">` : esc(p ? p.emoji : '🛒')}</span>`;
+  /* ikon KATEGORI: gambar upload bila ada, jatuh ke emoji (v0.9.2) —
+     dipakai chip katalog, kartu kategori beranda, dan list admin.
+     Ukuran bentuk diatur CSS per konteks (.cico img, .cc img, .pthumb img). */
+  const catArt = (c, imgCls='') => (c && c.imageUrl)
+    ? `<img class="${imgCls}" src="${c.imageUrl}" alt="${esc(c.name || '')}" loading="lazy">`
+    : esc(c ? (c.emoji || '🛒') : '🛒');
 
   const waLink = (phone, text) => `https://wa.me/${String(phone).replace(/[^0-9]/g,'')}?text=${encodeURIComponent(text)}`;
 
@@ -116,5 +122,5 @@ App.util = (function(){
   const waIcon = () => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0a12 12 0 0 0-10.3 18.1L0 24l6-1.6A12 12 0 1 0 12 0zm0 2.2a9.8 9.8 0 0 1 0 19.6 9.8 9.8 0 0 1-5-1.4l-.3-.2-3 .8.8-2.9-.2-.3A9.8 9.8 0 0 1 12 2.2zM8.6 6.4c-.2 0-.5 0-.7.3-.2.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.9 4.5 3.9 2.2.9 2.7.7 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.2-.2-.5-.3l-1.7-.8c-.2-.1-.4-.1-.5.1l-.8 1c-.1.1-.3.2-.5.1-.7-.3-1.4-.6-2-1.1a7.7 7.7 0 0 1-1.4-1.7c-.1-.3 0-.4.1-.5l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5L9.9 6.9c-.2-.4-.4-.5-.6-.5h-.7z"/></svg>`;
 
   return {$, $$, esc, uid, rp, rpPlain, dt, dtDate, dtShort, dtTime, daysAgo, daysAhead, dkey, dayLabel, sha256, mix,
-    downloadFile, toCsv, debounce, waLink, icon, waIcon, readImageFile, thumb};
+    downloadFile, toCsv, debounce, waLink, icon, waIcon, readImageFile, thumb, catArt};
 })();

@@ -1,7 +1,7 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.9.0-alpha.1',
+  VERSION: 'v0.9.2-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -37,13 +37,20 @@ App.cfg = {
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
   ],
 
-  /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil semua
-     produk berharga ≤ maks tsb (mis. Paket Rp5.000 = serba 5 ribu).
+  /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil produk
+     sesuai MODE isi paket:
+     - mode 'auto' (rentang harga, minPrice..maxPrice):
+         minPrice = maxPrice → "serba tepat" (mis. serba 5 ribu);
+         minPrice kosong/0  → "hingga" (semua di bawah batas);
+         minPrice < maxPrice → rentang khusus.
+     - mode 'custom' (v0.9.2): isi paket dipilih MANUAL oleh Owner
+       (productIds) — produk macam-macam, boleh beda harga, sesuai
+       yang dipaketkan (kurasi), tidak terikat batas harga.
      Owner dapat menambah/mengubah/menghapus di menu Promosi. */
   DEFAULT_PRICE_BUNDLES: [
-    { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', maxPrice: 5000,  active: true },
-    { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', maxPrice: 10000, active: true },
-    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', maxPrice: 25000, active: true }
+    { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', mode: 'auto', productIds: [], minPrice: 5000,  maxPrice: 5000,  active: true },
+    { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 10000, active: true },
+    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 25000, active: true }
   ],
 
   /* Default branding — "Warung Sayur Kita" HANYALAH seed, dapat diganti di

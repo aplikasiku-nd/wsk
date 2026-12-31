@@ -2,7 +2,7 @@
 
 **Universal Marketplace & E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
 
-![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.7.2--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-170%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
+![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.9.2--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-196%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-36%20PASS-brightgreen)
 
 > Dibangun sebagai *Universal Marketplace Engine*: satu fondasi kode yang dapat **di-rebrand** menjadi 11+ jenis usaha (Warung Sembako Kita, Grosir Kita, Frozen Food Kita, dll.) tanpa membangun ulang — lihat [docs/07-reuse.md](docs/07-reuse.md).
 
@@ -57,7 +57,7 @@ Checkout sebagai **tamu** juga didukung (dapat dimatikan di Pengaturan → Bisni
 ## ✨ Fitur
 
 ### 🛒 Storefront pelanggan (mobile-first)
-Katalog 65 produk • pencarian • filter kategori • **menu paketan serba harga (mis. Paket Rp5.000)** • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • **PWA bisa diinstal** • **foto produk nyata** (bila Owner mengunggah) • **emoji picker 138 pilihan** di form admin • **SOLD OUT saat stok habis — tidak bisa dipesan**
+Katalog 65 produk • pencarian • filter kategori • **menu paketan serba harga (sesuai harga ATAU isi kurasi pilihan manual)** • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • **PWA bisa diinstal** • **foto produk & gambar kategori nyata** (bila Owner mengunggah) • **emoji picker 138 pilihan** di form admin • **SOLD OUT saat stok habis — tidak bisa dipesan**
 
 ### 🏢 Dashboard pengelola
 | Modul | Sorotan |
@@ -65,10 +65,10 @@ Katalog 65 produk • pencarian • filter kategori • **menu paketan serba har
 | Dashboard | KPI nyata (penjualan, GMV, AOV, laba kotor, margin), grafik 7 hari, peringatan stok & kedaluwarsa |
 | Pesanan | Filter, detail, transisi status tervalidasi (state machine), invoice cetak, CSV |
 | **Kasir POS** | Penjualan tunai + kembalian + struk, stok terintegrasi anti-overselling |
-| Produk | CRUD penuh (tambah/**lihat detail**/edit/**hapus**), **upload gambar produk** (otomatis diperkecil), **ubah cepat stok/harga (⚡)**, **kelola kategori (CRUD)** |
+| Produk | CRUD penuh (tambah/**lihat detail**/edit/**hapus**), **upload gambar produk** (otomatis diperkecil), **ubah cepat stok/harga (⚡)**, **kelola kategori (CRUD + upload gambar kategori)** |
 | Inventori | Stok masuk/keluar beralasan, mutasi lengkap, peringatan |
 | Pelanggan | **CRUD (tambah/edit/hapus)**, segmen loyal/repeat/baru, **riwayat per pelanggan**, CSV |
-| Promosi | Kupon persen/ongkir (CRUD), flash sale, **Paket Serba Harga (menu paketan)** |
+| Promosi | Kupon persen/ongkir (CRUD), flash sale, **Paket Serba Harga (menu paketan — sesuai harga / pilihan manual)** |
 | Laporan | 4 periode, per hari, terlaris, CSV & cetak |
 | **Manajemen Website** | Hero beranda, fitur unggulan, **pengumuman**, tentang, SEO |
 | Pengelola | CRUD akun, role, reset sandi, **matriks izin** |
@@ -129,4 +129,4 @@ Dikembangkan oleh **Aplikasiku.ND** — [aplikasikund.com](https://aplikasikund.
 MIT — lihat [LICENSE](LICENSE). © 2026 Aplikasiku.ND.
 
 ---
-**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.9.0-alpha.1 • Status DRAFT
+**Identitas**: Kode stabil `AND-MKT-001` • Engine "AND Marketplace Engine" • v0.9.1-alpha.1 • Status DRAFT

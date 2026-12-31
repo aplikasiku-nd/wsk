@@ -385,3 +385,47 @@ Diuji dengan mock endpoint RPC Supabase (sync_save/load/info) + dua sesi browser
 | E-11 | Header mobile: tagline tidak tertutup ikon pencarian (layar <680px) | **PASS** |
 
 **Total kumulatif: 170 skenario browser PASS (159 + 11 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## S. Paket: kategori dalam paket + mode harga — v0.9.1-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| K-01 | Paket 5rb kini mode **Tepat**: hanya Daun Bawang &amp; Sereh (keduanya pas Rp5.000) — produk 2.5rb/3.5rb tidak lagi ikut | **PASS** |
+| K-02 | Beranda: hitungan paket mengikuti mode (2 / 22 / 48) | **PASS** |
+| K-03 | Chip kategori bisa diklik DI DALAM paket: Paket5rb + Buah → 0; + Sayuran → 1 (Daun Bawang); judul &amp; breadcrumb “Paket Rp5.000 · Sayuran” | **PASS** |
+| K-04 | Chip “Semua (paket)” kembali ke seluruh kategori dalam paket; “Keluar paket” tetap ada | **PASS** |
+| K-05 | Paket 10rb (mode Hingga) + kategori Sayuran → 9 produk, semua ≤10rb | **PASS** |
+| K-06 | Form admin: mode Tepat/Hingga/Rentang — min otomatis/disabled/isi manual; validasi (bawah ≤ atas, min ≥100) | **PASS** |
+| K-07 | Buat paket Rentang 4.000–5.000 → 6 produk, semua dalam rentang; hapus kembali bersih | **PASS** |
+| K-08 | Tabel admin menampilkan badge mode (Tepat/Hingga/Rentang) | **PASS** |
+| K-09 | Data lama v0.9.0: self-heal — pb1 → tepat, pb2/pb3 → hingga | **PASS** |
+| K-10 | Inspeksi visual 3 screenshot (admin + 2 storefront) — tanpa defect | **PASS** |
+
+**Total kumulatif: 180 skenario browser PASS (170 + 10 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## T. Paket pilihan manual + gambar kategori — v0.9.2-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| M-01 | Form paket: dropdown “Jenis isi paket” (Sesuai harga / Pilihan manual); pilih manual → blok harga disembunyikan, pemilih produk tampil (dan sebaliknya) | **PASS** |
+| M-02 | Pemilih produk: daftar produk aktif lengkap dengan thumbnail + harga; **cari “telur” → 2 baris** (Telur Ayam Negeri, Telur Bebek 10 Butir) | **PASS** |
+| M-03 | **Pilih semua yang tampil** (hasil cari) → 2 terpilih, label “2 produk dipilih”; **Kosongkan pilihan** → 0 | **PASS** |
+| M-04 | Buat paket manual “Paket Sayur Lengkap” (4 produk: 3.500/3.000/4.000/11.000 — harga bebas) → tersimpan; tabel admin: badge **🧺 Pilihan manual**, “4 kurasi” | **PASS** |
+| M-05 | Katalog pelanggan: chip “🎁 Sayur Lengkap” tampil → klik → **tepat 4 produk kurasi** (harga beda-beda), deskripsi “Isi paket pilihan toko — produk kurasi khusus, harga boleh macam-macam”, tombol Keluar paket | **PASS** |
+| M-06 | Kategori + paket manual digabung: paket + chip Sayuran → 4 produk, judul “Paket Sayur Lengkap · Sayuran” | **PASS** |
+| M-07 | Validasi: simpan manual tanpa nama → “Nama paket minimal 3 karakter.”; nama terisi tanpa produk → “Pilih minimal 1 produk…” — modal tetap terbuka | **PASS** |
+| M-08 | Ganti jenis **manual → harga** (edit Paket Rp5.000): minPrice/maxPrice lama (5000/5000) tersimpan &amp; dipertahankan; **harga → manual**: productIds lama dipertahankan (roundtrip tanpa kehilangan data) | **PASS** |
+| M-09 | Produk nonaktif yang terpilih tetap tampil di pemilih (badge “nonaktif”, bisa dilepas); disembunyikan otomatis dari pelanggan (filter `p.active`) | **PASS** |
+| M-10 | Migrasi data lama: boot dengan state pra-v0.9.2 → paket otomatis diberi `mode:'auto'` + `productIds:[]`; aplikasi berjalan normal | **PASS** |
+| G-01 | Form kategori: **Unggah Gambar** (PNG 200×160) → pratinjau tampil, tombol “Hapus Gambar” muncul; simpan → `imageUrl` (data URL) tersimpan di kategori | **PASS** |
+| G-02 | Beranda: kartu kategori Sayuran tampil **gambar asli** (bukan emoji); kategori lain tetap emoji | **PASS** |
+| G-03 | Katalog: chip kategori Sayuran tampil gambar (elemen `img.cico`); bundle chip tidak terpengaruh | **PASS** |
+| G-04 | Tabel produk &amp; modal detail admin: thumbnail kategori bergambar; list kategori: badge 🖼️ pada kategori bergambar | **PASS** |
+| G-05 | **Hapus Gambar** → pratinjau kembali “fallback emoji”, simpan → `imageUrl = null`, beranda/katalog kembali emoji | **PASS** |
+| G-06 | Tanpa error console selama seluruh alur uji (12 rute dikunjungi) | **PASS** |
+
+**Total kumulatif: 196 skenario browser PASS (180 + 16 baru) + 36 test formula PASS + 6 test QR decode-back PASS.**

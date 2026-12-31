@@ -257,6 +257,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 .cat-card:hover .cc{border-color:var(--brand);transform:translateY(-2px)}
 .cat-card .cn{font-size:11.5px;font-weight:600;margin-top:6px;line-height:1.25}
 .cat-card.active .cc{border-color:var(--brand);background:var(--brand-soft)}
+/* gambar kategori upload (v0.9.2) — pengganti emoji di kartu beranda & chip katalog */
+.cat-card .cc img{width:100%;height:100%;object-fit:cover;border-radius:12px;display:block}
+.chip .cico{display:inline-flex;align-items:center;justify-content:center}
+.chip .cico img{width:18px;height:18px;border-radius:5px;object-fit:cover;display:block}
 
 /* ---------- Product grid & card ---------- */
 .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -485,6 +489,16 @@ body[data-theme="dark"] .announce{background:var(--warn-soft);color:#e8c87a}
   text-align:center;overflow:hidden;flex:none;border:1.5px dashed var(--line);padding:4px}
 .img-up .img-prev img{width:100%;height:100%;object-fit:cover;border-radius:11px;display:block}
 
+/* pemilih produk isi paket — mode pilihan manual (v0.9.2) */
+.bd-pick-list{border:1px solid var(--line);border-radius:12px;max-height:270px;overflow:auto;background:var(--surface)}
+.bd-pick-item{display:flex;align-items:center;gap:9px;padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--line);transition:.12s}
+.bd-pick-item:last-child{border-bottom:none}
+.bd-pick-item:hover{background:var(--surface2)}
+.bd-pick-item.on{background:var(--brand-soft)}
+.bd-pick-item input[type=checkbox]{flex:none;width:16px;height:16px;cursor:pointer}
+.bd-pick-item .bpi-name{flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-pick-item .bpi-price{font-size:12px;font-weight:700;color:var(--muted);flex:none}
+
 /* emoji picker (v0.9.0) */
 .emoji-group{margin-bottom:4px}
 .eg-name{font-size:11.5px;font-weight:800;color:var(--muted);margin:10px 0 6px;text-transform:uppercase;letter-spacing:.5px}
@@ -667,6 +681,12 @@ App.util = (function(){
   }
   /* thumbnail produk: gambar bila ada, jatuh ke emoji — dipakai tabel/list admin */
   const thumb = (p, size) => `<span class="pthumb"${size ? ` style="width:${size}px;height:${size}px"` : ''}>${p && p.imageUrl ? `<img src="${p.imageUrl}" alt="${esc(p.name || '')}">` : esc(p ? p.emoji : '🛒')}</span>`;
+  /* ikon KATEGORI: gambar upload bila ada, jatuh ke emoji (v0.9.2) —
+     dipakai chip katalog, kartu kategori beranda, dan list admin.
+     Ukuran bentuk diatur CSS per konteks (.cico img, .cc img, .pthumb img). */
+  const catArt = (c, imgCls='') => (c && c.imageUrl)
+    ? `<img class="${imgCls}" src="${c.imageUrl}" alt="${esc(c.name || '')}" loading="lazy">`
+    : esc(c ? (c.emoji || '🛒') : '🛒');
 
   const waLink = (phone, text) => `https://wa.me/${String(phone).replace(/[^0-9]/g,'')}?text=${encodeURIComponent(text)}`;
 
@@ -696,7 +716,7 @@ App.util = (function(){
   const waIcon = () => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0a12 12 0 0 0-10.3 18.1L0 24l6-1.6A12 12 0 1 0 12 0zm0 2.2a9.8 9.8 0 0 1 0 19.6 9.8 9.8 0 0 1-5-1.4l-.3-.2-3 .8.8-2.9-.2-.3A9.8 9.8 0 0 1 12 2.2zM8.6 6.4c-.2 0-.5 0-.7.3-.2.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.9 4.5 3.9 2.2.9 2.7.7 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.2-.2-.5-.3l-1.7-.8c-.2-.1-.4-.1-.5.1l-.8 1c-.1.1-.3.2-.5.1-.7-.3-1.4-.6-2-1.1a7.7 7.7 0 0 1-1.4-1.7c-.1-.3 0-.4.1-.5l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5L9.9 6.9c-.2-.4-.4-.5-.6-.5h-.7z"/></svg>`;
 
   return {$, $$, esc, uid, rp, rpPlain, dt, dtDate, dtShort, dtTime, daysAgo, daysAhead, dkey, dayLabel, sha256, mix,
-    downloadFile, toCsv, debounce, waLink, icon, waIcon, readImageFile, thumb};
+    downloadFile, toCsv, debounce, waLink, icon, waIcon, readImageFile, thumb, catArt};
 })();
 
 
@@ -931,7 +951,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.9.0-alpha.1',
+  VERSION: 'v0.9.2-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -967,13 +987,20 @@ App.cfg = {
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
   ],
 
-  /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil semua
-     produk berharga ≤ maks tsb (mis. Paket Rp5.000 = serba 5 ribu).
+  /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil produk
+     sesuai MODE isi paket:
+     - mode 'auto' (rentang harga, minPrice..maxPrice):
+         minPrice = maxPrice → "serba tepat" (mis. serba 5 ribu);
+         minPrice kosong/0  → "hingga" (semua di bawah batas);
+         minPrice < maxPrice → rentang khusus.
+     - mode 'custom' (v0.9.2): isi paket dipilih MANUAL oleh Owner
+       (productIds) — produk macam-macam, boleh beda harga, sesuai
+       yang dipaketkan (kurasi), tidak terikat batas harga.
      Owner dapat menambah/mengubah/menghapus di menu Promosi. */
   DEFAULT_PRICE_BUNDLES: [
-    { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', maxPrice: 5000,  active: true },
-    { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', maxPrice: 10000, active: true },
-    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', maxPrice: 25000, active: true }
+    { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', mode: 'auto', productIds: [], minPrice: 5000,  maxPrice: 5000,  active: true },
+    { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 10000, active: true },
+    { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 25000, active: true }
   ],
 
   /* Default branding — "Warung Sayur Kita" HANYALAH seed, dapat diganti di
@@ -1179,14 +1206,14 @@ App.db = (function(){
 App.seed = (function(){
   const U = App.util, CFG = App.cfg;
   const CATS = [
-    { name: 'Sayuran',       emoji: '🥬', slug: 'sayuran' },
-    { name: 'Buah',          emoji: '🍎', slug: 'buah' },
-    { name: 'Bumbu Dapur',  emoji: '🧄', slug: 'bumbu' },
-    { name: 'Daging & Ikan', emoji: '🥩', slug: 'daging' },
-    { name: 'Telur & Susu', emoji: '🥚', slug: 'telur' },
-    { name: 'Sembako',       emoji: '🍚', slug: 'sembako' },
-    { name: 'Makanan & Minuman', emoji: '🍞', slug: 'makanan' },
-    { name: 'Rumah Tangga',  emoji: '🧼', slug: 'rumah' }
+    { name: 'Sayuran',       emoji: '🥬', slug: 'sayuran', imageUrl: null },
+    { name: 'Buah',          emoji: '🍎', slug: 'buah',    imageUrl: null },
+    { name: 'Bumbu Dapur',  emoji: '🧄', slug: 'bumbu',   imageUrl: null },
+    { name: 'Daging & Ikan', emoji: '🥩', slug: 'daging',  imageUrl: null },
+    { name: 'Telur & Susu', emoji: '🥚', slug: 'telur',   imageUrl: null },
+    { name: 'Sembako',       emoji: '🍚', slug: 'sembako',  imageUrl: null },
+    { name: 'Makanan & Minuman', emoji: '🍞', slug: 'makanan', imageUrl: null },
+    { name: 'Rumah Tangga',  emoji: '🧼', slug: 'rumah',   imageUrl: null }
   ];
   /* [nama, kat, satuan, jual, modal, stok, min, emoji, desc, {p:promoHarga, f:flash, n:baru, b:terlaris, h:panenHariLalu}] */
   const P = [
@@ -2625,7 +2652,9 @@ App.views.home = (function(){
     const best = [...prods].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 10);
     const cats = s.categories;
     const bundles = (s.settings.priceBundles || []).filter(b => b.active)
-      .map(b => ({ ...b, n: prods.filter(p => (p.promoPrice || p.price) <= b.maxPrice).length }))
+      .map(b => ({ ...b, n: b.mode === 'custom'
+        ? prods.filter(p => (b.productIds || []).includes(p.id)).length
+        : prods.filter(p => { const pr = p.promoPrice || p.price; return pr >= (b.minPrice || 0) && pr <= b.maxPrice; }).length }))
       .filter(b => b.n > 0);
     const heroBadge = w.heroBadge || ('Gratis ongkir belanja ' + U.rp(st.delivery.freeOngkirMin));
     return `
@@ -2645,7 +2674,7 @@ App.views.home = (function(){
         <div class="sec-head"><h2>Kategori</h2><a class="link-all" href="#/katalog">Semua produk →</a></div>
         <div class="cat-scroll">
           ${cats.map((c, i) => `<div class="cat-card" onclick="App.router.go('/katalog?cat=${c.id}')">
-            <div class="cc cgrad-${i + 1}">${c.emoji}</div><div class="cn">${U.esc(c.name)}</div></div>`).join('')}
+            <div class="cc cgrad-${i + 1}">${U.catArt(c)}</div><div class="cn">${U.esc(c.name)}</div></div>`).join('')}
         </div>
       </section>
 
@@ -2717,8 +2746,18 @@ App.views.catalog = (function(){
     const bundles = allBundles.filter(b => b.active);
     const curBundle = bundle ? allBundles.find(b => b.id === bundle && b.active) : null;
     let list = s.products.filter(p => p.active);
-    if (curBundle) list = list.filter(p => (p.promoPrice || p.price) <= curBundle.maxPrice);
-    else if (cat) list = list.filter(p => p.categoryId === cat);
+    /* paket: mode 'custom' = isi pilihan manual (v0.9.2); mode 'auto' = rentang harga.
+       lalu kategori DIGABUNG (bukan saling meniadakan) */
+    if (curBundle){
+      if (curBundle.mode === 'custom'){
+        const ids = curBundle.productIds || [];
+        list = list.filter(p => ids.includes(p.id));
+      } else {
+        const min = curBundle.minPrice || 0;
+        list = list.filter(p => { const pr = p.promoPrice || p.price; return pr >= min && pr <= curBundle.maxPrice; });
+      }
+    }
+    if (cat) list = list.filter(p => p.categoryId === cat);
     if (q){ const needle = q.toLowerCase();
       list = list.filter(p => (p.name + ' ' + (p.description || '')).toLowerCase().includes(needle)); }
     const sales = Object.fromEntries(s.products.map(p => [p.id, p.sold || 0]));
@@ -2733,24 +2772,34 @@ App.views.catalog = (function(){
     const useSort = r.params.sort || (curBundle ? 'murah' : 'baru');
     list.sort(sorters[useSort] || sorters.baru);
     const activeCat = s.categories.find(c => c.id === cat);
+    const bp = curBundle ? 'bundle=' + curBundle.id + '&' : '';   /* pertahankan paket saat pilih kategori */
+    const priceDesc = curBundle
+      ? (curBundle.mode === 'custom'
+          ? `Isi paket <b>pilihan toko</b> — produk kurasi khusus, harga boleh macam-macam \u{1F381}`
+          : (curBundle.minPrice && curBundle.minPrice > 0
+              ? (curBundle.minPrice === curBundle.maxPrice
+                  ? `Produk berharga <b>tepat ${U.rp(curBundle.maxPrice)}</b> (serba ${U.rp(curBundle.maxPrice)}) \u{1F381}`
+                  : `Produk berharga <b>${U.rp(curBundle.minPrice)} – ${U.rp(curBundle.maxPrice)}</b> \u{1F381}`)
+              : `Semua produk berharga <b>hingga ${U.rp(curBundle.maxPrice)}</b> — boleh campur \u{1F381}`))
+      : null;
     return `
     <div class="wrap">
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span>
-        <span>${curBundle ? U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Semua Produk'}</span>
+        ${curBundle ? `<a href="#/katalog?bundle=${curBundle.id}">${U.esc(curBundle.label)}</a>` : ''}
+        ${activeCat ? `${curBundle ? '<span class="sep">›</span>' : ''}<span>${U.esc(activeCat.name)}</span>` : ''}
+        ${!curBundle && !activeCat ? '<span>Semua Produk</span>' : ''}
         ${q ? `<span class="sep">›</span><span>"${U.esc(q)}"</span>` : ''}</div>
-      <h1 style="font-size:22px;margin-bottom:4px">${curBundle ? curBundle.emoji + ' ' + U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}</h1>
-      <p class="muted small mb8">${curBundle
-        ? `Semua produk berharga hingga <b>${U.rp(curBundle.maxPrice)}</b> — pilih sesukamu, boleh campur \u{1F381}`
-        : `Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}`}</p>
+      <h1 style="font-size:22px;margin-bottom:4px">${curBundle ? curBundle.emoji + ' ' + U.esc(curBundle.label) : activeCat ? U.esc(activeCat.name) : 'Katalog Produk'}${curBundle && activeCat ? ` <span class="muted" style="font-size:15px">· ${U.esc(activeCat.name)}</span>` : ''}</h1>
+      <p class="muted small mb8">${priceDesc || `Belanja tanpa wajib login — ${U.esc(s.settings.delivery.cutoffNote)}`}</p>
       ${bundles.length ? `<div class="cat-scroll" style="margin-bottom:6px">
         ${bundles.map(b => `<button class="chip ${curBundle && bundle === b.id ? 'active' : ''}" onclick="App.router.go('/katalog?bundle=${b.id}')">
           <span class="cico">${b.emoji}</span>${U.esc(b.label.replace(/^Paket\s*/, ''))}</button>`).join('')}
         ${curBundle ? `<button class="chip" onclick="App.router.go('/katalog')">\u2716 Keluar paket</button>` : ''}
       </div>` : ''}
       <div class="cat-scroll">
-        <button class="chip ${!cat && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog')">\u{1F6D2} Semua</button>
-        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id && !curBundle ? 'active' : ''}" onclick="App.router.go('/katalog?cat=${c.id}')">
-          <span class="cico">${c.emoji}</span>${U.esc(c.name)}</button>`).join('')}
+        <button class="chip ${!cat ? 'active' : ''}" onclick="App.router.go('/katalog${curBundle ? '?bundle=' + curBundle.id : ''}')">\u{1F6D2} Semua${curBundle ? ' (paket)' : ''}</button>
+        ${s.categories.map((c, i) => `<button class="chip ${cat === c.id ? 'active' : ''}" onclick="App.router.go('/katalog?${bp}cat=${c.id}')">
+          <span class="cico">${U.catArt(c)}</span>${U.esc(c.name)}</button>`).join('')}
       </div>
       <div class="cat-toolbar">
         <span class="result-info" style="flex:1">${list.length} produk ditemukan</span>
@@ -4038,6 +4087,7 @@ App.views.adminProducts = (function(){
   const PER = 10;
   let catMode = 'list', catEditId = null;
   let pendingImage = null;   /* data URL gambar produk pada form aktif */
+  let pendingCatImage = null; /* data URL gambar kategori pada form kategori aktif */
 
   function content(){
     const s = App.db.state;
@@ -4073,7 +4123,7 @@ App.views.adminProducts = (function(){
         return `<tr style="${p.active ? '' : 'opacity:.5'}">
         <td>${U.thumb(p)} <b>${U.esc(p.name)}</b><br><span class="tiny muted">per ${U.esc(p.unit)} • ${p.vendor ? U.esc(p.vendor) : ''}</span></td>
         <td class="tiny">${U.esc(p.sku)}</td>
-        <td class="small">${c ? c.emoji + ' ' + U.esc(c.name) : '—'}</td>
+        <td class="small">${c ? `<span class="pthumb cat-th">${U.catArt(c)}</span> ` + U.esc(c.name) : '—'}</td>
         <td class="num small">${U.rp(p.costPrice)}</td>
         <td class="num"><b>${U.rp(p.price)}</b></td>
         <td class="num">${p.promoPrice ? '<b style="color:var(--ok)">' + U.rp(p.promoPrice) + '</b>' : '—'}</td>
@@ -4292,7 +4342,7 @@ App.views.adminProducts = (function(){
         </div>
       </div>
       <div class="pd-specs" style="margin-top:4px">
-        <div class="sp"><div class="l">Kategori</div><div class="v">${c ? c.emoji + ' ' + U.esc(c.name) : '—'}</div></div>
+        <div class="sp"><div class="l">Kategori</div><div class="v">${c ? `<span class="pthumb cat-th">${U.catArt(c)}</span> ` + U.esc(c.name) : '—'}</div></div>
         <div class="sp"><div class="l">Vendor</div><div class="v">${p.vendor ? U.esc(p.vendor) : '—'}</div></div>
         <div class="sp"><div class="l">Stok</div><div class="v">${p.stock} ${U.esc(p.unit)} (min ${p.minStock})</div></div>
         <div class="sp"><div class="l">Kelipatan pesan</div><div class="v">${p.step} ${U.esc(p.unit)}</div></div>
@@ -4318,13 +4368,17 @@ App.views.adminProducts = (function(){
     if (usedInOrders)
       return App.ui.toast('Produk sudah memiliki riwayat pesanan — nonaktifkan saja (⏸) agar riwayat transaksi tetap utuh.', 'err');
     const affectedPkgs = s.packages.filter(pk => (pk.items || []).some(it => it.productId === p.id));
+    const affectedBundles = (s.settings.priceBundles || []).filter(b => (b.productIds || []).includes(p.id));
     const ok = await App.ui.confirm({ title: 'Hapus produk?', danger: true,
-      message: `Produk <b>${U.esc(p.name)}</b> akan dihapus permanen beserta gambarnya.${affectedPkgs.length ? `<br><br>⚠️ Produk ini dipakai ${affectedPkgs.length} paket langganan (${affectedPkgs.map(x => U.esc(x.name)).join(', ')}) — produk akan dikeluarkan dari paket tersebut.` : ''}`,
+      message: `Produk <b>${U.esc(p.name)}</b> akan dihapus permanen beserta gambarnya.${affectedPkgs.length ? `<br><br>⚠️ Produk ini dipakai ${affectedPkgs.length} paket langganan (${affectedPkgs.map(x => U.esc(x.name)).join(', ')}) — produk akan dikeluarkan dari paket tersebut.` : ''}${affectedBundles.length ? `<br><br>⚠️ Produk ini adalah isi ${affectedBundles.length} paket serba harga (${affectedBundles.map(x => U.esc(x.label)).join(', ')}) — produk akan dikeluarkan dari paket tersebut.` : ''}`,
       okLabel: 'Ya, hapus' });
     if (!ok) return;
     s.products = s.products.filter(x => x.id !== p.id);
     for (const pk of s.packages){
       if (pk.items) pk.items = pk.items.filter(it => it.productId !== p.id);
+    }
+    for (const b of (s.settings.priceBundles || [])){
+      if (Array.isArray(b.productIds)) b.productIds = b.productIds.filter(x => x !== p.id);
     }
     for (const k of Object.keys(s.wishlist)) s.wishlist[k] = (s.wishlist[k] || []).filter(x => x !== p.id);
     for (const k of Object.keys(s.carts)){
@@ -4377,20 +4431,39 @@ App.views.adminProducts = (function(){
     App.router.render();
   }
 
-  /* ---------- kelola kategori (CRUD) ---------- */
+  /* ---------- kelola kategori (CRUD + gambar kategori v0.9.2) ---------- */
   function catModal(){ catMode = 'list'; catEditId = null; renderCatModal(); }
+  function catImgPreviewHtml(){
+    return pendingCatImage
+      ? `<img src="${pendingCatImage}" alt="pratinjau gambar kategori">`
+      : `<span class="tiny muted">Belum ada gambar —<br>fallback emoji ikon</span>`;
+  }
   function renderCatModal(){
     const s = App.db.state;
     if (catMode === 'form'){
       const c = catEditId ? s.categories.find(x => x.id === catEditId) : null;
+      pendingCatImage = c ? (c.imageUrl || null) : null;
       return App.ui.open(catEditId ? 'Edit Kategori' : 'Kategori Baru', `
         <div class="frow">
           <div class="field"><label>Nama kategori <span class="req">*</span></label><input class="input" id="ct-name" value="${c ? U.esc(c.name) : ''}" placeholder="mis. Produk Beku"></div>
-          <div class="field"><label>Emoji</label>
+          <div class="field"><label>Emoji (fallback bila tanpa gambar)</label>
             <div class="emoji-pick-row">
               <input class="input" id="ct-emoji" value="${c ? U.esc(c.emoji) : '🛒'}" maxlength="4">
               <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('ct-emoji')">😊 Pilih</button>
             </div></div>
+        </div>
+        <div class="field">
+          <label>Gambar kategori (v0.9.2) — tampil di beranda &amp; chip katalog pengganti emoji</label>
+          <div class="img-up">
+            <div class="img-prev" id="ct-img-prev">${catImgPreviewHtml()}</div>
+            <div>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer">${U.icon('up')} Unggah Gambar
+                <input type="file" id="ct-img" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" class="hidden" onchange="App.adminProducts.pickCatImage(this)"></label>
+              <div class="mt8" id="ct-img-clearwrap" style="${pendingCatImage ? '' : 'display:none'}">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="App.adminProducts.clearCatImage()">Hapus Gambar</button></div>
+              <div class="hint">PNG/JPG/WebP/GIF/SVG, maks 5 MB — otomatis diperkecil. Bila tanpa gambar, kategori tampil dengan emoji.</div>
+            </div>
+          </div>
         </div>
         <p class="tiny muted">Slug dibuat otomatis dari nama. Produk dapat dipindahkan kategorinya lewat form edit produk.</p>`,
         `<button class="btn btn-ghost" onclick="App.adminProducts.catModal()">← Kembali</button>
@@ -4401,15 +4474,38 @@ App.views.adminProducts = (function(){
         <thead><tr><th>Kategori</th><th class="num">Produk</th><th>Aksi</th></tr></thead>
         <tbody>${s.categories.map(c => {
           const n = s.products.filter(p => p.categoryId === c.id).length;
-          return `<tr><td>${c.emoji} ${U.esc(c.name)}</td><td class="num">${n}</td>
+          return `<tr><td><span class="pthumb cat-th">${U.catArt(c)}</span> ${U.esc(c.name)}${c.imageUrl ? ' <span class="badge b-brand">🖼️</span>' : ''}</td><td class="num">${n}</td>
           <td><div style="display:flex;gap:5px">
             <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminProducts.catForm('${c.id}')">${U.icon('edit')}</button>
             <button class="btn btn-ghost btn-sm" ${n ? 'disabled title="Pindahkan produk dari kategori ini dulu"' : 'title="Hapus"'} onclick="App.adminProducts.catDelete('${c.id}')">${U.icon('trash')}</button>
           </div></td></tr>`; }).join('')}
         </tbody></table></div>
       <button class="btn btn-outline btn-sm" onclick="App.adminProducts.catForm()">+ Tambah Kategori</button>
-      <p class="tiny muted mt8">Kategori yang masih memiliki produk tidak dapat dihapus — pindahkan produk lewat form produk terlebih dahulu.</p>`,
+      <p class="tiny muted mt8">Kategori yang masih memiliki produk tidak dapat dihapus — pindahkan produk lewat form produk terlebih dahulu. Unggah gambar kategori lewat tombol Edit (pengganti emoji).</p>`,
       `<button class="btn btn-primary" onclick="App.ui.close()">Selesai</button>`);
+  }
+  /* upload gambar kategori (v0.9.2) — alur sama seperti gambar produk */
+  async function pickCatImage(input){
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const res = await U.readImageFile(file, { maxDim: 600, quality: .82 });
+    if (!res.ok){ input.value = ''; return App.ui.toast(res.msg, 'err'); }
+    pendingCatImage = res.dataUrl;
+    const prev = document.getElementById('ct-img-prev');
+    if (prev) prev.innerHTML = catImgPreviewHtml();
+    const clr = document.getElementById('ct-img-clearwrap');
+    if (clr) clr.style.display = '';
+    App.ui.toast('Gambar kategori siap disimpan 🖼️');
+  }
+  function clearCatImage(){
+    pendingCatImage = null;
+    const prev = document.getElementById('ct-img-prev');
+    if (prev) prev.innerHTML = catImgPreviewHtml();
+    const clr = document.getElementById('ct-img-clearwrap');
+    if (clr) clr.style.display = 'none';
+    const f = document.getElementById('ct-img');
+    if (f) f.value = '';
+    App.ui.toast('Gambar dihapus — kategori akan memakai emoji.', 'warn');
   }
   function catForm(id){ catMode = 'form'; catEditId = id || null; renderCatModal(); }
   function catSave(){
@@ -4421,12 +4517,12 @@ App.views.adminProducts = (function(){
     if (catEditId){
       const c = s.categories.find(x => x.id === catEditId);
       if (s.categories.some(x => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())) return App.ui.toast('Nama kategori sudah ada.', 'err');
-      c.name = name; c.emoji = emoji; c.slug = slug;
-      App.auth.audit('category_update', 'Kategori diperbarui: ' + name);
+      c.name = name; c.emoji = emoji; c.slug = slug; c.imageUrl = pendingCatImage;
+      App.auth.audit('category_update', 'Kategori diperbarui: ' + name + (pendingCatImage ? ' (dengan gambar)' : ''));
     } else {
       if (s.categories.some(x => x.name.toLowerCase() === name.toLowerCase())) return App.ui.toast('Nama kategori sudah ada.', 'err');
-      s.categories.push({ id: U.uid(), name, emoji, slug });
-      App.auth.audit('category_create', 'Kategori baru: ' + name);
+      s.categories.push({ id: U.uid(), name, emoji, slug, imageUrl: pendingCatImage });
+      App.auth.audit('category_create', 'Kategori baru: ' + name + (pendingCatImage ? ' (dengan gambar)' : ''));
     }
     App.db.save();
     App.ui.toast('Kategori disimpan ✅');
@@ -4471,6 +4567,7 @@ App.views.adminProducts = (function(){
     form, save, toggle, quickEdit, doQuickEdit,
     pickImage, clearImage, detail, del,
     catModal, catForm, catSave, catDelete,
+    pickCatImage, clearCatImage,
     exportCsv
   };
 })();
@@ -4788,15 +4885,23 @@ App.views.adminPromotions = (function(){
         <h3 style="font-size:15px">🎁 Paket Serba Harga (menu paketan toko)</h3>
         <button class="btn btn-primary btn-sm" onclick="App.adminPromotions.bundleForm()">${U.icon('plus')} Paket Baru</button>
       </div>
-      <p class="tiny muted mb8">Menu paketan untuk pelanggan — mis. <b>“Paket Rp5.000”</b>: saat diklik, tampil semua produk berharga <b>hingga Rp5.000</b> (serba 5 ribu). Tampil di beranda &amp; katalog sebagai pilihan paket — atur, tambah, matikan kapan pun sesuai kondisi.</p>
+      <p class="tiny muted mb8">Menu paketan untuk pelanggan — mis. <b>“Paket Rp5.000”</b>. <b>Jenis isi paket</b>: <b>Sesuai harga</b> (otomatis — tepat/hingga/rentang) atau <b>Pilihan manual</b> (v0.9.2 — pilih sendiri produk macam-macam yang dipaketkan, harga bebas). Tampil di beranda &amp; katalog; di dalam paket, pelanggan masih bisa memilih kategori. Atur, tambah, matikan kapan pun sesuai kondisi.</p>
       <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Paket</th><th class="num">Maks. Harga</th><th class="num">Produk Cocok</th><th>Status</th><th>Aksi</th></tr></thead>
+        <thead><tr><th>Paket</th><th>Jenis Isi</th><th class="num">Produk</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>${bundleList().map((b, i) => {
-          const n = s.products.filter(p => p.active && (p.promoPrice || p.price) <= b.maxPrice).length;
+          const isCustom = b.mode === 'custom';
+          const min = b.minPrice || 0;
+          const n = isCustom
+            ? s.products.filter(p => p.active !== false && (b.productIds || []).includes(p.id)).length
+            : s.products.filter(p => { const pr = p.promoPrice || p.price; return p.active !== false && pr >= min && pr <= b.maxPrice; }).length;
+          const modeTxt = isCustom ? `<span class="badge b-brand">🧺 Pilihan manual</span>`
+            : min === b.maxPrice ? `<span class="badge b-brand">Tepat ${U.rp(b.maxPrice)}</span>`
+            : min > 0 ? `<span class="badge b-accent">${U.rp(min)} – ${U.rp(b.maxPrice)}</span>`
+            : `<span class="badge b-gray">Hingga ${U.rp(b.maxPrice)}</span>`;
           return `<tr style="${b.active ? '' : 'opacity:.55'}">
           <td><span style="font-size:20px">${b.emoji}</span> <b>${U.esc(b.label)}</b></td>
-          <td class="num"><b>≤ ${U.rp(b.maxPrice)}</b></td>
-          <td class="num">${n}</td>
+          <td>${modeTxt}</td>
+          <td class="num">${n}${isCustom ? '<br><span class="tiny muted">kurasi</span>' : ''}</td>
           <td>${b.active ? '<span class="badge b-green">Tampil</span>' : '<span class="badge b-gray">Disembunyikan</span>'}</td>
           <td><div style="display:flex;gap:5px">
             <button class="btn btn-ghost btn-sm" title="Edit paket" onclick="App.adminPromotions.bundleForm(${i})">${U.icon('edit')}</button>
@@ -4887,10 +4992,17 @@ App.views.adminPromotions = (function(){
     App.router.render();
   }
 
-  /* ---------- Paket Serba Harga (menu paketan, v0.9.0) ---------- */
+  /* ---------- Paket Serba Harga (menu paketan, v0.9.0; pilihan manual v0.9.2) ---------- */
   function bundleList(){ return App.db.state.settings.priceBundles || (App.db.state.settings.priceBundles = []); }
+  let bundlePickQ = '';          /* kata pencarian di pemilih produk */
+  let bundlePickSel = new Set(); /* id produk terpilih (mode pilihan manual) */
   function bundleForm(i){
     const b = (i !== undefined && i !== null && i !== '') ? bundleList()[i] : null;
+    const kind = b ? (b.mode === 'custom' ? 'custom' : 'auto') : 'auto';
+    const minP = b ? (b.minPrice || 0) : 0;
+    const mode = !b || !minP ? 'lte' : (minP === b.maxPrice ? 'eq' : 'range');
+    bundlePickQ = '';
+    bundlePickSel = new Set(b && Array.isArray(b.productIds) ? b.productIds : []);
     App.ui.open(b ? 'Edit Paket — ' + U.esc(b.label) : 'Paket Serba Harga Baru', `
       <div class="frow">
         <div class="field"><label>Nama paket <span class="req">*</span></label>
@@ -4901,27 +5013,144 @@ App.views.adminPromotions = (function(){
             <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('bd-emoji')">😊 Pilih</button>
           </div></div>
       </div>
-      <div class="field"><label>Batas harga produk (Rp) <span class="req">*</span></label>
-        <input class="input" type="number" id="bd-max" min="100" step="500" value="${b ? b.maxPrice : ''}" placeholder="mis. 5000">
-        <div class="hint">Saat paket diklik pelanggan, tampil semua produk aktif dengan harga jual ≤ angka ini.</div></div>
-      <label class="check"><input type="checkbox" id="bd-active" ${!b || b.active ? 'checked' : ''}> Tampilkan paket di toko (beranda &amp; katalog)</label>`,
+      <div class="field"><label>Jenis isi paket <span class="req">*</span></label>
+        <select class="input" id="bd-kind" onchange="App.adminPromotions.bundleKindChange()">
+          <option value="auto" ${kind === 'auto' ? 'selected' : ''}>Sesuai harga — otomatis (tepat / hingga / rentang)</option>
+          <option value="custom" ${kind === 'custom' ? 'selected' : ''}>Pilihan manual — kurasi sendiri isi paket (harga bebas)</option>
+        </select></div>
+      <div id="bd-price-wrap" style="${kind === 'custom' ? 'display:none' : ''}">
+        <div class="field"><label>Mode harga produk dalam paket <span class="req">*</span></label>
+          <select class="input" id="bd-mode" onchange="App.adminPromotions.bundleModeChange()">
+            <option value="eq" ${mode === 'eq' ? 'selected' : ''}>Tepat — hanya harga PAS (mis. serba 5 ribu: semua Rp5.000)</option>
+            <option value="lte" ${mode === 'lte' ? 'selected' : ''}>Hingga — semua produk di bawah batas (≤)</option>
+            <option value="range" ${mode === 'range' ? 'selected' : ''}>Rentang khusus (isi batas bawah)</option>
+          </select></div>
+        <div class="frow">
+          <div class="field"><label>Harga bawah (Rp) ${mode === 'lte' ? '(tidak dipakai)' : '<span class="req">*</span>'}</label>
+            <input class="input" type="number" id="bd-min" min="0" step="500" value="${minP || ''}" placeholder="${mode === 'eq' ? '= otomatis sama dgn atas' : 'mis. 4000'}" ${mode === 'lte' ? 'disabled' : ''}></div>
+          <div class="field"><label>Harga atas / batas (Rp) <span class="req">*</span></label>
+            <input class="input" type="number" id="bd-max" min="100" step="500" value="${b ? b.maxPrice : ''}" placeholder="mis. 5000"></div>
+        </div>
+      </div>
+      <div id="bd-items-wrap" style="${kind === 'custom' ? '' : 'display:none'}">
+        <div class="field"><label>Produk dalam paket <span class="req">*</span> — <span id="bd-pick-count" class="tiny"></span></label>
+          <input class="input" id="bd-pick-q" placeholder="Cari nama produk… (ketik untuk menyaring)" value="" oninput="App.adminPromotions.bundlePickSearch(this.value)"></div>
+        <div class="bd-pick-list" id="bd-pick-list">${bundlePickerHtml()}</div>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="App.adminPromotions.bundlePickAll()">☑ Pilih semua yang tampil</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="App.adminPromotions.bundlePickNone()">☐ Kosongkan pilihan</button>
+        </div>
+      </div>
+      <div class="hint" id="bd-hint">${kind === 'custom'
+        ? 'Mode <b>Pilihan manual</b>: centang produk macam-macam yang mau dipaketkan — boleh beda-beda harga, sesuai isi paket yang kamu rancang. Produk yang dinonaktifkan otomatis disembunyikan dari pelanggan; produk SOLD OUT tetap tampil namun tidak bisa dipesan.'
+        : 'Contoh “serba 5 ribu”: mode <b>Tepat</b> dengan harga atas 5000 → hanya produk Rp5.000 yang tampil (harga di bawahnya tidak ikut). Di dalam paket, pelanggan tetap bisa memilih kategori.'}</div>
+      <label class="check mt8"><input type="checkbox" id="bd-active" ${!b || b.active ? 'checked' : ''}> Tampilkan paket di toko (beranda &amp; katalog)</label>`,
       `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
        <button class="btn btn-primary" onclick="App.adminPromotions.bundleSave(${b ? i : 'null'})">${b ? 'Simpan' : '+ Tambah Paket'}</button>`);
+    bundlePickCount();
+  }
+  /* daftar produk untuk dipilih — produk aktif; PLUS produk nonaktif yang sudah
+     terpilih (agar tetap terlihat & bisa dilepas centangnya) */
+  function bundlePickerHtml(){
+    const s = App.db.state;
+    const q = bundlePickQ.toLowerCase();
+    const match = p => !q || p.name.toLowerCase().includes(q);
+    const actives = s.products.filter(p => p.active && match(p));
+    const inactiveSel = s.products.filter(p => !p.active && bundlePickSel.has(p.id) && match(p));
+    const items = actives.concat(inactiveSel);
+    return items.length ? items.map(p => `<label class="bd-pick-item${bundlePickSel.has(p.id) ? ' on' : ''}" data-pid="${p.id}" style="${p.active ? '' : 'opacity:.55'}">
+      <input type="checkbox" ${bundlePickSel.has(p.id) ? 'checked' : ''} onchange="App.adminPromotions.bundlePickToggle('${p.id}', this.checked)">
+      ${U.thumb(p)}<span class="bpi-name">${U.esc(p.name)}</span>
+      ${p.active ? '' : '<span class="badge b-gray" style="flex:none">nonaktif</span>'}
+      <span class="bpi-price">${U.rp(p.promoPrice || p.price)}</span></label>`).join('')
+      : '<p class="tiny muted" style="padding:10px">Tidak ada produk yang cocok.</p>';
+  }
+  function bundlePickCount(){
+    const el = document.getElementById('bd-pick-count');
+    if (el) el.innerHTML = `<b>${bundlePickSel.size}</b> produk dipilih`;
+  }
+  function bundleKindChange(){
+    const kind = document.getElementById('bd-kind').value;
+    document.getElementById('bd-price-wrap').style.display = kind === 'custom' ? 'none' : '';
+    document.getElementById('bd-items-wrap').style.display = kind === 'custom' ? '' : 'none';
+    const hint = document.getElementById('bd-hint');
+    if (hint) hint.innerHTML = kind === 'custom'
+      ? 'Mode <b>Pilihan manual</b>: centang produk macam-macam yang mau dipaketkan — boleh beda-beda harga, sesuai isi paket yang kamu rancang. Produk yang dinonaktifkan otomatis disembunyikan dari pelanggan; produk SOLD OUT tetap tampil namun tidak bisa dipesan.'
+      : 'Contoh “serba 5 ribu”: mode <b>Tepat</b> dengan harga atas 5000 → hanya produk Rp5.000 yang tampil (harga di bawahnya tidak ikut). Di dalam paket, pelanggan tetap bisa memilih kategori.';
+  }
+  function bundlePickSearch(q){
+    bundlePickQ = q || '';
+    document.getElementById('bd-pick-list').innerHTML = bundlePickerHtml();
+  }
+  function bundlePickToggle(pid, checked){
+    if (checked) bundlePickSel.add(pid); else bundlePickSel.delete(pid);
+    const row = document.querySelector(`.bd-pick-item[data-pid="${pid}"]`);
+    if (row) row.classList.toggle('on', checked);
+    bundlePickCount();
+  }
+  function bundlePickAll(){
+    const s = App.db.state;
+    const q = bundlePickQ.toLowerCase();
+    s.products.filter(p => p.active && (!q || p.name.toLowerCase().includes(q))).forEach(p => bundlePickSel.add(p.id));
+    document.getElementById('bd-pick-list').innerHTML = bundlePickerHtml();
+    bundlePickCount();
+  }
+  function bundlePickNone(){
+    bundlePickSel.clear();
+    document.getElementById('bd-pick-list').innerHTML = bundlePickerHtml();
+    bundlePickCount();
+  }
+  function bundleModeChange(){
+    const mode = document.getElementById('bd-mode').value;
+    const minEl = document.getElementById('bd-min');
+    const maxEl = document.getElementById('bd-max');
+    minEl.disabled = (mode === 'lte');
+    if (mode === 'eq'){ minEl.value = maxEl.value || ''; minEl.placeholder = '= otomatis sama dgn atas'; }
+    else if (mode === 'lte'){ minEl.value = ''; minEl.placeholder = 'tidak dipakai'; }
+    else { minEl.placeholder = 'mis. 4000'; }
   }
   function bundleSave(i){
     const list = bundleList();
+    const s = App.db.state;
     const label = document.getElementById('bd-label').value.trim();
     const emoji = document.getElementById('bd-emoji').value.trim() || '🎁';
-    const maxPrice = parseInt(document.getElementById('bd-max').value, 10);
     const active = document.getElementById('bd-active').checked;
+    const kind = document.getElementById('bd-kind').value;
     if (label.length < 3) return App.ui.toast('Nama paket minimal 3 karakter.', 'err');
-    if (!maxPrice || maxPrice < 100) return App.ui.toast('Batas harga minimal Rp100.', 'err');
-    if (i !== null && i !== undefined && i !== ''){
-      Object.assign(list[i], { label, emoji, maxPrice, active });
-      App.auth.audit('bundle_update', `Paket "${label}" (≤ ${U.rp(maxPrice)}) diperbarui`);
+    const data = { label, emoji, mode: kind, active };
+    if (kind === 'custom'){
+      /* isi paket pilihan manual: produk macam-macam, harga bebas (v0.9.2) */
+      const productIds = s.products.filter(p => bundlePickSel.has(p.id)).map(p => p.id);
+      if (!productIds.length) return App.ui.toast('Pilih minimal 1 produk untuk isi paket (centang di daftar).', 'err');
+      data.productIds = productIds;
+      if (i !== null && i !== undefined && i !== ''){
+        const old = list[i];
+        data.minPrice = old.minPrice || 0; data.maxPrice = old.maxPrice || 0;   /* simpan utk bila dikembalikan ke mode harga */
+        Object.assign(old, data);
+        App.auth.audit('bundle_update', `Paket "${label}" (pilihan manual, ${productIds.length} produk) diperbarui`);
+      } else {
+        list.push(Object.assign({ id: U.uid(), minPrice: 0, maxPrice: 0 }, data));
+        App.auth.audit('bundle_create', `Paket baru "${label}" (pilihan manual, ${productIds.length} produk)`);
+      }
     } else {
-      list.push({ id: U.uid(), label, emoji, maxPrice, active });
-      App.auth.audit('bundle_create', `Paket baru "${label}" (≤ ${U.rp(maxPrice)})`);
+      const maxPrice = parseInt(document.getElementById('bd-max').value, 10);
+      const mode = document.getElementById('bd-mode').value;
+      let minPrice = 0;
+      if (mode === 'eq') minPrice = maxPrice;
+      else if (mode === 'range') minPrice = parseInt(document.getElementById('bd-min').value, 10) || 0;
+      if (!maxPrice || maxPrice < 100) return App.ui.toast('Batas harga atas minimal Rp100.', 'err');
+      if (mode === 'range' && (!minPrice || minPrice < 100)) return App.ui.toast('Mode rentang: isi harga bawah (minimal Rp100).', 'err');
+      if (minPrice > maxPrice) return App.ui.toast('Harga bawah tidak boleh melebihi harga atas.', 'err');
+      data.minPrice = minPrice; data.maxPrice = maxPrice;
+      if (i !== null && i !== undefined && i !== ''){
+        const old = list[i];
+        data.productIds = Array.isArray(old.productIds) ? old.productIds : [];   /* simpan utk bila dikembalikan ke mode pilihan */
+        Object.assign(old, data);
+        App.auth.audit('bundle_update', `Paket "${label}" (${minPrice ? U.rp(minPrice) + '–' : '≤ '}${U.rp(maxPrice)}) diperbarui`);
+      } else {
+        list.push(Object.assign({ id: U.uid(), productIds: [] }, data));
+        App.auth.audit('bundle_create', `Paket baru "${label}" (${minPrice ? U.rp(minPrice) + '–' : '≤ '}${U.rp(maxPrice)})`);
+      }
     }
     App.db.save();
     App.ui.close();
@@ -4950,7 +5179,8 @@ App.views.adminPromotions = (function(){
   return {
     render(){ return App.admin.layout.shell(content(), 'Promosi'); },
     after(){}, toggleCoupon, couponForm, couponSave, couponDelete,
-    bundleForm, bundleSave, bundleToggle, bundleDelete
+    bundleForm, bundleSave, bundleModeChange, bundleToggle, bundleDelete,
+    bundleKindChange, bundlePickSearch, bundlePickToggle, bundlePickAll, bundlePickNone
   };
 })();
 App.adminPromotions = App.views.adminPromotions;
@@ -7489,10 +7719,25 @@ function U2s(n){ return App.util.rp(n); }
     const seeded = await App.seed.run();
     App.db.adopt(seeded);
   }
-  /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja */
+  /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
+     pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed
+     pertama diberi minPrice = maxPrice, sisanya mode "hingga";
+     pra-v0.9.2: paket diberi mode isi ('auto' harga | 'custom' pilihan manual)
+     + productIds kosong (kategori tanpa imageUrl tetap aman — fallback emoji) */
   if (App.db.state.settings && !App.db.state.settings.priceBundles){
     App.db.state.settings.priceBundles = structuredClone(App.cfg.DEFAULT_PRICE_BUNDLES);
     App.db.save();
+  } else if (App.db.state.settings && Array.isArray(App.db.state.settings.priceBundles)){
+    let changed = false;
+    for (const b of App.db.state.settings.priceBundles){
+      if (b.minPrice === undefined){
+        b.minPrice = (b.id === 'pb1') ? b.maxPrice : 0;
+        changed = true;
+      }
+      if (b.mode === undefined){ b.mode = 'auto'; changed = true; }
+      if (!Array.isArray(b.productIds)){ b.productIds = []; changed = true; }
+    }
+    if (changed) App.db.save();
   }
   /* tema mengikuti Pengaturan → Tampilan (mode: light/dark/system) */
   App.brands.apply();

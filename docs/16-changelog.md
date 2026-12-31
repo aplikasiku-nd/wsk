@@ -2,6 +2,34 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.9.2-alpha.1] — 2026-12-31
+
+### Added — Isi paket bebas dikurasi + gambar kategori upload (permintaan Owner)
+- **Paket Serba Harga kini punya 2 jenis isi** (dropdown "Jenis isi paket" di form Promosi):
+  - **Sesuai harga** (perilaku lama): otomatis Tepat / Hingga / Rentang — isi paket ditentukan batas harga
+  - **Pilihan manual (baru)**: **isi paket dipilih sendiri produknya — macam-macam, harga bebas** — tidak lagi terikat "harga harus sesuai paket". Cocok untuk paket kurasi: mis. "Paket Dapur Hemat" berisi bayam Rp3.500 + wortel Rp11.000 + telur Rp29.500 sekaligus
+  - Pemilih produk di dalam form: **pencarian nama**, thumbnail + harga per produk, tombol **Pilih semua yang tampil / Kosongkan pilihan**, hitungan "N produk dipilih"; validasi minimal 1 produk
+  - Ganti jenis isi kapan pun (manual ↔ harga) **tanpa kehilangan data** — harga lama & pilihan produk lama tetap tersimpan
+  - Produk nonaktif disembunyikan otomatis dari pelanggan; di pemilih tetap tampil (badge "nonaktif") agar bisa dilepas dari paket; produk SOLD OUT tetap tampil di paket namun tidak bisa dipesan
+  - Tabel admin: badge **🧺 Pilihan manual** + jumlah produk "kurasi"; beranda/katalog: deskripsi "Isi paket pilihan toko — produk kurasi khusus"
+  - Hapus produk → otomatis dikeluarkan dari semua paket manual (+ peringatan di dialog hapus)
+- **Gambar kategori (pengganti emoji)** — upload/edit/hapus gambar asli per kategori:
+  - Form kategori (Produk → 📂 Kelola Kategori → Edit): **Unggah Gambar** (PNG/JPG/WebP/GIF/SVG, maks 5 MB, otomatis diperkecil), pratinjau, **Hapus Gambar**; emoji tetap tersimpan sebagai fallback bila gambar dihapus
+  - Gambar tampil di **kartu kategori beranda**, **chip kategori katalog**, tabel &amp; detail produk admin, list kategori (badge 🖼️)
+- Data lama (pra-v0.9.2) otomatis dimigrasi saat aplikasi dibuka: paket diberi `mode:'auto'` + `productIds:[]`; ikut tersinkronisasi cloud multi-perangkat
+
+## [0.9.1-alpha.1] — 2026-12-31
+
+### Fixed — Paket Serba Harga: kategori dalam paket + harga di bawah ikut muncul (laporan Owner)
+- **Kategori kini bisa dipilih DI DALAM paket**: chip kategori tetap berfungsi saat paket aktif — filter digabung (paket + kategori), judul "Paket Rp5.000 · Sayuran", chip "Semua (paket)" untuk kembali, chip "Keluar paket" tetap tersedia. Sebelumnya chip kategori mati saat paket dibuka
+- **Mode harga per paket** — mengatasi "harga yang di bawah itu ikut muncul":
+  - **Tepat** (=): hanya produk yang harganya PAS (mis. Paket Rp5.000 → semua produk Rp5.000 — "serba 5 ribu" sejati; harga 2.5rb/3.5rb TIDAK ikut)
+  - **Hingga** (≤): semua produk di bawah batas (perilaku lama)
+  - **Rentang**: batas bawah–atas khusus (mis. 4.000–5.000)
+- Paket Rp5.000 default diubah ke mode **Tepat** (sesuai permintaan); data lama otomatis disesuaikan saat aplikasi dibuka; mode setiap paket bisa diubah kapan saja di menu Promosi (tabel menampilkan badge mode)
+- Beranda: hitungan produk per paket mengikuti mode
+
+## [0.9.0-alpha.1] — 2026-12-31
 ## [0.9.0-alpha.1] — 2026-12-31
 
 ### Added — Emoji picker + Paket Serba Harga (permintaan Owner)
