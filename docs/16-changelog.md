@@ -2,6 +2,46 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.15.0-alpha.1] — 2027-01-01
+
+### Added — Procurement & Supplier + Gudang Multi-Lokasi Ringan (roadmap Phase 3 ✅)
+- **🚚 Menu baru "Pembelian & Supplier"** (owner/admin/gudang): **Purchase Order** ke supplier — buat PO (produk + qty + harga beli, total otomatis) → **⚡ Terima barang**: stok masuk + mutasi "pembelian", opsional **perbarui harga pokok produk** dari harga beli terbaru & langsung lunas → **💳 Tandai Lunas**: kas keluar **otomatis** ke Buku Kas (kategori 🛒 Pembelian Dagang — non-P&L konsisten F-16, terkunci seperti entri otomatis lain)
+- **💳 Utang supplier**: PO diterima belum dibayar terdaftar otomatis (total + tombol lunas) — pelunasan tercatat di kas & audit; draft PO bisa dihapus/diedit, PO diterima jadi riwayat
+- **🏭 Supplier CRUD** + tautan **WhatsApp langsung untuk memesan** (pesan terisi); supplier ber-riwayat PO hanya bisa dinonaktifkan (riwayat terjaga)
+- **📜 Histori harga belanja**: form PO menampilkan "terakhir dibeli Rp X dari <supplier> (<tanggal>, <PO>)" per produk
+- **🏬 Menu baru "Gudang" — multi-lokasi ringan** (keputusan D-6: stok utama tetap terpusat, semua modul POS/pesanan/keuangan tidak berubah): **🔀 Transfer antar lokasi** (audit trail perpindahan, stok utama tak berubah), **🧮 Stok Opname per lokasi** (hasil hitung vs sistem + selisih; centang eksplisit "sesuaikan stok utama" → mutasi penyesuaian), **⏰ FEFO "Ambil Duluan"** (produk ber-kedaluwarsa diurut prioritas — panduan penataan etalase; badge LEWAT/HARI INI/≤n hari), **📍 Lokasi CRUD** (seed: Gudang Utama & Rak Toko; lokasi terpakai tidak bisa dihapus)
+- Mutasi inventori mengenali tipe baru: **"pembelian"** (hijau) & **"transfer lokasi"** (netral)
+- Formula **F-17** tervalidasi (total PO, utang, selisih opname) — test formula **67 PASS** (61 + 6); 12 skenario browser PASS (seed & migrasi, PO end-to-end: terima→stok/pokok/kas, buat PO + hint histori, supplier, transfer, opname ±sesuaikan, FEFO urut, lokasi, RBAC kasir ditolak/gudang boleh, 0 error console)
+
+## [0.14.0-alpha.1] — 2027-01-01
+
+### Added — Buku Alamat Pelanggan + Kuota Slot Pengiriman (sisa P1 dari rekomendasi pengembangan)
+- **📍 Buku alamat pelanggan**: simpan beberapa alamat (Rumah, Kantor, dll.) — kelola di **Akun Saya → Alamat Tersimpan** (tambah/edit/hapus/jadikan utama) dan pilih lewat **dropdown saat checkout** ("✍️ Tulis alamat baru…" bila belum ada). Alamat baru yang dicentang "Simpan ke daftar alamat" otomatis masuk buku alamat; tamu tetap bisa isi manual; alamat lama migrasi otomatis menjadi "Alamat Utama"
+- **⏳ Kuota slot pengiriman**: batas pesanan **per slot per hari** (diatur di Pengaturan → Bisnis → tabel Slot + kolom Kuota, termasuk kolom "Terpakai hari ini"). Slot penuh tampil **"— PENUH"** & otomatis tidak terpilih di checkout; `orders.create()` menolak dengan pesan jelas; **pembatalan pesanan otomatis membebaskan kuota**; pesanan baru mencatat `deliveryDate` (model kirim hari-yang-sama)
+- 9 skenario browser PASS (migrasi alamat, CRUD akun, picker checkout + simpan saat checkout, tampil sisa kuota/PENUH, penolakan API, fallback slot penuh, kuota bebas saat batal, seed baru, 0 error console)
+
+## [0.13.0-alpha.1] — 2027-01-01
+
+### Added — Keuangan Dasar: Buku Kas & Laba-Rugi + WA otomatis ke pelanggan (roadmap Phase 3 ✅)
+- **💰 Menu baru "Kas & Laba-Rugi"** (Owner/Admin — kasir & gudang tidak berhak, RBAC): dua tab + filter periode 7/30/90/365 hari / semua
+- **📒 Buku Kas otomatis + manual**: setiap pesanan yang mencapai status **selesai** otomatis tercatat sebagai kas masuk (total final setelah penyesuaian pengemasan — sekali saja via flag `cashLogged`; POS langsung tercatat saat penjualan). Baris otomatis terkunci (tidak bisa diedit/dihapus); entri **manual** (CRUD penuh): 💰 Modal/Setoran Pemilik, 🧾 Penjualan Tunai di Luar Aplikasi, ➕ Pendapatan Lain, 🛒 Pembelian Dagangan, 💡 Beban Operasional, 👷 Gaji, ➖ Beban Lain — dengan saldo berjalan kronologis, keterangan/tanggal, audit trail & ekspor CSV
+- **📊 Laba-Rugi periode**: Pendapatan Penjualan (pesanan selesai, waktu capai-selesai jadi dasar periode) − **HPP** (nilai efektif v0.12.0 — berat aktual terhitung, item refund tidak) = Laba Kotor + Pendapatan Lain − Beban = **Laba Bersih**, plus panel **"Di luar Laba-Rugi"** yang menjelaskan: 💰 modal bukan pendapatan; 🛒 pembelian dagangan sudah terhitung lewat HPP (mencegah dobel hitung) + ringkasan Arus Kas (semua kategori) + ekspor CSV — formula **F-16** tervalidasi
+- **📨 Notifikasi WhatsApp otomatis ke PELANGGAN saat status berubah** (Fonnte — token yang sama dengan notifikasi Owner): pesan adaptif per status & metode pengiriman (dibayar ✅ / diproses 👩‍🍳 / dikemas 📦 / dikirim 🛵 · "SIAP DIAMBIL" untuk pickup 🏬 / selesai 🎉 / dibatalkan ⚠️; total & catatan penyesuaian ikut disebut bila relevan). Dikirim dari perangkat yang melakukan transisi; **flag `waCustomer` pada entri riwayat** mencegah dobel kirim saat snapshot di-merge antar perangkat; 'diterima' tidak dikirim (pelanggan menekan sendiri)
+- **Migrasi backfill sekali jalan** (`_cashInit`): pesanan yang sudah selesai sebelum pembaruan ini otomatis tercatat ke buku kas dengan **waktu capai-selesai asli** (urut riwayat, bukan tanggal update) — terverifikasi: data lama 18 pesanan selesai → 18 entri kas
+- Formula baru tervalidasi **F-16** — test formula **61 PASS** (51 + 10); 12 skenario browser PASS (backfill, halaman kas/P&L, CRUD manual + audit, P&L modal/belanja di luar hitungan, wiring WA transisi + pesan adaptif + dedup flag, RBAC kasir ditolak, seed baru, 0 error console); bug tanda kurung ditemukan saat uji & diperbaiki (HPP/beban kini tampil −)
+
+## [0.12.0-alpha.1] — 2027-01-01
+
+### Added — Modul Produk Segar: berat aktual, substitusi & pembatalan item saat pengemasan (roadmap Phase 3 ✅)
+- **⚖ Timbang berat aktual**: untuk item satuan timbang (kg/liter/gram), saat mengemas admin mencatat berat nyata yang diserahkan — **harga dihitung proporsional** (pesan 2 kg nila, aktual 1,7 kg → ditagih Rp64.600, hemat Rp11.400). **Kelebihan timbangan TIDAK ditagih** (maks bayar = qty pesanan — kelebihan jadi bonus pelanggan); stok & mutasi gudang menyesuaikan selisih fisik otomatis (tipe mutasi "penyesuaian")
+- **🔁 Usulan pengganti — disetujui pelanggan**: item tak bisa disediakan? Admin memilih produk pengganti + qty + catatan → **pelanggan menyetujui/menolak langsung di halaman pelacakan** (panel kuning "Penggantian perlu keputusanmu"). Setuju → item ditukar (stok lama kembali, pengganti keluar gudang, snapshot asli tersimpan); Tolak → **item otomatis di-refund**. Usulan bisa ditarik admin sebelum diputuskan
+- **✖ Batalkan item (refund)**: toko tidak bisa sediakan item → batalkan item tunggal tanpa membatalkan pesanan — stok kembali, dana item di-refund, total diperbarui
+- **Total dihitung ulang otomatis & transparan**: subtotal/diskon kupon dievaluasi ulang (kupon tak lagi memenuhi min. belanja → diskon 0), ongkir & poin TIDAK berubah (kebijakan adil — pelanggan tidak dikenakan ongkir ulang); badge "diperbarui ⚖" di pelacakan, **Catatan Penyesuaian** (siapa/kapan/apa) di detail admin + audit trail; WA Pelanggan otomatis menawarkan pesan penyesuaian
+- **Laporan tetap akurat**: pendapatan & COGS laporan (termasuk ekspor CSV) kini memakai nilai efektif — berat aktual terhitung di laba kotor, item refund tidak dihitung
+- **🎟️ Kupon Nominal (Rp) di form admin**: engine kupon flat sudah ada sejak F-12 (tukar poin) tapi tak bisa dibuat lewat UI — kini tipe **"Nominal (Rp)"** tersedia di Admin → Promosi (validasi Rp500–10jt, note otomatis; teruji di keranjang: belanja Rp64.000 → potong Rp5.000)
+- **Feature flag** `freshAdjust` di Pengaturan → Bisnis (default AKTIF, migrasi otomatis untuk data lama) + konstanta satuan timbang `WEIGHT_UNITS`; aksi penyesuaian hanya tersedia **sebelum pesanan dikirim** (guard status), role vendor tetap read-only
+- Formula baru tervalidasi: **F-13** (charge timbangan proporsional), **F-14** (subtotal efektif item), **F-15** (hitung ulang total) — test formula **51 PASS** (38 + 13); 14 skenario browser PASS (timbang→stok/mutasi/total, usul→setuju→swap stok, tolak→refund, batal item, kupon nominal UI+keranjang, guard pesanan terkirim, seed baru, 0 error console)
+
 ## [0.11.1-alpha.1] — 2027-01-01
 
 ### Added — Bahan resep PERSIS VIDEO + label "belum tersedia" + Video Masak Lainnya (permintaan Owner)

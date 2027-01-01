@@ -10,6 +10,9 @@ App.views.checkout = (function(){
     const me = App.auth.user();
     if (!st.features.guestCheckout && !me) return App.views.login.render({ segs: [], params: {} }); /* guard guest checkout off */
     const myCust = me ? s.customers.find(c => c.userId === me.id) : null;
+    /* v0.14.0: buku alamat pelanggan — pilih alamat tersimpan atau tulis baru */
+    const addrs = (myCust && Array.isArray(myCust.addresses)) ? myCust.addresses.filter(a => a && a.address) : [];
+    const defAddr = addrs.find(a => a.isDefault) || addrs[0];
     const t = App.cart.totals();
     const c = App.cart.coupon();
     const vendorSet = new Set(items.map(i => { const pr = s.products.find(x => x.id === i.productId); return pr && pr.vendorId; }).filter(Boolean));
@@ -34,7 +37,20 @@ App.views.checkout = (function(){
                 <input class="input" id="co-phone" value="${U.esc(me ? (me.phone || '') : '')}" placeholder="08xxxxxxxxxx"></div>
             </div>
             <div class="field"><label>Alamat lengkap ${deliveryMethod === 'kirim' ? '<span class="req">*</span>' : '(opsional jika ambil di toko)'}</label>
-              <textarea class="input" id="co-addr" placeholder="Jalan, nomor rumah, RT/RW, kecamatan, kota">${U.esc(myCust ? myCust.address || '' : '')}</textarea></div>
+              ${addrs.length ? `<select class="input" id="co-addr-sel" onchange="App.views.checkout.addrPick()">
+                ${addrs.map(a => `<option value="${a.id}" ${defAddr && a.id === defAddr.id ? 'selected' : ''}>${U.esc(a.label || 'Alamat')} — ${U.esc(a.address.length > 42 ? a.address.slice(0, 42) + '…' : a.address)}</option>`).join('')}
+                <option value="__new">✍️ Tulis alamat baru…</option>
+              </select>` : ''}
+              <textarea class="input" id="co-addr" placeholder="Jalan, nomor rumah, RT/RW, kecamatan, kota">${U.esc(defAddr ? defAddr.address : myCust ? myCust.address || '' : '')}</textarea>
+              <div id="co-addr-new" style="display:none">
+                <div class="frow" style="margin-top:8px">
+                  <div class="field" style="flex:0 0 160px"><label>Label alamat</label>
+                    <input class="input" id="co-addr-label" maxlength="24" placeholder="mis. Rumah / Kantor"></div>
+                  <div class="field" style="flex:0 0 auto;align-self:end"><label class="check" style="display:flex;gap:6px;align-items:center">
+                    <input type="checkbox" id="co-addr-save" checked> <span class="small">Simpan ke daftar alamat</span></label></div>
+                </div>
+              </div>
+            </div>
             <div class="field"><label>Catatan pesanan (opsional)</label>
               <input class="input" id="co-note" placeholder="mis: tolong pisahkan cabai"></div>
           </div>
@@ -50,7 +66,12 @@ App.views.checkout = (function(){
                 <div><div class="pt">🏬 Ambil di toko</div><div class="pd2">${U.esc(st.address)}</div></div></label>
             </div>
             ${deliveryMethod === 'kirim' ? `<div class="field mt8"><label>Pilih slot pengiriman</label>
-              <select class="input" id="co-slot">${st.delivery.slots.map(sl => `<option>${sl}</option>`).join('')}</select></div>` : ''}
+              <select class="input" id="co-slot">${st.delivery.slots.map(sl => {
+                const used = App.orders.slotUsageToday(sl), quota = App.orders.slotQuotaOf(sl);
+                const full = used >= quota;
+                return `<option value="${U.esc(sl)}" ${full ? 'disabled' : ''}>${U.esc(sl)}${full ? ' — PENUH' : ' · sisa ' + (quota - used) + ' kuota'}</option>`;
+              }).join('')}</select>
+              <div class="hint">Kuota per slot per hari — slot penuh otomatis tidak bisa dipilih. Pesanan dibatalkan otomatis membebaskan kuota.</div></div>` : ''}
           </div>
           <div class="panel">
             <h3 style="font-size:15px;margin-bottom:12px">3. Metode Pembayaran</h3>
@@ -94,6 +115,24 @@ App.views.checkout = (function(){
       </div>
     </div>`;
   }
+  /* v0.14.0: pilih alamat tersimpan ↔ tulis alamat baru */
+  function addrPick(){
+    const sel = document.getElementById('co-addr-sel');
+    const ta = document.getElementById('co-addr');
+    const box = document.getElementById('co-addr-new');
+    if (!sel || !ta) return;
+    if (sel.value === '__new'){
+      ta.value = '';
+      if (box) box.style.display = '';
+    } else {
+      const s = App.db.state;
+      const me = App.auth.user();
+      const cust = me ? s.customers.find(c => c.userId === me.id) : null;
+      const a = cust && (cust.addresses || []).find(x => x.id === sel.value);
+      ta.value = a ? a.address : '';
+      if (box) box.style.display = 'none';
+    }
+  }
   function after(){
     /* bila keranjang kosong, view fallback keranjang yang dirender — tidak ada form */
     if (!document.getElementById('co-submit')) return;
@@ -102,16 +141,27 @@ App.views.checkout = (function(){
       deliveryMethod = e.target.value; App.router.render(); }));
     document.querySelectorAll('input[name="pm"]').forEach(el => el.addEventListener('change', e => {
       paymentMethod = e.target.value; App.router.render(); }));
+    /* v0.14.0: slot pertama yang penuh jangan ikut terpilih */
+    const slotSel = document.getElementById('co-slot');
+    if (slotSel && slotSel.selectedOptions[0] && slotSel.selectedOptions[0].disabled){
+      const ok = Array.from(slotSel.options).find(o => !o.disabled);
+      if (ok) slotSel.value = ok.value;
+    }
     document.getElementById('co-submit').addEventListener('click', async () => {
       const name = document.getElementById('co-name').value.trim();
       const phone = document.getElementById('co-phone').value.trim();
       const addr = document.getElementById('co-addr').value.trim();
       const note = document.getElementById('co-note').value.trim();
-      const slot = document.getElementById('co-slot') ? document.getElementById('co-slot').value : null;
+      const slotEl = document.getElementById('co-slot');
+      const slot = slotEl ? slotEl.value : null;
       if (name.length < 3) return App.ui.toast('Nama penerima minimal 3 karakter.', 'err');
       if (!/^[0-9+\-\s]{9,16}$/.test(phone)) return App.ui.toast('Nomor HP tidak valid.', 'err');
       if (deliveryMethod === 'kirim' && addr.length < 10) return App.ui.toast('Alamat terlalu singkat — tulis jalan & kota.', 'err');
       if (!st.features.codPayment && !st.features.transferPayment) return App.ui.toast('Metode pembayaran belum aktif.', 'err');
+      if (deliveryMethod === 'kirim' && slotEl){
+        const chosen = slotEl.selectedOptions[0];
+        if (chosen && chosen.disabled) return App.ui.toast('Slot pengiriman penuh — pilih slot lain ya.', 'err');
+      }
       if (!paymentMethod) paymentMethod = st.features.qrisPayment ? 'qris' : (st.features.transferPayment ? 'transfer' : 'cod');
       const probs = App.cart.validate();
       if (probs.length) return App.ui.toast(probs[0], 'err');
@@ -121,9 +171,31 @@ App.views.checkout = (function(){
       if (!ok) return;
       const res = App.orders.create({ customerName: name, phone, address: addr, note,
         deliveryMethod, deliverySlot: slot || 'ambil di toko', paymentMethod });
-      if (res.ok){ App.router.go('/sukses/' + res.orderNo); }
+      if (res.ok){
+        /* v0.14.0: simpan alamat baru ke buku alamat pelanggan (bila dicentang) */
+        try{ saveNewAddr(addr); }catch(e){ /* abaikan */ }
+        App.router.go('/sukses/' + res.orderNo);
+      }
       else App.ui.toast(res.msg, 'err');
     });
   }
-  return { render, after };
+  /* simpan "alamat baru" ke buku alamat pelanggan yang sedang login */
+  function saveNewAddr(addr){
+    const sel = document.getElementById('co-addr-sel');
+    const box = document.getElementById('co-addr-new');
+    if (!sel || !box || box.style.display === 'none') return;      /* hanya saat mode "alamat baru" */
+    const saveChk = document.getElementById('co-addr-save');
+    if (!saveChk || !saveChk.checked) return;
+    const s = App.db.state;
+    const me = App.auth.user();
+    const cust = me ? s.customers.find(c => c.userId === me.id) : null;
+    if (!cust) return;                                             /* tamu tidak punya buku alamat */
+    if (!Array.isArray(cust.addresses)) cust.addresses = [];
+    if (cust.addresses.some(a => a.address.trim() === addr.trim())) return;   /* duplikat → tidak perlu */
+    const label = (document.getElementById('co-addr-label').value || '').trim() || ('Alamat ' + (cust.addresses.length + 1));
+    cust.addresses.push({ id: App.util.uid(), label, address: addr, isDefault: !cust.addresses.length });
+    App.db.save();
+    App.ui.toast('📍 Alamat tersimpan ke daftar alamatmu');
+  }
+  return { render, after, addrPick };
 })();

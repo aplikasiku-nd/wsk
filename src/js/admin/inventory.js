@@ -15,10 +15,10 @@ App.views.adminInventory = (function(){
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Waktu</th><th>Produk</th><th class="num">Δ</th><th>Tipe</th><th>Ref</th><th>Petugas</th><th>Catatan</th></tr></thead>
         <tbody>${movs.map(m => { const p = s.products.find(x => x.id === m.productId);
-          const typeLabel = { in: 'stok masuk', out: 'stok keluar', adjust: 'penyesuaian', order: 'penjualan', return: 'retur' }[m.type] || m.type;
+          const typeLabel = { in: 'stok masuk', out: 'stok keluar', adjust: 'penyesuaian', order: 'penjualan', return: 'retur', purchase: 'pembelian', transfer: 'transfer lokasi' }[m.type] || m.type;
           return `<tr><td class="small">${U.dt(m.at)}</td><td>${p ? p.emoji + ' ' + U.esc(p.name) : m.productId}</td>
           <td class="num"><b style="color:${m.delta >= 0 ? 'var(--ok)' : 'var(--danger)'}">${m.delta >= 0 ? '+' : ''}${m.delta}</b></td>
-          <td><span class="badge ${m.type === 'out' || m.type === 'order' ? 'b-red' : 'b-green'}">${typeLabel}</span></td>
+          <td><span class="badge ${m.type === 'out' || m.type === 'order' ? 'b-red' : m.type === 'transfer' ? 'b-gray' : 'b-green'}">${typeLabel}</span></td>
           <td class="small">${U.esc(m.ref || '')}</td><td class="small">${U.esc(m.by)}</td><td class="small muted">${U.esc(m.note)}</td></tr>`; }).join('')}
         </tbody></table></div>
       <p class="tiny muted mt8">Menampilkan 40 mutasi terbaru. FIFO/FEFO otomatis pada saat gudang multi-lokasi terintegrasi (pengembangan berikutnya).</p>`;

@@ -54,8 +54,9 @@ App.views.orders = (function(){
             <div style="font-size:13px;opacity:.9;margin-top:2px">${o.deliveryMethod === 'pickup' ? '🏬 Ambil di toko' : '🛵 Slot ' + U.esc(o.deliverySlot || '')} • ${o.paymentMethod === 'cod' ? '💵 COD' : '🏦 Transfer'} ${o.paymentStatus === 'diterima' ? '✓ dibayar' : ''}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:12px;opacity:.85">Total</div>
+            <div style="font-size:12px;opacity:.85">Total${o.adjusted ? ' <span class="badge b-amber" style="font-size:10px">diperbarui ⚖</span>' : ''}</div>
             <div style="font-size:22px;font-weight:800">${U.rp(o.total)}</div>
+            ${o.adjusted ? '<div style="font-size:11px;opacity:.85">setelah penyesuaian pengemasan</div>' : ''}
           </div>
         </div>
         ${o.status === 'dikirim' ? `<button class="btn btn-accent mt8" onclick="App.storefront.receiveOrder('${o.orderNo}')">${o.deliveryMethod === 'pickup' ? '🤝 Pesanan sudah saya ambil' : '🤝 Pesanan sudah saya terima'}</button>` : ''}
@@ -90,10 +91,36 @@ App.views.orders = (function(){
         <div>
           <div class="panel mb8" style="margin-bottom:12px">
             <h3 style="font-size:14px;margin-bottom:10px">Rincian Item</h3>
-            ${o.items.map(i => `<div class="sum-row"><span>${i.emoji} ${U.esc(i.name)} ×${i.qty} ${U.esc(i.unit)}${i.pwyw ? ' <span class="badge b-accent">💝 seikhlasnya</span>' : ''}</span><b>${U.rp(i.subtotal)}</b></div>`).join('')}
+            ${o.items.map((i, idx) => i.subState === 'pending' && i.sub ? `
+            <div style="background:var(--warn-soft);border:1px dashed var(--warn);padding:12px;border-radius:12px;margin-bottom:10px">
+              <b class="small">🔁 Penggantian perlu keputusanmu</b>
+              <div class="small" style="margin-top:6px">${i.emoji} <b>${U.esc(i.name)} ×${i.qty}</b> tidak bisa disediakan toko — diganti <b>${i.sub.emoji} ${U.esc(i.sub.name)} ×${i.sub.qty}</b> (${U.rp(i.sub.price * i.sub.qty)}${i.sub.price * i.sub.qty !== App.orders.effSubtotal(i) ? ', ' + (i.sub.price * i.sub.qty > App.orders.effSubtotal(i) ? '+' + U.rp(i.sub.price * i.sub.qty - App.orders.effSubtotal(i)) : 'hemat ' + U.rp(App.orders.effSubtotal(i) - i.sub.price * i.sub.qty)) : ''}).</div>
+              ${i.sub.note ? `<div class="tiny muted" style="margin-top:2px">💬 “${U.esc(i.sub.note)}”</div>` : ''}
+              ${App.orders.canDecide(o) ? `
+              <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+                <button class="btn btn-primary btn-sm" onclick="App.storefront.subApprove('${o.orderNo}',${idx})">✅ Setuju Ganti</button>
+                <button class="btn btn-ghost btn-sm" onclick="App.storefront.subReject('${o.orderNo}',${idx})">✖ Tolak — refund item</button>
+              </div>
+              <div class="tiny muted" style="margin-top:6px">Menolak = item lama di-refund (tidak diganti apa pun). Total diperbarui otomatis.</div>`
+              : '<div class="tiny muted" style="margin-top:6px">Pesanan sudah berjalan — hubungi toko via WhatsApp bila ada kendala.</div>'}
+            </div>` : '').join('')}
+            ${o.items.map(i => {
+              const eff = App.orders.effSubtotal(i);
+              const weighed = i.adjusted && i.actualQty != null;
+              return `<div class="sum-row" ${i.cancelled ? 'style="opacity:.6"' : ''}>
+                <span><span ${i.cancelled ? 'style="text-decoration:line-through"' : ''}>${i.emoji} ${U.esc(i.name)} ×${i.qty} ${U.esc(i.unit)}</span>
+                  ${i.pwyw ? ' <span class="badge b-accent">💝 seikhlasnya</span>' : ''}
+                  ${weighed ? ` <span class="tiny" style="color:var(--warn)">⚖ aktual ${i.actualQty} ${U.esc(i.unit)}</span>` : ''}
+                  ${i.substituted ? ` <span class="badge b-gray" title="${U.esc((i.subOriginal || {}).name || '')}">🔁 pengganti</span>` : ''}
+                  ${i.cancelled ? ` <span class="badge b-red">refund</span>` : ''}</span>
+                <b>${i.cancelled ? '—' : eff !== i.subtotal ? `<s class="tiny muted">${U.rp(i.subtotal)}</s> ${U.rp(eff)}` : U.rp(eff)}</b>
+              </div>
+              ${i.cancelled && i.cancelReason ? `<div class="tiny muted" style="margin:-4px 0 6px">↳ ${U.esc(i.cancelReason)}</div>` : ''}`;
+            }).join('')}
             ${o.discountTotal ? `<div class="sum-row disc"><span>Diskon ${U.esc(o.couponCode || '')}</span><b>−${U.rp(o.discountTotal)}</b></div>` : ''}
             <div class="sum-row"><span>Ongkir</span><span>${o.deliveryFee === 0 ? 'Gratis' : U.rp(o.deliveryFee)}</span></div>
             <div class="sum-row tot"><span>Total</span><span>${U.rp(o.total)}</span></div>
+            ${o.adjusted ? '<div class="tiny" style="color:var(--warn);margin-top:6px">⚖ Total diperbarui setelah penyesuaian pengemasan (berat aktual sesuai timbangan / penggantian / pembatalan item). Ongkir &amp; poin tidak berubah.</div>' : ''}
           </div>
           <div class="panel">
             <h3 style="font-size:14px;margin-bottom:8px">Dikirim ke</h3>

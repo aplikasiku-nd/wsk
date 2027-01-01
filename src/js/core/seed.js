@@ -128,7 +128,12 @@ App.seed = (function(){
       settlements: [],
       packages: structuredClone(App.cfg.DEFAULT_PACKAGES),
       recipes: structuredClone(App.cfg.DEFAULT_RECIPES),   /* Menu Hari Ini (v0.10.0) */
-      subscriptions: []   /* langganan pelanggan aktif */
+      subscriptions: [],   /* langganan pelanggan aktif */
+      /* v0.15.0 — pembelian & gudang */
+      suppliers: structuredClone(App.cfg.DEFAULT_SUPPLIERS),
+      purchases: [],        /* contoh PO diisi setelah products tersusun */
+      locations: structuredClone(App.cfg.DEFAULT_LOCATIONS),
+      opnames: []
     };
     const skuPref = ['SAY','BUH','BMB','DAG','TLR','SBC','MKN','RMH'];
     state.products = P.map((p, i) => {
@@ -149,6 +154,22 @@ App.seed = (function(){
     state.products = state.products.concat(structuredClone(CFG.DEFAULT_ECARAN_PRODUCTS).map(ep => ({
       ...ep, vendor: ep.vendor || state.settings.storeName, createdAt: ep.createdAt || now.toISOString()
     })));
+
+    /* --- contoh Purchase Order (v0.15.0): 1 draft + 1 diterima-hutang --- */
+    const mkPoItem = (pid, qty, cost) => { const p = state.products.find(x => x.id === pid);
+      return { productId: pid, name: p.name, emoji: p.emoji, unit: p.unit, qty, unitCost: cost }; };
+    state.purchases.push({
+      id: 'po1', poNo: 'PO-261231-001', supplierId: 'sp2',
+      items: [mkPoItem('p46', 10, 62000), mkPoItem('p47', 20, 15500)],
+      total: 10 * 62000 + 20 * 15500, status: 'diterima', paid: false, paidAt: null,
+      note: 'sembako pekanan — tempo 7 hari', createdAt: U.daysAgo(1), receivedAt: U.daysAgo(1)
+    });
+    state.purchases.push({
+      id: 'po2', poNo: 'PO-270101-001', supplierId: 'sp1',
+      items: [mkPoItem('p6', 20, 9000), mkPoItem('p9', 10, 32000)],
+      total: 20 * 9000 + 10 * 32000, status: 'draft', paid: false, paidAt: null,
+      note: 'belanja subuh besok', createdAt: now.toISOString(), receivedAt: null
+    });
 
     /* --- users (password: lihat cfg.DEMO_ACCOUNTS) --- */
     const mkUser = async (id, name, email, role) => ({ id, name, email, phone: '0812' + String(8000000 + Math.abs(id.length * 7717)).slice(0, 7),

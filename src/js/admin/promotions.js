@@ -95,6 +95,7 @@ App.views.adminPromotions = (function(){
           <input class="input" id="cp-code" value="${c ? U.esc(c.code) : ''}" placeholder="PROMO20" style="text-transform:uppercase" maxlength="12"></div>
         <div class="field"><label>Tipe diskon</label><select class="input" id="cp-type">
           <option value="percent" ${c && c.type === 'percent' ? 'selected' : ''}>Persen (%)</option>
+          <option value="flat" ${c && c.type === 'flat' ? 'selected' : ''}>Nominal (Rp)</option>
           <option value="shipping" ${c && c.type === 'shipping' ? 'selected' : ''}>Gratis Ongkir</option></select></div>
       </div>
       <div class="frow3">
@@ -118,8 +119,11 @@ App.views.adminPromotions = (function(){
     if (!/^[A-Z0-9]{4,12}$/.test(code)) return App.ui.toast('Kode kupon 4–12 karakter huruf/angka.', 'err');
     if (s.settings.coupons.some((c, idx) => c.code === code && idx !== i)) return App.ui.toast('Kode sudah dipakai.', 'err');
     if (type === 'percent' && (!value || value <= 0 || value > 90)) return App.ui.toast('Persen harus 1–90.', 'err');
+    if (type === 'flat' && (!value || value < 500 || value > 10000000)) return App.ui.toast('Nominal potongan harus Rp500 – Rp10.000.000.', 'err');
     const note = type === 'shipping'
       ? `Gratis ongkir${min ? ', min. belanja ' + U.rp(min) : ''}`
+      : type === 'flat'
+      ? `Potongan ${U.rp(value)}${min ? ', min. belanja ' + U.rp(min) : ''}`
       : `Diskon ${value}% (maks ${U.rp(max)})${min ? ', min. ' + U.rp(min) : ''}`;
     if (i !== null && i !== undefined && i !== ''){
       const c = s.settings.coupons[i];

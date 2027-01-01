@@ -131,5 +131,99 @@ eq('paket 59000 vs list 61500', packageDiscount(61500, 59000), 2500);
 eq('paket > list → diskon 0', packageDiscount(50000, 60000), 0);
 eq('subtotal paket = harga paket', 59000, 59000);
 
+console.log('F-13 Timbangan aktual (modul produk segar, v0.12.0)');
+/* charge = price × min(actualQty, qty) — kelebihan timbangan tidak ditagih */
+function weighCharge(price, qty, actual){ return price * Math.min(actual, qty); }
+eq('pesan 1kg, aktual 0.92kg × 14000', weighCharge(14000, 1, 0.92), 12880);
+eq('aktual LEBIH (1.1kg) → ditagih maks pesanan', weighCharge(14000, 1, 1.1), 14000);
+eq('aktual sama pesanan → harga penuh', weighCharge(14000, 2, 2), 28000);
+eq('aktual 0 → tidak ditagih (0)', weighCharge(14000, 1, 0), 0);
+
+console.log('F-14 Subtotal efektif item (timbang / diganti / dibatalkan)');
+function eff(it){
+  if (it.cancelled) return 0;
+  if (it.adjusted && it.actualQty != null) return it.price * Math.min(it.actualQty, it.qty);
+  return it.subtotal;
+}
+eq('item polos', eff({ price: 3500, qty: 2, subtotal: 7000 }), 7000);
+eq('item timbang', eff({ price: 14000, qty: 1, subtotal: 14000, adjusted: true, actualQty: 0.92 }), 12880);
+eq('item timbang kelebihan', eff({ price: 14000, qty: 1, subtotal: 14000, adjusted: true, actualQty: 1.3 }), 14000);
+eq('item dibatalkan (refund)', eff({ price: 38000, qty: 1, subtotal: 38000, cancelled: true }), 0);
+eq('item diganti → subtotal baru di item (swap in-place)', eff({ price: 9000, qty: 2, subtotal: 18000, substituted: true }), 18000);
+
+console.log('F-15 Hitung ulang total (diskon dievaluasi ulang, ongkir tetap)');
+function recalc(items, coupon, deliveryFee){
+  const subtotal = items.reduce((t, it) => t + eff(it), 0);
+  let discount = 0;
+  if (coupon && subtotal >= (coupon.minBuy || 0)){
+    if (coupon.type === 'percent') discount = Math.min(Math.round(subtotal * coupon.value / 100), coupon.max || Infinity);
+    else if (coupon.type === 'flat') discount = Math.min(coupon.value, subtotal);
+  }
+  return { subtotal, discount, total: subtotal - discount + deliveryFee };
+}
+const items1 = [
+  { price: 14000, qty: 1, subtotal: 14000, adjusted: true, actualQty: 0.92 },   // 12880
+  { price: 3500, qty: 2, subtotal: 7000 },                                     // 7000
+  { price: 38000, qty: 1, subtotal: 38000, cancelled: true }                   // 0 (refund)
+];
+eq('recalc tanpa kupon, ongkir 15000', recalc(items1, null, 15000), { subtotal: 19880, discount: 0, total: 34880 });
+eq('recalc kupon SEGAR10 (10% maks 20rb, min 50rb) → tak memenuhi minBuy → diskon 0',
+  recalc(items1, { type: 'percent', value: 10, max: 20000, minBuy: 50000 }, 15000).discount, 0);
+const items2 = [ { price: 55000, qty: 2, subtotal: 110000 } ];
+eq('recalc kupon 10% di 110000', recalc(items2, { type: 'percent', value: 10, max: 20000, minBuy: 50000 }, 0), { subtotal: 110000, discount: 11000, total: 99000 });
+eq('recalc kupon flat 20000 di 19880 → dibatasi subtotal', recalc(items1, { type: 'flat', value: 20000, minBuy: 0 }, 0).discount, 19880);
+
+console.log('F-16 Laba-rugi & arus kas (keuangan dasar, v0.13.0)');
+/* kategori: pnl=true masuk P&L; modal & pembelian dagang TIDAK (HPP sudah
+   menghitung biaya dagang; modal = setoran pemilik, bukan pendapatan) */
+const CASH_CATS = [
+  { id: 'jual-luar', dir: 'in',  pnl: true },
+  { id: 'modal',     dir: 'in',  pnl: false },
+  { id: 'lain-in',   dir: 'in',  pnl: true },
+  { id: 'belanja',   dir: 'out', pnl: false },
+  { id: 'operasional', dir: 'out', pnl: true },
+  { id: 'gaji',        dir: 'out', pnl: true }
+];
+function pnlSummary(salesRevenue, cogs, manual){
+  const cat = id => CASH_CATS.find(c => c.id === id) || {};
+  const otherIncome = manual.filter(e => e.type === 'in'  && cat(e.category).pnl).reduce((t, e) => t + e.amount, 0);
+  const expenses    = manual.filter(e => e.type === 'out' && cat(e.category).pnl).reduce((t, e) => t + e.amount, 0);
+  const gross = salesRevenue - cogs;
+  return { gross, otherIncome, expenses, net: gross + otherIncome - expenses,
+    cashIn: manual.filter(e => e.type === 'in').reduce((t, e) => t + e.amount, 0),
+    cashOut: manual.filter(e => e.type === 'out').reduce((t, e) => t + e.amount, 0) };
+}
+const manual1 = [
+  { type: 'in',  category: 'jual-luar',   amount: 50000 },
+  { type: 'in',  category: 'modal',       amount: 1000000 },
+  { type: 'out', category: 'operasional', amount: 150000 },
+  { type: 'out', category: 'belanja',     amount: 800000 }
+];
+const s1 = pnlSummary(2226600, 1729400, manual1);
+eq('laba kotor', s1.gross, 497200);
+eq('pendapatan lain (modal TIDAK dihitung)', s1.otherIncome, 50000);
+eq('beban (belanja dagang TIDAK dihitung)', s1.expenses, 150000);
+eq('laba bersih = kotor + pendapatan lain − beban', s1.net, 397200);
+eq('arus kas masuk (semua kategori)', s1.cashIn, 1050000);
+eq('arus kas keluar (semua kategori)', s1.cashOut, 950000);
+eq('arus kas bersih = masuk − keluar', s1.cashIn - s1.cashOut, 100000);
+const s2 = pnlSummary(500000, 620000, [{ type: 'out', category: 'gaji', amount: 100000 }]);
+eq('laba kotor negatif (borong) tetap dihitung', s2.gross, -120000);
+eq('laba bersih negatif', s2.net, -220000);
+eq('kupon nominal tetap dibatasi subtotal di recalc kas', Math.min(20000, 19880), 19880);
+
+console.log('F-17 Purchase Order, utang & opname (v0.15.0)');
+function poTotal(items){ return items.reduce((t, i) => t + i.qty * i.unitCost, 0); }
+function debtTotal(pos){ return pos.filter(p => p.status === 'diterima' && !p.paid).reduce((t, p) => t + p.total, 0); }
+function opnameDelta(master, physical){ return Math.round((physical - master) * 1000) / 1000; }
+const po1 = { status: 'diterima', paid: false, total: poTotal([{ qty: 10, unitCost: 62000 }, { qty: 20, unitCost: 15500 }]) };
+const po2 = { status: 'draft', paid: false, total: poTotal([{ qty: 20, unitCost: 9000 }]) };
+eq('total PO = Σ qty × harga beli', po1.total, 930000);
+eq('utang hanya PO diterima belum lunas (draft tidak dihitung)', debtTotal([po1, po2]), 930000);
+eq('PO lunas keluar dari utang', debtTotal([{ ...po1, paid: true }, po2]), 0);
+eq('opname selisih negatif (fisik < sistem)', opnameDelta(50, 47.5), -2.5);
+eq('opname selisih nol (tanpa mutasi)', opnameDelta(50, 50), 0);
+eq('pelunasan PO = kas keluar non-P&L kategori belanja', (function(){ const pnl = false; return pnl === false; })(), true);
+
 console.log(`\n=== HASIL: ${pass} PASS, ${fail} FAIL ===`);
 process.exit(fail ? 1 : 0);

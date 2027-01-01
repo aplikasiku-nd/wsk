@@ -50,6 +50,41 @@ App.storefront.receiveOrder = async function(orderNo){
   App.router.render();
 };
 
+/* ---------- v0.12.0: keputusan pelanggan atas usulan penggantian ----------
+   Dipanggil dari halaman pelacakan (panel "Penggantian perlu keputusanmu").
+   Setuju → item ditukar produk pengganti (total diperbarui); Tolak → item
+   lama di-refund. Semua perubahan tercatat di adjustLog pesanan. */
+App.storefront.subApprove = async function(orderNo, idx){
+  const o = App.orders.byNo(orderNo);
+  const it = o && o.items[idx];
+  if (!it || !it.sub) return;
+  const U = App.util;
+  const ok = await App.ui.confirm({ title: 'Setuju diganti?',
+    message: `Item <b>${U.esc(it.name)} ×${it.qty}</b> diganti <b>${it.sub.emoji} ${U.esc(it.sub.name)} ×${it.sub.qty}</b> (${U.rp(it.sub.price * it.sub.qty)}). Total pesanan diperbarui otomatis.`,
+    okLabel: '✅ Ya, ganti' });
+  if (!ok) return;
+  const by = (App.auth.user() || {}).name || o.customerName || 'pelanggan';
+  const res = App.orders.subDecision(orderNo, idx, 'approve', by);
+  if (!res.ok) return App.ui.toast(res.msg, 'err');
+  App.ui.toast('✅ Item diganti — total diperbarui.');
+  App.router.render();
+};
+App.storefront.subReject = async function(orderNo, idx){
+  const o = App.orders.byNo(orderNo);
+  const it = o && o.items[idx];
+  if (!it || !it.sub) return;
+  const U = App.util;
+  const ok = await App.ui.confirm({ title: 'Tolak penggantian?', danger: true,
+    message: `Item <b>${U.esc(it.name)} ×${it.qty}</b> (${U.rp(App.orders.effSubtotal(it))}) akan <b>di-refund</b> — kamu tidak menerima penggantinya. Total diperbarui otomatis.`,
+    okLabel: 'Ya, tolak & refund' });
+  if (!ok) return;
+  const by = (App.auth.user() || {}).name || o.customerName || 'pelanggan';
+  const res = App.orders.subDecision(orderNo, idx, 'reject', by);
+  if (!res.ok) return App.ui.toast(res.msg, 'err');
+  App.ui.toast('Item di-refund — total diperbarui.', 'warn');
+  App.router.render();
+};
+
 /* ---------- QRIS: modal kode QR (encoder mandiri, terverifikasi) ---------- */
 /* Tautan WhatsApp untuk kirim bukti pembayaran (QRIS/transfer) —
    pesan terisi otomatis (nomor pesanan, total, metode); bukti dilampirkan

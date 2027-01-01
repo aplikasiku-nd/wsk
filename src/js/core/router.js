@@ -18,6 +18,8 @@ App.router = (function(){
       if (!b) return { view: V.adminDashboard, path: '/admin' };
       const map = { pesanan: V.adminOrders, produk: V.adminProducts, inventori: V.adminInventory,
         pelanggan: V.adminCustomers, promosi: V.adminPromotions, resep: V.adminResep, laporan: V.adminReports,
+        keuangan: V.adminKeuangan,
+        pembelian: V.adminPembelian, gudang: V.adminGudang,
         pengaturan: V.adminSettings, audit: V.adminAudit, pengelola: V.adminUsers,
         kasir: V.adminPos, integrasi: V.adminIntegrasi, website: V.adminWebsite,
         vendor: V.adminVendor, settlement: V.adminSettlement, langganan: V.adminLangganan };

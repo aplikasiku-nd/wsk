@@ -80,6 +80,54 @@
     App.db.state._recipeV3 = 1;
     App.db.save();
   }
+  /* v0.12.0: data lama tanpa flag freshAdjust → dianggap AKTIF (modul
+     produk segar: timbang aktual, penggantian, pembatalan item) */
+  if (App.db.state.settings && App.db.state.settings.features && App.db.state.settings.features.freshAdjust === undefined){
+    App.db.state.settings.features.freshAdjust = true;
+    App.db.save();
+  }
+  /* v0.13.0: buku kas — pesanan yang sudah SELESAI sebelum pembaruan ini
+     belum sempat tercatat otomatis → catat sekali (backfill, urut waktu
+     capai-selesai). Pesanan baru mencatat otomatis saat transisi selesai. */
+  if (!App.db.state._cashInit){
+    const s = App.db.state;
+    if (!Array.isArray(s.cashflow)) s.cashflow = [];
+    let n = 0;
+    for (const o of s.orders){
+      if (o.status === 'selesai' && !o.cashLogged){
+        App.orders.logCashIn(o, o.source === 'pos' ? 'pos' : 'order');
+        const h = (o.statusHistory || []).find(x => x.status === 'selesai');
+        const last = s.cashflow[0];
+        if (h && last) last.at = h.at;       /* pakai waktu pesanan selesai, urut riwayat */
+        n++;
+      }
+    }
+    if (n) console.info('[migrasi] ' + n + ' pesanan selesai tercatat ke buku kas (sekali saja)');
+    s._cashInit = 1;
+    App.db.save();
+  }
+  /* v0.14.0: buku alamat pelanggan — alamat lama (string) menjadi entri
+     "Alamat Utama" di daftar alamat; slot kuota default diisi kosong */
+  if (App.db.state.settings && App.db.state.settings.delivery && App.db.state.settings.delivery.slotQuota === undefined){
+    App.db.state.settings.delivery.slotQuota = {};
+    App.db.save();
+  }
+  for (const c of (App.db.state.customers || [])){
+    if (!Array.isArray(c.addresses) && c.address && c.address !== '—' && c.address.length >= 8){
+      c.addresses = [{ id: App.util.uid(), label: 'Alamat Utama', address: c.address, isDefault: true }];
+    }
+  }
+  /* v0.15.0: data lama → beri seed supplier & lokasi + wadah pembelian/opname */
+  if (!App.db.state._buyV1){
+    const s = App.db.state;
+    if (!Array.isArray(s.suppliers)) s.suppliers = structuredClone(App.cfg.DEFAULT_SUPPLIERS || []);
+    if (!Array.isArray(s.locations)) s.locations = structuredClone(App.cfg.DEFAULT_LOCATIONS || []);
+    if (!Array.isArray(s.purchases)) s.purchases = [];
+    if (!Array.isArray(s.opnames)) s.opnames = [];
+    s._buyV1 = 1;
+    App.db.save();
+    console.info('[migrasi] modul pembelian & gudang siap (supplier & lokasi diisi sekali)');
+  }
   /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
      pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed
      pertama diberi minPrice = maxPrice, sisanya mode "hingga";

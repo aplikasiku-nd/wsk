@@ -31,10 +31,15 @@ Status per 2026-12-30. Setiap fase harus menghasilkan source code, dokumentasi, 
 - ✅ **Menu Hari Ini & Resep Masak (v0.10.0)**: rotasi harian, video YouTube via URL, bahan terhubung produk, Beli Semua Bahan + **notifikasi WhatsApp otomatis ke Owner (Fonnte)**
 - ✅ **Realtime + Backup Cloud (v0.11.0)**: event realtime Supabase (pembaruan instan antar perangkat), backup otomatis 30 versi + pemulihan dari admin, fallback tick 20 dtk, SQL tervalidasi 27/27 di PostgreSQL asli
 - ✅ **Bahan resep persis video + "belum tersedia" + Video Masak Lainnya (v0.11.1)**: label bahan sesuai video terhubung produk toko, bahan yang belum dijual tampil "belum tersedia" (tidak ikut keranjang), strip video masak lain di beranda/resep/detail
-- ⏳ Procurement & supplier management
-- ⏳ Warehouse multi-lokasi + transfer + opname FIFO/FEFO
-- ⏳ Fresh product module lanjutan (berat aktual, toleransi, substitusi)
-- ⏳ Finance (kas, laba-rugi, utang supplier) — formula registry siap
+- ✅ **Modul Produk Segar (v0.12.0)**: timbang berat aktual saat pengemasan (harga proporsional, kelebihan tidak ditagih), usulan pengganti disetujui/ditolak pelanggan di halaman pelacakan (tolak → refund), pembatalan item (refund) — total dihitung ulang (diskon dievaluasi ulang, ongkir tetap), mutasi stok otomatis, laporan memakai nilai efektif; kupon Nominal (Rp) kini bisa dibuat lewat form Promosi
+- ✅ **Keuangan Dasar (v0.13.0)**: Buku Kas (otomatis dari pesanan selesai + manual CRUD 7 kategori, saldo berjalan, CSV) & Laba-Rugi periode (pendapatan − HPP efektif + pendapatan lain − beban = laba bersih; modal & pembelian dagang di luar P&L) + **WA otomatis ke pelanggan saat status berubah** (pesan adaptif, dedup flag) — menu "Kas & Laba-Rugi" (owner/admin)
+- ✅ **Procurement & Supplier (v0.15.0)**: Purchase Order (buat → terima → lunas), utang supplier + kas keluar otomatis, supplier CRUD + WA, histori harga belanja
+- ✅ **Gudang multi-lokasi RINGAN (v0.15.0, keputusan D-6)**: transfer antar lokasi + stok opname per lokasi + FEFO ambil-duluan; stok utama tetap terpusat — stok terpisah per lokasi (angka per gudang) ditunda ke fase lanjutan bila operasional menuntut (perubahan model data besar: semua modul membaca p.stock)
+- ⏳ Procurement lanjutan (paras otomatis dari prediksi permintaan — Phase 5)
+- ⏳ Warehouse: stok terpisah per lokasi (fase lanjutan — lihat D-6); ✅ transfer + opname + FEFO SELESAI (v0.15.0)
+- ✅ **Buku Alamat Pelanggan + Kuota Slot Pengiriman (v0.14.0)**: multi-alamat per pelanggan (CRUD di Akun Saya, dropdown checkout, simpan otomatis) & kuota pesanan per slot/hari (slot penuh otomatis tersembunyi, batal = kuota bebas)
+- ✅ Fresh product module (v0.12.0): berat aktual, substitusi, pembatalan item — SELESAI
+- ✅ **Finance dasar (v0.13.0 + v0.15.0)**: buku kas, laba-rugi, DAN utang supplier (PO diterima belum lunas → Tandai Lunas = kas keluar otomatis kategori Pembelian Dagang)
 - ⏳ Promotion lanjutan (flash terjadwal, bundling, loyal tingkat)
 
 ## Phase 4 — Marketplace Expansion 🚧 SEBAGIAN (v0.4.0-alpha.1)
@@ -60,5 +65,6 @@ Status per 2026-12-30. Setiap fase harus menghasilkan source code, dokumentasi, 
 | D-3 | Emoji sebagai ikon produk | nol aset biner; siap ganti Storage URL |
 | D-4 | Rupiah integer tanpa desimal | kebiasaan pasar; menghindari float error |
 | D-5 | Kupon tipe percent & shipping dulu | diskon nominal mudah ditambah (struktur sama) |
+| D-6 | Gudang multi-lokasi RINGAN: stok utama terpusat, lokasi = metadata transfer/opname (v0.15.0) | semua modul (POS, pesanan, resep, keuangan) membaca satu angka `p.stock` — memecahnya per lokasi = perubahan model data besar & berisiko; transfer/opname/FEFO sudah menjawab kebutuhan warung |
 
 **Eskalasi ke Owner yang menunggu keputusan**: harga langganan layanan (map/logistics berbayar), tarif komisi multi-vendor, penyedia payment gateway, target tanggal rilis produksi.

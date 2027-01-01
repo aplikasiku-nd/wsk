@@ -95,3 +95,59 @@ net     = gross − komisi − retur
 ```
 **Contoh verifikasi aktual**: v1 7 hari: gross 365.000, komisi 36.500, retur 0 → net 328.500. Draft duplicate periode-sama diganti saat generate ulang. 'Dibayar' menandai paidAt + audit + notifikasi vendor.
 
+
+## F-13 — Charge timbangan aktual (Modul Produk Segar, baru v0.12.0)
+```
+itemTimbang : charge = price × min(actualQty, qty)
+```
+Berat/jumlah aktual yang diserahkan saat pengemasan. **Kelebihan timbangan TIDAK ditagih** (maks bayar = qty pesanan — kelebihan jadi bonus pelanggan); kekurangan dihitung proporsional. Stok & mutasi gudang menyesuaikan selisih fisik (`delta = actualQty − qtySemula`, tipe mutasi *penyesuaian*). Hanya untuk satuan timbang (`WEIGHT_UNITS`: kg/liter/gram).
+**Contoh**: Ikan Nila 2 kg × Rp38.000, aktual 1,7 kg → `38.000 × min(1,7; 2) = Rp64.600` (hemat Rp11.400; stok kembali +0,3 kg).
+
+## F-14 — Subtotal efektif item (timbang / diganti / dibatalkan)
+```
+effSubtotal(item):
+  cancelled                      → 0   (refund)
+  adjusted (timbang)             → price × min(actualQty, qty)
+  lainnya (termasuk hasil swap)  → subtotal item
+```
+Penggantian disetujui pelanggan → item ditukar *in-place* (field item = produk pengganti; snapshot asli di `subOriginal`), sehingga subtotal item sudah bernilai baru. **Contoh**: item dibatalkan Rp38.000 → eff 0; hasil ganti Susu UHT ×1 Rp21.000 → eff 21.000.
+
+## F-15 — Hitung ulang total setelah penyesuaian
+```
+subtotal_baru = Σ effSubtotal(item)
+discount      = dievaluasi ulang dari kupon aktif (percent: min(round(sub×value/100), max);
+                 flat: min(value, sub); syarat minBuy dicek ulang → tak terpenuhi = 0)
+total         = subtotal_baru − discount + ongkir + serviceFee
+```
+**Ongkir TIDAK dikenakan ulang** (tetap perhitungan awal — pelanggan tidak dikenakan ongkir ulang karena penyesuaian; kupon gratis-ongkir tetap berlaku). Poin loyalti pesanan tidak diubah.
+**Contoh verifikasi aktual**: item {nila timbang 64.600; sayur 7.000; daging refund 0} → subtotal 71.600… kasus uji: {12.880 + 7.000 + 0} → subtotal 19.880, kupon SEGAR10 (min 50rb) tak terpenuhi → diskon 0, ongkir 15.000 → total 34.880.
+
+## F-16 — Laba-Rugi & Arus Kas (keuangan dasar, baru v0.13.0)
+```
+kasAuto  : saat pesanan → 'selesai' (sekali; flag cashLogged):
+           cashflow.unshift({ type:'in', amount: total_final, auto:true })
+pnlManual: hanya kategori ber-flag pnl (CASH_CATS)
+pendapatanLain = Σ kas masuk manual (pnl)      — modal TIDAK dihitung
+beban          = Σ kas keluar manual (pnl)     — pembelian dagang TIDAK
+                                                              (sudah terhitung lewat HPP saat barang terjual)
+labaKotor = pendapatanPenjualan − HPP          (HPP efektif F-14: berat aktual, refund = 0)
+labaBersih = labaKotor + pendapatanLain − beban
+arusKasBersih = Σ semua kas masuk − Σ semua kas keluar  (termasuk modal & pembelian)
+periode   : pendapatan penjualan mengikuti waktu pesanan mencapai 'selesai'
+```
+**Contoh verifikasi aktual**: penjualan 2.226.600, HPP 1.729.400 → laba kotor 497.200; manual: jual-luar 50.000 (pnl), modal 1.000.000 (bukan), operasional 150.000 (pnl), belanja 800.000 (bukan) → laba bersih **397.200**; arus kas bersih = (2.226.600+50.000+1.000.000 masuk hanya manual 1.050.000) — contoh uji: masuk 1.050.000 − keluar 950.000 = **100.000**.
+**Pembatalan tidak menyentuh kas** — state machine tidak mengizinkan batal setelah selesai, sehingga tidak ada jalur kas dobel.
+
+## F-17 — Purchase Order, utang supplier & opname (v0.15.0)
+```
+totalPO  = Σ qtyᵢ × hargaBeliᵢ
+utang    = Σ totalPO di mana (status = 'diterima' DAN paid = false)   — draft tidak dihitung
+lunas    : kas keluar OTOMATIS di Buku Kas, kategori 'belanja' (pnl:false —
+           biaya dagang sudah terhitung lewat HPP; F-16), entri auto terkunci
+terima   : stok += qty per item; mutasi type 'purchase'; harga pokok produk
+           opsional diperbarui = hargaBeli terakhir (costPrice)
+opname   : selisih = round((fisik − sistem) × 1000) / 1000
+           bila "sesuaikan stok": p.stock = fisik; mutasi 'adjust' ref OPNAME
+transfer : stok utama TIDAK berubah (delta 0, catatan rute) — keputusan D-6
+```
+**Contoh verifikasi aktual**: PO beras 10×62.000 + gula 20×15.500 = **930.000** (utang); diterima + lunas → kas keluar 930.000 kategori belanja (non-P&L); opname telur fisik 12 vs sistem 60 → selisih **−48** → stok 12 + mutasi penyesuaian.

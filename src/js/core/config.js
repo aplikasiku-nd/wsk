@@ -1,7 +1,7 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.11.1-alpha.1',
+  VERSION: 'v0.15.0-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -336,6 +336,48 @@ App.cfg = {
     refundPolicy: 'Pengembalian dana diproses 1–3 hari kerja setelah komplain diverifikasi.'
   },
 
+  /* Status yang memicu WA otomatis ke PELANGGAN saat transisi (v0.13.0).
+     'diterima' tidak termasuk — pelanggan menekan tombolnya sendiri. */
+  WA_STATUS_NOTIFY: ['dibayar', 'diproses', 'dikemas', 'dikirim', 'selesai', 'dibatalkan'],
+
+  /* SUPPLIER (sisi pembelian — v0.15.0). Berbeda dengan VENDOR (sisi
+     penjualan/mitra): supplier = sumber belanja stok toko. */
+  DEFAULT_SUPPLIERS: [
+    { id: 'sp1', name: 'Pasar Induk Kramat Jati', phone: '628111000222', address: 'Blok Pasar Induk, Jakarta Timur', note: 'Sayur & buah — belanja subuh, COD', active: true },
+    { id: 'sp2', name: 'PT Distribusi Sembako Nusantara', phone: '628111000333', address: 'Kawasan Industri Pulogadung, Jakarta', note: 'Beras, gula, minyak — tempo 7 hari', active: true },
+    { id: 'sp3', name: 'Maju Jaya Farm', phone: '628111000444', address: 'Cianjur, Jawa Barat', note: 'Ayam & telur — kirim 2×/minggu', active: true }
+  ],
+
+  /* LOKASI PENYIMPANAN (v0.15.0) — "multi-gudang ringan": stok master tetap
+     terpusat (satu angka per produk), lokasi dipakai untuk mencatat
+     TRANSFER antar titik & STOK OPNAME per titik. Keputusan D-6. */
+  DEFAULT_LOCATIONS: [
+    { id: 'l1', name: 'Gudang Utama', note: 'penyimpanan utama / cold storage' },
+    { id: 'l2', name: 'Rak Toko', note: 'etalase & area penjualan' }
+  ],
+
+  /* Kategori BUKU KAS (v0.13.0) — dipakai Admin → Keuangan.
+     dir: 'in' (kas masuk) | 'out' (kas keluar).
+     pnl: true → ikut dihitung sebagai pendapatan lain / beban pada
+     LABA-RUGI. Modal & pembelian dagangan TIDAK (modal = setoran pemilik;
+     pembelian dagang sudah terhitung lewat HPP — mencatatnya lagi sebagai
+     beban akan dobel hitung). Lihat docs/05-formula-registry.md F-16. */
+  CASH_CATS: [
+    { id: 'jual-luar',   emoji: '🧾', label: 'Penjualan Tunai di Luar Aplikasi', dir: 'in',  pnl: true },
+    { id: 'modal',       emoji: '💰', label: 'Modal / Setoran Pemilik',          dir: 'in',  pnl: false },
+    { id: 'lain-in',     emoji: '➕', label: 'Pendapatan Lain',                  dir: 'in',  pnl: true },
+    { id: 'belanja',     emoji: '🛒', label: 'Pembelian Dagangan / Stok',        dir: 'out', pnl: false },
+    { id: 'operasional', emoji: '💡', label: 'Beban Operasional (listrik/gas/transport/sewa)', dir: 'out', pnl: true },
+    { id: 'gaji',        emoji: '👷', label: 'Gaji & Upah',                      dir: 'out', pnl: true },
+    { id: 'lain-out',    emoji: '➖', label: 'Beban Lain',                       dir: 'out', pnl: true }
+  ],
+
+  /* Satuan TIMBANG — item dengan satuan ini bisa disesuaikan berat aktualnya
+     saat pengemasan (Modul Produk Segar, v0.12.0). Kelebihan timbangan TIDAK
+     ditambahkan ke harga (maks bayar = qty pesanan); kekurangan dihitung
+     proporsional. Lihat docs/05-formula-registry.md F-13. */
+  WEIGHT_UNITS: ['kg', 'liter', 'gram'],
+
   /* Business Configuration Engine — feature flags & kebijakan */
   DEFAULT_BIZ: {
     features: {
@@ -347,14 +389,20 @@ App.cfg = {
       flashSale: true,
       wishlist: true,
       loyalty: true,
-      posModule: false        // modul kasir: roadmap Phase 3
+      posModule: false,       // modul kasir: roadmap Phase 3
+      freshAdjust: true       // Modul Produk Segar (v0.12.0): timbang aktual, penggantian, pembatalan item saat pengemasan
     },
     delivery: {
       flatFee: 15000,
       freeOngkirMin: 100000,
       minOrder: 0,
       cutoffNote: 'Pesan sebelum pukul 15.00 WIB, dikirim hari yang sama.',
-      slots: ['07.00–10.00', '10.00–13.00', '13.00–16.00', '16.00–19.00']
+      slots: ['07.00–10.00', '10.00–13.00', '13.00–16.00', '16.00–19.00'],
+      /* Kuota slot (v0.14.0): maks pesanan PER SLOT PER HARI. slotQuota =
+         override per slot (key = label slot); slot tanpa entri memakai
+         slotQuotaDefault. Diatur di Pengaturan → Bisnis → Slot Pengiriman. */
+      slotQuotaDefault: 15,
+      slotQuota: {}
     },
     bankAccounts: [
       { bank: 'BCA', no: '1234567890', name: 'CV Segar Nusantara' },
@@ -441,10 +489,13 @@ App.cfg = {
     '/admin/kasir':      ['owner','admin','kasir'],
     '/admin/produk':     ['owner','admin','gudang','vendor'],
     '/admin/inventori':  ['owner','admin','gudang'],
+    '/admin/pembelian': ['owner','admin','gudang'],
+    '/admin/gudang':     ['owner','admin','gudang'],
     '/admin/pelanggan':  ['owner','admin'],
     '/admin/promosi':    ['owner','admin'],
     '/admin/resep':      ['owner','admin'],
     '/admin/laporan':    ['owner','admin'],
+    '/admin/keuangan':   ['owner','admin'],
     '/admin/vendor':     ['owner','admin'],
     '/admin/langganan':  ['owner','admin'],
     '/admin/settlement': ['owner','admin','vendor'],

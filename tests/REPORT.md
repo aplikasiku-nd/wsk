@@ -9,9 +9,9 @@ Eksekusi pengujian aktual dilakukan pada `dist/index.html` dengan browser headle
 
 Jalankan: `node tests/formula-test.js`
 
-## Hasil eksekusi terbaru (2027-01-01, v0.11.1-alpha.1)
+## Hasil eksekusi terbaru (2027-01-01, v0.15.0-alpha.1)
 
-**38 PASS, 0 FAIL** — termasuk seluruh kasus di bawah.
+**67 PASS, 0 FAIL** (61 + 6 baru: F-17 PO/utang/opname) — termasuk seluruh kasus di bawah.
 
 ## Hasil eksekusi sebelumnya (2026-12-30, v0.9.1-alpha.1)
 

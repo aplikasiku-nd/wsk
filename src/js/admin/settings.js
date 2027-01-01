@@ -163,6 +163,7 @@ App.views.adminSettings = (function(){
       ${flag('wishlist', 'Wishlist', 'Simpan produk favorit.', F.wishlist)}
       ${flag('loyalty', 'Poin Loyalti', '1 poin per Rp10.000 belanja.', F.loyalty)}
       ${flag('posModule', 'Modul Kasir POS', 'Point of Sales untuk toko fisik — kini aktif di menu Kasir POS.', F.posModule)}
+      ${flag('freshAdjust', 'Modul Produk Segar (v0.12.0)', 'Penyesuaian saat pengemasan: timbang berat aktual (harga proporsional), usulan pengganti (disetujui pelanggan), pembatalan item (refund).', F.freshAdjust !== false)}
       <div style="margin-top:18px">
       <h4 class="small muted" style="margin-bottom:6px">KEBIJAKAN PENGIRIMAN</h4>
       <div class="frow3">
@@ -195,11 +196,16 @@ App.views.adminSettings = (function(){
           <p class="tiny muted mt8" style="margin-top:6px">Unggah screenshot QRIS statis dari m-banking / e-wallet / bank milik toko (PNG/JPG/WebP ≤300KB). Bila tersedia, gambar inilah yang ditampilkan kepada pelanggan saat memilih bayar QRIS — sehingga dana masuk langsung ke rekening merchant Anda. Tanpa gambar, aplikasi menampilkan kode QR QRIS yang dibuat otomatis (jumlah tertanam; mode demo).</p>
         </div>
       </div>
-      <h4 class="small muted" style="margin:18px 0 6px">SLOT PENGIRIMAN (opsi saat checkout)</h4>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        ${s.delivery.slots.map((sl, i) => `<span class="chip">${U.esc(sl)}
-          <button onclick="App.adminSettings.slotDelete(${i})" title="Hapus slot" style="font-weight:800;font-size:15px;line-height:1">×</button></span>`).join('')}
-      </div>
+      <h4 class="small muted" style="margin:18px 0 6px">SLOT PENGIRIMAN (opsi saat checkout) + KUOTA PER SLOT/HARI (v0.14.0)</h4>
+      ${s.delivery.slots.length ? `<div class="tbl-wrap" style="margin-bottom:8px"><table class="tbl"><thead><tr><th>Slot</th><th class="num">Kuota pesanan/hari</th><th class="num">Terpakai hari ini</th><th></th></tr></thead><tbody>
+        ${s.delivery.slots.map((sl, i) => `<tr>
+          <td>${U.esc(sl)}</td>
+          <td class="num"><input class="input" type="number" min="1" id="slot-q-${i}" value="${App.orders.slotQuotaOf(sl)}" style="width:100px;text-align:center"></td>
+          <td class="num">${App.orders.slotUsageToday(sl)}</td>
+          <td><button class="btn btn-ghost btn-sm" title="Hapus slot" onclick="App.adminSettings.slotDelete(${i})">${U.icon('trash')}</button></td>
+        </tr>`).join('')}
+      </tbody></table></div>
+      <p class="tiny muted mt8" style="margin-top:4px">Kuota = maksimum pesanan per slot per hari — slot penuh otomatis tidak bisa dipilih pelanggan (model kirim hari-yang-sama; pesanan dibatalkan otomatis membebaskan kuota).</p>` : ''}
       <div class="coupon-row" style="max-width:340px">
         <input class="input" id="slot-new" placeholder="mis. 19.00–21.00">
         <button class="btn btn-outline btn-sm" onclick="App.adminSettings.slotAdd()">+ Tambah Slot</button>
@@ -415,10 +421,17 @@ App.views.adminSettings = (function(){
     s.features.wishlist = g('fl-wishlist').checked;
     s.features.loyalty = g('fl-loyalty').checked;
     s.features.posModule = g('fl-posModule').checked;
+    if (g('fl-freshAdjust')) s.features.freshAdjust = g('fl-freshAdjust').checked;   /* v0.12.0 */
     s.delivery.flatFee = Math.max(0, parseInt(g('bz-fee').value, 10) || 0);
     s.delivery.freeOngkirMin = Math.max(0, parseInt(g('bz-free').value, 10) || 0);
     s.delivery.minOrder = Math.max(0, parseInt(g('bz-min').value, 10) || 0);
     s.delivery.cutoffNote = g('bz-cutoff').value.trim() || s.delivery.cutoffNote;
+    /* v0.14.0: kuota per slot — kumpulkan dari input tabel slot */
+    if (!s.delivery.slotQuota) s.delivery.slotQuota = {};
+    s.delivery.slots.forEach((sl, i) => {
+      const el = g('slot-q-' + i);
+      if (el) s.delivery.slotQuota[sl] = Math.max(1, parseInt(el.value, 10) || s.delivery.slotQuotaDefault || 15);
+    });
     if (s.features.multiVendor) App.ui.toast('Multi Vendor aktif — kelola vendor & settlement di menu Operasional.');
     App.auth.audit('settings', 'Konfigurasi bisnis & feature flags diperbarui');
     App.db.save();
@@ -487,6 +500,7 @@ App.views.adminSettings = (function(){
     const ok = await App.ui.confirm({ title: 'Hapus slot?', message: `Hapus slot <b>${U.esc(v)}</b>?`, okLabel: 'Ya, hapus', danger: true });
     if (!ok) return;
     s.delivery.slots.splice(i, 1);
+    if (s.delivery.slotQuota) delete s.delivery.slotQuota[v];
     App.auth.audit('slot_delete', `Slot pengiriman: ${v}`);
     App.db.save();
     App.ui.toast('Slot dihapus.', 'warn');

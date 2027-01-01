@@ -546,3 +546,90 @@ Pengujian browser headless pada `dist/index.html` hasil build v0.11.1-alpha.1 (m
 | Y-18 | Test formula: 38 PASS 0 FAIL (`node tests/formula-test.js`) + QR 6/6 (`node tests/qr-test.js`) pada build v0.11.1-alpha.1 | **PASS** |
 
 **Total kumulatif: 266 skenario browser PASS (248 + 18 baru) + 38 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## Z. Modul Produk Segar (timbang aktual, substitusi, batal item) + kupon nominal — v0.12.0-alpha.1
+
+Pengujian browser headless pada `dist/index.html` hasil build v0.12.0-alpha.1 (jalur migrasi data v0.11.1 + jalur seed baru keduanya diuji).
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| Z-01 | Boot + migrasi: flag `features.freshAdjust` otomatis AKTIF pada data lama; seed baru mendapat flag dari DEFAULT_BIZ; 0 error console | **PASS** |
+| Z-02 | Detail pesanan admin (status diproses): kolom **Tindakan** muncul — ⚖ (hanya item kg/liter), 🔁, ✖ per item; hint penjelasan di bawah tabel | **PASS** |
+| Z-03 | Modal timbang: input 1,7 kg → preview live "Ditagih 1,7 kg × Rp38.000 = Rp64.600 (semula Rp76.000) — Rp11.400 lebih murah" | **PASS** |
+| Z-04 | Terapkan timbang (Ikan Nila pesan 2 kg): item `actualQty 1.7, adjusted`; subtotal/total 108.000 → **96.600**; stok nila +0,3 (12 → 12,3); mutasi tipe *penyesuaian* `delta +0.3`; adjustLog + audit `order_weigh` tercatat; perbaiki pula delta floating-point (0.30000000000000004 → dibulatkan 3 desimal) | **PASS** |
+| Z-05 | Usulkan pengganti (Susu Kedelai ×2 → Susu UHT ×1 + catatan): tersimpan `sub` lengkap (harga/stok snapshot) + `subState: pending`; stok belum berubah | **PASS** |
+| Z-06 | Halaman pelacakan pelanggan (tamu, tanpa login): panel kuning "🔁 Penggantian perlu keputusanmu" — detail usulan + selisih harga ("hemat Rp11.000") + catatan toko + tombol Setuju/Tolak; badge "Total diperbarui ⚖" di hero | **PASS** |
+| Z-07 | **Setuju Ganti**: konfirmasi → item *swap in-place* (nama/harga/qty = pengganti, `subOriginal` = snapshot asli, badge 🔁 di pelacakan); stok UHT −1 (20→19) & kedelai +2 (15→17); subtotal 96.600 → **85.600**; panel hilang setelah render; adjustLog `weigh,sub_propose,sub_approve` | **PASS** |
+| Z-08 | **Tolak pengganti** (pesanan lain, Avokad ×2 → usul Apel): item `cancelled` + alasan "Pengganti ditolak — dana item dikembalikan"; total 113.000 → **43.000**; stok avokad +2 (10→12); baris refund (coret + badge) tampil di pelacakan | **PASS** |
+| Z-09 | **Batal item admin** (Daging Sapi ×2, alasan kustom): total 346.000 → **76.000**; stok daging +2 (8→10); alasan tercatat & tampil ke pelanggan | **PASS** |
+| Z-10 | Kupon **Nominal (Rp)** via Admin → Promosi: tipe "Nominal (Rp)" tersedia di form; validasi Rp500–10jt; note otomatis "Potongan Rp5.000, min. belanja Rp25.000"; tersimpan `type: flat` | **PASS** |
+| Z-11 | Kupon flat di keranjang pelanggan: apply `POTONG5RB` pada belanja Rp64.000 → diskon Rp5.000 (engine flat F-12 kini dapat dibuat & dipakai penuh lewat UI) | **PASS** |
+| Z-12 | Laporan (revenue/COGS/terlaris/CSV) memakai `itemCharge` efektif: halaman render tanpa error, laba kotor terhitung dari item timbang/refund | **PASS** |
+| Z-13 | **Guard**: `weighItem` pada pesanan berstatus *dikirim* ditolak — "Pesanan sudah dikirim/selesai — tidak bisa disesuaikan lagi."; role vendor tanpa tombol aksi | **PASS** |
+| Z-14 | Test formula: **51 PASS 0 FAIL** (38 + 13 baru: F-13 timbang proporsional & cap, F-14 subtotal efektif, F-15 recalc total + evaluasi ulang kupon) + QR 6/6 | **PASS** |
+
+**Total kumulatif: 280 skenario browser PASS (266 + 14 baru) + 51 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## AA. Kas & Laba-Rugi + WA otomatis ke pelanggan — v0.13.0-alpha.1
+
+Pengujian browser headless pada `dist/index.html` hasil build v0.13.0-alpha.1 (jalur migrasi data v0.12.0 + jalur seed baru keduanya diuji).
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| AA-01 | Boot + migrasi backfill `_cashInit`: data lama dengan 18 pesanan selesai → **18 entri kas otomatis** tercatat (sekali saja; waktu capai-selesai asli sebagai tanggal entri); 0 error console | **PASS** |
+| AA-02 | Menu baru **"💰 Kas & Laba-Rugi"** tampil di sidebar admin (Operasional, setelah Laporan); halaman render dengan KPI + tab + filter periode | **PASS** |
+| AA-03 | Tab Buku Kas: 18 baris 🧾 otomatis (badge "otomatis", tanpa tombol edit/hapus); KPI masuk Rp1.777.800 / keluar 0 / saldo Rp1.777.800 konsisten dengan total pesanan selesai seed | **PASS** |
+| AA-04 | **CRUD kas manual**: tambah keluar Beban Operasional Rp150.000 ("bayar listrik bulan ini") + masuk Modal Rp1.000.000 → tersimpan (type/category/amount/by), audit `cash_create` tercatat, baris manual punya tombol edit/hapus | **PASS** |
+| AA-05 | **Tab Laba-Rugi**: Pendapatan 1.777.800 (18 pesanan) − HPP 1.341.000 = Laba Kotor 436.800 (margin 24,6%) − Beban 150.000 = **Laba Bersih 286.800**; Modal 1.000.000 tampil di panel "Di luar Laba-Rugi" (TIDAK mempengaruhi laba); Arus Kas 2.777.800 − 150.000 = 2.627.800 | **PASS** |
+| AA-06 | **Bug tanda ditemukan & diperbaiki saat uji**: HPP/beban/kas keluar tampil "+Rp…" (signed formatter) → opsi tampilan khusus pengurang, kini benar "−Rp…" | **PASS** |
+| AA-07 | Pesan WA status **adaptif metode pengiriman**: dikirim → "🛵 sedang diantar kurir (slot …)" vs pickup → "🏬 SIAP DIAMBIL di toko"; dibayar mencantumkan total; dibatalkan menyebut pengembalian dana; header nama toko + nomor pesanan | **PASS** |
+| AA-08 | **Wiring transisi → WA**: transisi diproses & dikemas → `notifyCustomerStatus` terpanggil dengan status benar; flag `waCustomer` tertulis pada entri statusHistory masing-masing | **PASS** |
+| AA-09 | **Kas otomatis saat selesai**: transisi berantai sampai 'selesai' → +1 entri kas otomatis (amount = total 346.000, source 'order'), flag `cashLogged` aktif, WA 'selesai' terpanggil terakhir | **PASS** |
+| AA-10 | **Dedup flag**: `notifyCustomerStatus` dipanggil ulang pada entri riwayat yang sudah bertanda `waCustomer` → skip (ok:false, skip:true, tidak menambah panggilan); implementasi asli dipulihkan via reload sebelum uji (temuan: uji pertama memakai mock tanpa guard — diperbaiki metodologi uji) | **PASS** |
+| AA-11 | **RBAC**: kasir login → `can('/admin/keuangan')` = false (tidak berhak; hanya owner/admin) | **PASS** |
+| AA-12 | Seed baru (localStorage kosong): 18 entri kas otomatis langsung tersedia; versi v0.13.0-alpha.1; 0 error console | **PASS** |
+
+**Total kumulatif: 292 skenario browser PASS (280 + 12 baru) + 61 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## AB. Buku alamat pelanggan + kuota slot pengiriman — v0.14.0-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| AB-01 | Migrasi: alamat lama pelanggan (string) → `addresses[0]` "Alamat Utama" (isDefault); `slotQuota` kosong terisi; 0 error console | **PASS** |
+| AB-02 | Akun Saya → Alamat Tersimpan: daftar + tombol Tambah/Edit/Hapus/Jadikan Utama; tambah "Kantor" tersimpan (2 alamat, utama tetap) | **PASS** |
+| AB-03 | Jadikan Utama: bendera pindah + `cust.address` ikut diperbarui | **PASS** |
+| AB-04 | Checkout: dropdown 2 alamat tersimpan + "✍️ Tulis alamat baru…"; textarea terisi alamat utama; memilih alamat tersimpan mengisi textarea | **PASS** |
+| AB-05 | Checkout alamat baru (label "Rumah Orang Tua", centang simpan) → pesanan sukses: alamat tersimpan ke buku (3 alamat), snapshot alamat pesanan benar, `deliveryDate` tercatat | **PASS** |
+| AB-06 | Slot checkout tampil "· sisa N kuota"; kuota slot 07.00–10.00 = 1 dengan 1 terpakai → API `create()` ditolak: "Slot 07.00–10.00 penuh hari ini…" | **PASS** |
+| AB-07 | Slot penuh tampil "— PENUH [disabled]" + otomatis terpilih slot tersedia berikutnya | **PASS** |
+| AB-08 | Pembatalan pesanan → kuota slot terbebas (usage 1 → 0) | **PASS** |
+| AB-09 | Seed baru: v0.14.0 jalan bersih (orders terisi, slotQuota {}), 0 error console | **PASS** |
+
+**Total kumulatif: 301 skenario browser PASS (292 + 9 baru) + 61 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## AC. Procurement/Supplier + Gudang multi-lokasi ringan — v0.15.0-alpha.1
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| AC-01 | Seed baru: 3 supplier, 2 lokasi, 2 contoh PO (1 diterima-hutang Rp930rb, 1 draft), `opnames` siap; 0 error console | **PASS** |
+| AC-02 | Halaman Pembelian & Supplier + Gudang tampil di sidebar; KPI akurat (total diterima Rp930rb, utang Rp930rb, 1 draft, 3 supplier) | **PASS** |
+| AC-03 | **⚡ Terima PO draft** (updcost + autolunas): stok tomat 30→50, harga pokok 9.800→9.000, 2 mutasi "pembelian", PO diterima+lunas, **kas keluar otomatis** Rp500.000 (kategori belanja, auto/terkunci, ref PO), utang tersisa 1 | **PASS** |
+| AC-04 | **Buat PO via form**: hint histori harga ("Terakhir dibeli: Rp9.000 dari Pasar Induk Kramat Jati (1 Jan, PO-270101-001)"), item + total tersimpan (PO-270101-002 Rp44.000, draft), audit tercatat | **PASS** |
+| AC-05 | Supplier CRUD: tambah "Toko Grosir Dekat" (4 supplier); tautan WA pesan-terisi tersedia per supplier | **PASS** |
+| AC-06 | **🔀 Transfer**: Kangkung ×5 Gudang Utama → Rak Toko tercatat (locFrom/locTo, qty, catatan, delta 0) — stok utama TIDAK berubah (36); audit tercatat | **PASS** |
+| AC-07 | **🧮 Opname + sesuaikan stok**: telur fisik 12 vs sistem 60 → stok 12, mutasi penyesuaian −48 ref OPNAME, riwayat opname + audit tercatat | **PASS** |
+| AC-08 | **⏰ FEFO**: 9 produk ber-kedaluwarsa urut prioritas (#1 paling dekat expiry), badge sisa hari | **PASS** |
+| AC-09 | **📍 Lokasi CRUD**: tambah "Cold Storage" (3 lokasi); lokasi terpakai riwayat tidak bisa dihapus (guard) | **PASS** |
+| AC-10 | Inventori mengenali tipe mutasi baru: "pembelian" (hijau) & "transfer lokasi" (netral) | **PASS** |
+| AC-11 | **RBAC**: kasir TIDAK berhak ke /admin/pembelian & /admin/gudang; role gudang BOLEH | **PASS** |
+| AC-12 | **Migrasi data lama** (simulasi v0.14.0): supplier & lokasi terisi sekali, purchases kosong (contoh PO hanya di seed baru), 23 pesanan + buku alamat pelanggan utuh, 0 error console | **PASS** |
+
+**Total kumulatif: 313 skenario browser PASS (301 + 12 baru) + 67 test formula PASS + 6 test QR decode-back PASS.**

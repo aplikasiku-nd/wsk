@@ -8,13 +8,15 @@ App.views.adminReports = (function(){
     const orders = s.orders.filter(o => o.status !== 'dibatalkan' && new Date(o.createdAt) >= from);
     const canceled = s.orders.filter(o => o.status === 'dibatalkan' && new Date(o.createdAt) >= from);
     const revenue = orders.reduce((t, o) => t + o.total, 0);
-    const cogs = orders.reduce((t, o) => t + o.items.reduce((x, i) => x + i.cost * i.qty, 0), 0);
+    /* COGS memakai konsumsi FISIK (berat aktual) via itemCharge — v0.12.0 */
+    const cogs = orders.reduce((t, o) => t + o.items.reduce((x, i) => x + App.orders.itemCharge(i).cost * App.orders.itemCharge(i).qty, 0), 0);
     const gross = revenue - cogs;
     /* produk terlaris pada periode */
     const agg = {};
     for (const o of orders) for (const i of o.items){
+      const ch = App.orders.itemCharge(i);
       agg[i.productId] = agg[i.productId] || { name: i.name, emoji: i.emoji, imageUrl: i.imageUrl || null, unit: i.unit, qty: 0, rev: 0 };
-      agg[i.productId].qty += i.qty; agg[i.productId].rev += i.subtotal;
+      agg[i.productId].qty += ch.qty; agg[i.productId].rev += ch.subtotal;
     }
     const top = Object.values(agg).sort((a, b) => b.qty - a.qty).slice(0, 10);
     /* per hari */
@@ -60,7 +62,7 @@ App.views.adminReports = (function(){
     const orders = s.orders.filter(o => o.status !== 'dibatalkan' && new Date(o.createdAt) >= from);
     const rows = [['No Pesanan','Tanggal','Pelanggan','Status','Metode','Subtotal','Diskon','Ongkir','Total','Laba Kotor']];
     for (const o of orders){
-      const cogs = o.items.reduce((t, i) => t + i.cost * i.qty, 0);
+      const cogs = o.items.reduce((t, i) => { const ch = App.orders.itemCharge(i); return t + ch.cost * ch.qty; }, 0);
       rows.push([o.orderNo, o.createdAt, o.customerName, App.cfg.statusView(o.deliveryMethod, o.status).label, o.paymentMethod,
         o.subtotal, o.discountTotal, o.deliveryFee, o.total, o.subtotal - cogs]);
     }

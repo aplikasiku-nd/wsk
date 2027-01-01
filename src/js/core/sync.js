@@ -1,9 +1,12 @@
-/* App.wa — Notifikasi WhatsApp otomatis ke Owner (v0.10.0)
+/* App.wa — Notifikasi WhatsApp otomatis: ke Owner (v0.10.0) + ke PELANGGAN
+   saat status pesanan berubah (v0.13.0).
    Provider: Fonnte (api.fonnte.com/send) — token gratis dari dashboard Fonnte.
-   Titik kirim: (1) perangkat pelanggan saat checkout sukses; (2) perangkat
+   Titik kirim owner: (1) perangkat pelanggan saat checkout sukses; (2) perangkat
    admin saat merge antrean cloud (melengkapi bila #1 gagal — flag waNotified
-   pada pesanan mencegah dobel kirim). Berlaku juga di mode lokal (tanpa
-   cloud): pesanan baru tetap dikirim dari perangkat pembuat pesanan.
+   pada pesanan mencegah dobel kirim). Titik kirim pelanggan: perangkat yang
+   melakukan transisi status (admin mengubah status / pelanggan menekan
+   "Sudah Diterima") — flag waCustomer pada entri riwayat mencegah dobel kirim.
+   Berlaku juga di mode lokal (tanpa cloud).
    ⚠️ Keamanan: token tersimpan di settings (ikut snapshot) — siapa pun yang
    bisa membaca data toko dapat membaca token. Gunakan token khusus notifikasi
    (bisa dibuat/dicabut kapan saja di dashboard Fonnte), bukan token utama. */
@@ -71,6 +74,43 @@ App.wa = (function(){
     }
     return r;
   }
+  /* v0.13.0 — pesan STATUS PESANAN untuk pelanggan (label adaptif metode
+     pengiriman: "Siap Diambil di Toko" vs "Sedang Diantar", dsb.) */
+  function statusMessage(o, to){
+    const st = App.db.state.settings;
+    const label = App.cfg.statusView(o.deliveryMethod, to).label;
+    const total = U.rp(o.total);
+    const body = {
+      dibayar:     `✅ Pembayaran pesanan *${o.orderNo}* sudah kami terima (*${total}*) — pesananmu segera kami proses. 🙏`,
+      diproses:    `👩‍🍳 Pesanan *${o.orderNo}* sedang kami siapkan${o.adjusted ? ' (total diperbarui menjadi *' + total + '* setelah penyesuaian pengemasan)' : ''}. Pantau statusnya di aplikasi ya!`,
+      dikemas:     `📦 Pesanan *${o.orderNo}* sudah kami kemas — siap meluncur!`,
+      dikirim:     o.deliveryMethod === 'pickup'
+                     ? `🏬 Pesanan *${o.orderNo}* *SIAP DIAMBIL di toko* — mampir ya!`
+                     : `🛵 Pesanan *${o.orderNo}* sedang diantar kurir${o.deliverySlot ? ' (slot ' + o.deliverySlot + ')' : ''}. Siapkan uang kembalian bila COD ya!`,
+      selesai:     `🎉 Pesanan *${o.orderNo}* selesai — total *${total}*. Terima kasih sudah berbelanja di ${st.storeName} 🥬🙏`,
+      dibatalkan:  `⚠️ Pesanan *${o.orderNo}* dibatalkan — dana/sesuai kebijakan dikembalikan. Hubungi toko bila ada pertanyaan ya.`
+    }[to] || `📋 Status pesanan *${o.orderNo}* kini: ${label}.`;
+    return `🥬 *${st.storeName}*\n` + body + `\n— notifikasi otomatis dari aplikasi ${st.appName}`;
+  }
+  /* kirim WA status ke pelanggan; tandai entri riwayat agar tidak dobel kirim
+     saat snapshot di-merge antar perangkat (pola sama dengan waNotified) */
+  async function notifyCustomerStatus(order, to, hist){
+    const c = cfg();
+    if (!c.enabled || !c.token) return { ok: false, skip: true };
+    if (!order || !order.phone || String(order.phone) === '—') return { ok: false, skip: true };
+    if (hist && hist.waCustomer) return { ok: false, skip: true };
+    const target = canon(order.phone);
+    if (!target) return { ok: false, skip: true };
+    const r = await sendText(target, statusMessage(order, to));
+    if (r.ok){
+      if (hist) hist.waCustomer = true;
+      try{ App.db.save(); }catch(e){ /* abaikan */ }
+    } else {
+      c.lastErr = r.msg || 'tidak diketahui';
+      console.warn('[wa] notifikasi status ke pelanggan gagal:', r.msg);
+    }
+    return r;
+  }
   async function test(){
     const c = cfg();
     if (!c.token || !c.targetPhone) return App.ui.toast('Isi nomor WA tujuan & token dulu, lalu Simpan.', 'err');
@@ -81,7 +121,7 @@ App.wa = (function(){
     try{ App.db.save(); }catch(e){ /* abaikan */ }
     App.router.render();
   }
-  return { cfg, canon, orderMessage, sendText, notifyNewOrder, test };
+  return { cfg, canon, orderMessage, sendText, notifyNewOrder, notifyCustomerStatus, statusMessage, test };
 })();
 
 /* sync.js — Sinkronisasi cloud multi-perangkat (v0.8.0) + Cloud Storefront (v0.9.7)

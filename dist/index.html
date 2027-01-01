@@ -979,7 +979,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.11.1-alpha.1',
+  VERSION: 'v0.15.0-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -1314,6 +1314,48 @@ App.cfg = {
     refundPolicy: 'Pengembalian dana diproses 1–3 hari kerja setelah komplain diverifikasi.'
   },
 
+  /* Status yang memicu WA otomatis ke PELANGGAN saat transisi (v0.13.0).
+     'diterima' tidak termasuk — pelanggan menekan tombolnya sendiri. */
+  WA_STATUS_NOTIFY: ['dibayar', 'diproses', 'dikemas', 'dikirim', 'selesai', 'dibatalkan'],
+
+  /* SUPPLIER (sisi pembelian — v0.15.0). Berbeda dengan VENDOR (sisi
+     penjualan/mitra): supplier = sumber belanja stok toko. */
+  DEFAULT_SUPPLIERS: [
+    { id: 'sp1', name: 'Pasar Induk Kramat Jati', phone: '628111000222', address: 'Blok Pasar Induk, Jakarta Timur', note: 'Sayur & buah — belanja subuh, COD', active: true },
+    { id: 'sp2', name: 'PT Distribusi Sembako Nusantara', phone: '628111000333', address: 'Kawasan Industri Pulogadung, Jakarta', note: 'Beras, gula, minyak — tempo 7 hari', active: true },
+    { id: 'sp3', name: 'Maju Jaya Farm', phone: '628111000444', address: 'Cianjur, Jawa Barat', note: 'Ayam & telur — kirim 2×/minggu', active: true }
+  ],
+
+  /* LOKASI PENYIMPANAN (v0.15.0) — "multi-gudang ringan": stok master tetap
+     terpusat (satu angka per produk), lokasi dipakai untuk mencatat
+     TRANSFER antar titik & STOK OPNAME per titik. Keputusan D-6. */
+  DEFAULT_LOCATIONS: [
+    { id: 'l1', name: 'Gudang Utama', note: 'penyimpanan utama / cold storage' },
+    { id: 'l2', name: 'Rak Toko', note: 'etalase & area penjualan' }
+  ],
+
+  /* Kategori BUKU KAS (v0.13.0) — dipakai Admin → Keuangan.
+     dir: 'in' (kas masuk) | 'out' (kas keluar).
+     pnl: true → ikut dihitung sebagai pendapatan lain / beban pada
+     LABA-RUGI. Modal & pembelian dagangan TIDAK (modal = setoran pemilik;
+     pembelian dagang sudah terhitung lewat HPP — mencatatnya lagi sebagai
+     beban akan dobel hitung). Lihat docs/05-formula-registry.md F-16. */
+  CASH_CATS: [
+    { id: 'jual-luar',   emoji: '🧾', label: 'Penjualan Tunai di Luar Aplikasi', dir: 'in',  pnl: true },
+    { id: 'modal',       emoji: '💰', label: 'Modal / Setoran Pemilik',          dir: 'in',  pnl: false },
+    { id: 'lain-in',     emoji: '➕', label: 'Pendapatan Lain',                  dir: 'in',  pnl: true },
+    { id: 'belanja',     emoji: '🛒', label: 'Pembelian Dagangan / Stok',        dir: 'out', pnl: false },
+    { id: 'operasional', emoji: '💡', label: 'Beban Operasional (listrik/gas/transport/sewa)', dir: 'out', pnl: true },
+    { id: 'gaji',        emoji: '👷', label: 'Gaji & Upah',                      dir: 'out', pnl: true },
+    { id: 'lain-out',    emoji: '➖', label: 'Beban Lain',                       dir: 'out', pnl: true }
+  ],
+
+  /* Satuan TIMBANG — item dengan satuan ini bisa disesuaikan berat aktualnya
+     saat pengemasan (Modul Produk Segar, v0.12.0). Kelebihan timbangan TIDAK
+     ditambahkan ke harga (maks bayar = qty pesanan); kekurangan dihitung
+     proporsional. Lihat docs/05-formula-registry.md F-13. */
+  WEIGHT_UNITS: ['kg', 'liter', 'gram'],
+
   /* Business Configuration Engine — feature flags & kebijakan */
   DEFAULT_BIZ: {
     features: {
@@ -1325,14 +1367,20 @@ App.cfg = {
       flashSale: true,
       wishlist: true,
       loyalty: true,
-      posModule: false        // modul kasir: roadmap Phase 3
+      posModule: false,       // modul kasir: roadmap Phase 3
+      freshAdjust: true       // Modul Produk Segar (v0.12.0): timbang aktual, penggantian, pembatalan item saat pengemasan
     },
     delivery: {
       flatFee: 15000,
       freeOngkirMin: 100000,
       minOrder: 0,
       cutoffNote: 'Pesan sebelum pukul 15.00 WIB, dikirim hari yang sama.',
-      slots: ['07.00–10.00', '10.00–13.00', '13.00–16.00', '16.00–19.00']
+      slots: ['07.00–10.00', '10.00–13.00', '13.00–16.00', '16.00–19.00'],
+      /* Kuota slot (v0.14.0): maks pesanan PER SLOT PER HARI. slotQuota =
+         override per slot (key = label slot); slot tanpa entri memakai
+         slotQuotaDefault. Diatur di Pengaturan → Bisnis → Slot Pengiriman. */
+      slotQuotaDefault: 15,
+      slotQuota: {}
     },
     bankAccounts: [
       { bank: 'BCA', no: '1234567890', name: 'CV Segar Nusantara' },
@@ -1419,10 +1467,13 @@ App.cfg = {
     '/admin/kasir':      ['owner','admin','kasir'],
     '/admin/produk':     ['owner','admin','gudang','vendor'],
     '/admin/inventori':  ['owner','admin','gudang'],
+    '/admin/pembelian': ['owner','admin','gudang'],
+    '/admin/gudang':     ['owner','admin','gudang'],
     '/admin/pelanggan':  ['owner','admin'],
     '/admin/promosi':    ['owner','admin'],
     '/admin/resep':      ['owner','admin'],
     '/admin/laporan':    ['owner','admin'],
+    '/admin/keuangan':   ['owner','admin'],
     '/admin/vendor':     ['owner','admin'],
     '/admin/langganan':  ['owner','admin'],
     '/admin/settlement': ['owner','admin','vendor'],
@@ -1619,7 +1670,12 @@ App.seed = (function(){
       settlements: [],
       packages: structuredClone(App.cfg.DEFAULT_PACKAGES),
       recipes: structuredClone(App.cfg.DEFAULT_RECIPES),   /* Menu Hari Ini (v0.10.0) */
-      subscriptions: []   /* langganan pelanggan aktif */
+      subscriptions: [],   /* langganan pelanggan aktif */
+      /* v0.15.0 — pembelian & gudang */
+      suppliers: structuredClone(App.cfg.DEFAULT_SUPPLIERS),
+      purchases: [],        /* contoh PO diisi setelah products tersusun */
+      locations: structuredClone(App.cfg.DEFAULT_LOCATIONS),
+      opnames: []
     };
     const skuPref = ['SAY','BUH','BMB','DAG','TLR','SBC','MKN','RMH'];
     state.products = P.map((p, i) => {
@@ -1640,6 +1696,22 @@ App.seed = (function(){
     state.products = state.products.concat(structuredClone(CFG.DEFAULT_ECARAN_PRODUCTS).map(ep => ({
       ...ep, vendor: ep.vendor || state.settings.storeName, createdAt: ep.createdAt || now.toISOString()
     })));
+
+    /* --- contoh Purchase Order (v0.15.0): 1 draft + 1 diterima-hutang --- */
+    const mkPoItem = (pid, qty, cost) => { const p = state.products.find(x => x.id === pid);
+      return { productId: pid, name: p.name, emoji: p.emoji, unit: p.unit, qty, unitCost: cost }; };
+    state.purchases.push({
+      id: 'po1', poNo: 'PO-261231-001', supplierId: 'sp2',
+      items: [mkPoItem('p46', 10, 62000), mkPoItem('p47', 20, 15500)],
+      total: 10 * 62000 + 20 * 15500, status: 'diterima', paid: false, paidAt: null,
+      note: 'sembako pekanan — tempo 7 hari', createdAt: U.daysAgo(1), receivedAt: U.daysAgo(1)
+    });
+    state.purchases.push({
+      id: 'po2', poNo: 'PO-270101-001', supplierId: 'sp1',
+      items: [mkPoItem('p6', 20, 9000), mkPoItem('p9', 10, 32000)],
+      total: 20 * 9000 + 10 * 32000, status: 'draft', paid: false, paidAt: null,
+      note: 'belanja subuh besok', createdAt: now.toISOString(), receivedAt: null
+    });
 
     /* --- users (password: lihat cfg.DEMO_ACCOUNTS) --- */
     const mkUser = async (id, name, email, role) => ({ id, name, email, phone: '0812' + String(8000000 + Math.abs(id.length * 7717)).slice(0, 7),
@@ -2112,6 +2184,22 @@ App.orders = (function(){
     const today = s.orders.filter(o => o.orderNo.startsWith(s.settings.invoicePrefix + '-' + dstr)).length + 1;
     return `${s.settings.invoicePrefix}-${dstr}-${String(today).padStart(3, '0')}`;
   }
+  /* ---- kuota slot pengiriman (v0.14.0) ----
+     Kuota = maks pesanan per slot PER HARI (model kirim hari-yang-sama).
+     Pemakaian dihitung dari pesanan TIDAK dibatalkan yang slot-nya sama
+     dan tanggal kirimnya (deliveryDate; fallback createdAt pra-v0.14.0)
+     adalah hari ini. Pembatalan otomatis membebaskan kuota. */
+  const todayStr = () => new Date().toISOString().slice(0, 10);
+  function slotQuotaOf(slot){
+    const d = S().settings.delivery;
+    if (!slot) return Infinity;
+    return Math.max(1, (d.slotQuota && d.slotQuota[slot]) || d.slotQuotaDefault || 15);
+  }
+  function slotUsageToday(slot){
+    const t = todayStr();
+    return S().orders.filter(o => o.deliverySlot === slot && o.status !== 'dibatalkan' &&
+      (o.deliveryDate || o.createdAt.slice(0, 10)) === t).length;
+  }
   function create({ customerName, phone, email, address, note, deliveryMethod, deliverySlot, paymentMethod }){
     const s = S();
     const cart = App.cart.items();
@@ -2140,6 +2228,10 @@ App.orders = (function(){
       if (c.type === 'flat') discount = Math.min(c.value, t.subtotal);
       if (c.type === 'shipping') freeShip = true;
     }
+    /* v0.14.0: kuota slot — tolak bila slot hari ini penuh */
+    if (deliveryMethod === 'kirim' && deliverySlot && slotUsageToday(deliverySlot) >= slotQuotaOf(deliverySlot)){
+      return { ok: false, msg: `Slot ${deliverySlot} penuh hari ini — pilih slot lain atau ambil di toko ya 🙏` };
+    }
     const deliveryFee = deliveryMethod === 'pickup' ? 0 : ((t.subtotal >= s.settings.delivery.freeOngkirMin || freeShip) ? 0 : s.settings.delivery.flatFee);
     const total = t.subtotal - discount + deliveryFee;
     /* catat / temukan pelanggan */
@@ -2157,7 +2249,8 @@ App.orders = (function(){
     const status = (paymentMethod === 'transfer' || paymentMethod === 'qris') ? 'menunggu_pembayaran' : 'menunggu_konfirmasi';
     const order = {
       id: U.uid(), orderNo, customerId: cust.id, customerName, phone, address, note,
-      deliveryMethod, deliverySlot, items, subtotal: t.subtotal, discountTotal: discount,
+      deliveryMethod, deliverySlot, deliveryDate: deliveryMethod === 'kirim' ? todayStr() : null,
+      items, subtotal: t.subtotal, discountTotal: discount,
       couponCode: c ? c.code : null, deliveryFee, serviceFee: 0, total,
       paymentMethod, paymentStatus: 'menunggu', status, source: 'online',
       statusHistory: [{ status: 'draft', at: new Date().toISOString(), by: customerName, note: 'Dibuat dari keranjang' },
@@ -2228,6 +2321,7 @@ App.orders = (function(){
       createdAt: now, pointsEarned: 0
     };
     s.orders.push(order);
+    logCashIn(order, 'pos');   /* v0.13.0: kas masuk otomatis — POS langsung selesai */
     for (const it of orderItems){
       const p = s.products.find(x => x.id === it.productId);
       p.stock -= it.qty;
@@ -2246,8 +2340,10 @@ App.orders = (function(){
     if (!allowed.includes(to)) return { ok: false, msg: `Transisi ${o.status} → ${to} tidak valid.` };
     o.status = to;
     const me = App.auth.user();
-    o.statusHistory.push({ status: to, at: new Date().toISOString(), by: me ? me.name : 'pelanggan', note });
+    const hist = { status: to, at: new Date().toISOString(), by: me ? me.name : 'pelanggan', note };
+    o.statusHistory.push(hist);
     if (to === 'dibayar') o.paymentStatus = 'diterima';
+    if (to === 'selesai') logCashIn(o, o.source === 'pos' ? 'pos' : 'order');   /* v0.13.0: kas masuk otomatis */
     if (to === 'dibatalkan'){
       /* kembalikan stok + movement retur */
       const s = S();
@@ -2266,6 +2362,13 @@ App.orders = (function(){
         to === 'dibatalkan' ? 'Pesanan dibatalkan, dana dikembalikan sesuai kebijakan.' : 'Status pesanan kamu kini: ' + label, ST()[to].ico);
     }
     App.db.save();
+    /* v0.13.0: WA otomatis ke pelanggan saat status berubah (Fonnte — bila
+       aktif di Pengaturan → Bisnis). 'diterima' tidak dikirim (pelanggan
+       yang menekan tombolnya sendiri). Flag waCustomer di entri riwayat
+       mencegah dobel kirim saat snapshot di-merge antar perangkat. */
+    if (CFG.WA_STATUS_NOTIFY.includes(to)){
+      try{ if (App.wa) App.wa.notifyCustomerStatus(o, to, hist).catch(() => {}); }catch(e){ /* abaikan */ }
+    }
     return { ok: true };
   }
   /* Konfirmasi pembayaran oleh pelanggan (QRIS/transfer) — §12: bukti opsional,
@@ -2313,7 +2416,229 @@ App.orders = (function(){
         at: h ? U.dt(h.at) : null };
     });
   }
-  return { create, createPosSale, byNo, canNext, transition, timeline, nextNo, confirmPayment, verifyPayment };
+
+  /* ============================================================
+     🥬 MODUL PRODUK SEGAR (v0.12.0) — berat aktual, substitusi &
+     pembatalan item saat pengemasan (sebelum pesanan dikirim).
+     - Timbang: harga mengikuti berat aktual, maks = qty pesanan
+       (kelebihan timbangan jadi bonus, tidak ditagih — F-13).
+     - Substitusi: toko mengusulkan pengganti → pelanggan menyetujui
+       di halaman pelacakan; ditolak → item di-refund.
+     - Batal item: stok kembali, item di-refund.
+     Semua aksi tercatat di o.adjustLog + audit trail, total dihitung
+     ulang (diskon kupon dievaluasi ulang; ongkir TIDAK dikenakan
+     ulang — tetap seperti perhitungan awal). */
+  const ADJUSTABLE = ['menunggu_pembayaran', 'menunggu_konfirmasi', 'dibayar', 'diproses', 'dikemas'];
+  const DECIDABLE = ['menunggu_pembayaran', 'menunggu_konfirmasi', 'dibayar', 'diproses', 'dikemas'];
+  function freshOn(){ const f = S().settings.features; return f ? f.freshAdjust !== false : true; }
+  function canAdjust(o){ return freshOn() && ADJUSTABLE.includes(o.status); }
+  function canDecide(o){ return DECIDABLE.includes(o.status); }   /* pelanggan masih bisa memutus usulan */
+  function isWeighable(it){ return (CFG.WEIGHT_UNITS || []).includes(it.unit); }
+  function now(){ return new Date().toISOString(); }
+  function log(o, kind, it, detail, by){
+    (o.adjustLog = o.adjustLog || []).push({ at: now(), by: by || 'sistem', kind, item: it ? it.name : '', detail });
+  }
+  /* subtotal efektif per item setelah penyesuaian (laporan & pembayaran) */
+  function effSubtotal(it){
+    if (it.cancelled) return 0;
+    if (it.adjusted && it.actualQty != null) return it.price * Math.min(it.actualQty, it.qty);
+    return it.subtotal;
+  }
+  /* ringkasan tagihan & konsumsi fisik utk laporan (revenue vs COGS) */
+  function itemCharge(it){
+    if (it.cancelled) return { qty: 0, billQty: 0, price: it.price, cost: 0, subtotal: 0 };
+    const weighed = it.adjusted && it.actualQty != null;
+    return { qty: weighed ? it.actualQty : it.qty,          /* keluar gudang */
+             billQty: weighed ? Math.min(it.actualQty, it.qty) : it.qty,  /* ditagih */
+             price: it.price, cost: it.cost,
+             subtotal: it.price * (weighed ? Math.min(it.actualQty, it.qty) : it.qty) };
+  }
+  /* hitung ulang total pesanan (dipanggil setelah tiap penyesuaian item) */
+  function recalc(o){
+    const s = S();
+    const subtotal = o.items.reduce((t, it) => t + effSubtotal(it), 0);
+    let discount = 0;
+    const c = o.couponCode ? (s.settings.coupons || []).find(x => x.code === o.couponCode && x.active !== false) : null;
+    if (c && subtotal >= (c.minBuy || 0)){
+      if (c.type === 'percent') discount = Math.min(Math.round(subtotal * c.value / 100), c.max || Infinity);
+      else if (c.type === 'flat') discount = Math.min(c.value, subtotal);
+      /* shipping: ongkir tidak berubah — tetap perhitungan awal */
+    }
+    o.subtotal = subtotal;
+    o.discountTotal = discount;
+    o.total = subtotal - discount + (o.deliveryFee || 0) + (o.serviceFee || 0);
+  }
+  /* konsumsi fisik tercatat saat ini (stok sudah dipotong sejumlah ini) */
+  const consumedOf = it => (it.adjusted && it.actualQty != null) ? it.actualQty : it.qty;
+  function returnStock(o, it, qty, note, by){
+    const s = S();
+    const p = s.products.find(x => x.id === it.productId);
+    if (!p || !qty) return;
+    p.stock += qty;
+    s.movements.unshift({ id: U.uid(), productId: p.id, delta: qty, type: 'return', ref: o.orderNo, note, by: by || 'sistem', at: now() });
+  }
+
+  /* ⚖ Timbang aktual — stok disesuaikan selisih fisik, tagihan maks = pesanan */
+  function weighItem(orderNo, idx, actualQty, by){
+    const o = byNo(orderNo);
+    if (!o) return { ok: false, msg: 'Pesanan tidak ditemukan.' };
+    if (!canAdjust(o)) return { ok: false, msg: 'Pesanan sudah dikirim/selesai — tidak bisa disesuaikan lagi.' };
+    const it = o.items[idx];
+    if (!it) return { ok: false, msg: 'Item tidak ditemukan.' };
+    if (it.cancelled) return { ok: false, msg: 'Item sudah dibatalkan (refund).' };
+    if (it.subState === 'pending') return { ok: false, msg: 'Selesaikan dulu usulan penggantian untuk item ini.' };
+    const q = Math.round(parseFloat(actualQty) * 1000) / 1000;
+    if (!isFinite(q) || q <= 0) return { ok: false, msg: 'Masukkan berat aktual (lebih dari 0).' };
+    const s = S();
+    const p = s.products.find(x => x.id === it.productId);
+    if (p){
+      const delta = Math.round((q - consumedOf(it)) * 1000) / 1000;   /* + = ambil stok tambahan, − = kembalikan sisa */
+      p.stock = Math.round((p.stock - delta) * 1000) / 1000;
+      s.movements.unshift({ id: U.uid(), productId: p.id, delta: -delta, type: 'adjust', ref: orderNo,
+        note: `Timbangan aktual ${q} ${it.unit} (pesan ${it.qty})`, by: by || 'sistem', at: now() });
+    }
+    it.actualQty = q; it.adjusted = true; it.adjustAt = now();
+    o.adjusted = true;
+    log(o, 'weigh', it, `Berat aktual ${q} ${it.unit} (pesan ${it.qty}) — ditagih ${U.rp(it.price * Math.min(q, it.qty))}`, by);
+    recalc(o);
+    App.db.save();
+    return { ok: true, item: it, total: o.total };
+  }
+
+  /* 🔁 Usulkan pengganti — menunggu keputusan pelanggan (subState: pending) */
+  function proposeSub(orderNo, idx, productId, subQty, note, by){
+    const o = byNo(orderNo);
+    if (!o) return { ok: false, msg: 'Pesanan tidak ditemukan.' };
+    if (!canAdjust(o)) return { ok: false, msg: 'Pesanan sudah dikirim/selesai — tidak bisa disesuaikan lagi.' };
+    const it = o.items[idx];
+    if (!it) return { ok: false, msg: 'Item tidak ditemukan.' };
+    if (it.cancelled) return { ok: false, msg: 'Item sudah dibatalkan (refund).' };
+    if (it.subState === 'pending') return { ok: false, msg: 'Item ini sudah ada usulan pengganti — tarik dulu bila ingin mengubah.' };
+    const s = S();
+    const p = s.products.find(x => x.id === productId);
+    if (!p || p.active === false) return { ok: false, msg: 'Produk pengganti tidak ditemukan / nonaktif.' };
+    if (p.id === it.productId) return { ok: false, msg: 'Pilih produk yang BERBEDA sebagai pengganti.' };
+    const qty = Math.max(1, parseInt(subQty, 10) || it.qty);
+    if (p.stock < qty) return { ok: false, msg: `Stok pengganti tidak cukup (sisa ${p.stock}).` };
+    it.sub = { productId: p.id, name: p.name, emoji: p.emoji, unit: p.unit,
+      price: p.promoPrice || p.price, cost: p.costPrice, qty, note: (note || '').trim() || null };
+    it.subState = 'pending'; it.subProposedAt = now();
+    log(o, 'sub_propose', it, `Usulan pengganti: ${p.name} ×${qty} (${U.rp((p.promoPrice || p.price) * qty)}) — menunggu pelanggan`, by);
+    App.db.save();
+    return { ok: true, item: it };
+  }
+  /* tarik usulan (belum diputuskan pelanggan) */
+  function withdrawSub(orderNo, idx, by){
+    const o = byNo(orderNo);
+    if (!o) return { ok: false, msg: 'Pesanan tidak ditemukan.' };
+    const it = o.items[idx];
+    if (!it || it.subState !== 'pending') return { ok: false, msg: 'Tidak ada usulan pengganti yang menunggu.' };
+    log(o, 'sub_withdraw', it, `Usulan pengganti ${it.sub.name} ditarik`, by);
+    delete it.sub; delete it.subState; delete it.subProposedAt;
+    App.db.save();
+    return { ok: true };
+  }
+
+  /* Keputusan pelanggan atas usulan pengganti (via halaman pelacakan) */
+  function subDecision(orderNo, idx, decision, by){
+    const o = byNo(orderNo);
+    if (!o) return { ok: false, msg: 'Pesanan tidak ditemukan.' };
+    const it = o.items[idx];
+    if (!it || it.subState !== 'pending' || !it.sub) return { ok: false, msg: 'Tidak ada usulan yang menunggu keputusan.' };
+    if (!canDecide(o)) return { ok: false, msg: 'Pesanan sudah dikirim — hubungi toko via WhatsApp.' };
+    const s = S();
+    const sub = it.sub;
+    if (decision === 'approve'){
+      const p2 = s.products.find(x => x.id === sub.productId);
+      if (!p2 || p2.active === false) return { ok: false, msg: 'Produk pengganti sudah tidak tersedia — hubungi toko.' };
+      if (p2.stock < sub.qty) return { ok: false, msg: `Stok pengganti tinggal ${p2.stock} — hubungi toko.` };
+      /* stok: item asli kembali, pengganti keluar */
+      returnStock(o, it, consumedOf(it), 'Diganti produk lain (disetujui pelanggan)', by);
+      p2.stock -= sub.qty;
+      s.movements.unshift({ id: U.uid(), productId: p2.id, delta: -sub.qty, type: 'order', ref: orderNo,
+        note: `Substitusi dari ${it.name}`, by: by || 'pelanggan', at: now() });
+      /* tukar item in-place; simpan snapshot item asli */
+      it.subOriginal = { productId: it.productId, name: it.name, emoji: it.emoji, unit: it.unit, price: it.price, qty: it.qty };
+      it.productId = sub.productId; it.name = sub.name; it.emoji = sub.emoji; it.unit = sub.unit;
+      it.price = sub.price; it.cost = sub.cost; it.qty = sub.qty; it.subtotal = sub.price * sub.qty;
+      it.substituteNote = sub.note;
+      it.adjusted = false; delete it.actualQty; delete it.adjustAt;
+      it.substituted = true; it.subApprovedAt = now();
+      delete it.sub; delete it.subState; delete it.subProposedAt;
+      o.adjusted = true;
+      log(o, 'sub_approve', it, `Pelanggan menyetujui penggantian: ${it.subOriginal.name} → ${it.name} ×${it.qty}`, by);
+      recalc(o);
+      App.db.save();
+      return { ok: true, item: it, total: o.total };
+    }
+    /* reject → item asli di-refund */
+    returnStock(o, it, consumedOf(it), 'Pengganti ditolak pelanggan — item di-refund', by);
+    it.cancelled = true;
+    it.cancelReason = 'Pengganti ditolak — dana item dikembalikan';
+    it.cancelAt = now();
+    o.adjusted = true;
+    log(o, 'sub_reject', it, `Pelanggan menolak pengganti ${sub.name} — item ${it.name} di-refund`, by);
+    delete it.sub; delete it.subState; delete it.subProposedAt;
+    recalc(o);
+    App.db.save();
+    return { ok: true, item: it, total: o.total };
+  }
+
+  /* ✖ Batalkan item (toko tidak bisa sediakan) — stok kembali, item refund */
+  function cancelItem(orderNo, idx, by, reason){
+    const o = byNo(orderNo);
+    if (!o) return { ok: false, msg: 'Pesanan tidak ditemukan.' };
+    if (!canAdjust(o)) return { ok: false, msg: 'Pesanan sudah dikirim/selesai — tidak bisa disesuaikan lagi.' };
+    const it = o.items[idx];
+    if (!it) return { ok: false, msg: 'Item tidak ditemukan.' };
+    if (it.cancelled) return { ok: false, msg: 'Item sudah dibatalkan.' };
+    returnStock(o, it, consumedOf(it), 'Item dibatalkan toko — refund', by);
+    it.cancelled = true;
+    it.cancelReason = (reason || '').trim() || 'Dibatalkan toko — dana item dikembalikan';
+    it.cancelAt = now();
+    if (it.subState === 'pending'){ delete it.sub; delete it.subState; delete it.subProposedAt; }
+    o.adjusted = true;
+    log(o, 'cancel_item', it, `Item dibatalkan: ${it.name} ×${it.qty} — ${it.cancelReason}`, by);
+    recalc(o);
+    App.db.save();
+    return { ok: true, item: it, total: o.total };
+  }
+
+  /* ============================================================
+     💰 KAS & LABA-RUGI (v0.13.0)
+     Kas masuk otomatis dicatat SEKALI saat pesanan mencapai 'selesai'
+     (semua metode pembayaran — total final setelah penyesuaian; POS
+     langsung selesai saat dibuat). Pembatalan tidak mungkin setelah
+     selesai (state machine) → tidak ada jalur kas dobel.
+     Entri otomatis: source 'order'|'pos', kategori virtual 'penjualan',
+     tidak bisa diedit/dihapus. Entri manual (CRUD di Admin → Keuangan)
+     memakai kategori App.cfg.CASH_CATS. */
+  function logCashIn(o, source){
+    const s = S();
+    if (!Array.isArray(s.cashflow)) s.cashflow = [];
+    if (!o || o.cashLogged) return;
+    o.cashLogged = true;
+    s.cashflow.unshift({
+      id: U.uid(), at: new Date().toISOString(), type: 'in', amount: o.total,
+      category: 'penjualan', auto: true, source: source || 'order', ref: o.orderNo,
+      note: `${o.orderNo} — ${o.customerName}${o.source === 'pos' ? ' (POS)' : o.source === 'subscription' ? ' (langganan)' : ''}`,
+      by: 'sistem'
+    });
+  }
+  /* waktu pesanan mencapai 'selesai' — dasar periode pendapatan laba-rugi */
+  function settledAt(o){
+    const h = (o.statusHistory || []).find(x => x.status === 'selesai');
+    return h ? h.at : null;
+  }
+
+  return { create, createPosSale, byNo, canNext, transition, timeline, nextNo, confirmPayment, verifyPayment,
+    /* modul produk segar (v0.12.0) */
+    canAdjust, canDecide, isWeighable, effSubtotal, itemCharge, recalc,
+    weighItem, proposeSub, withdrawSub, subDecision, cancelItem,
+    /* kas & laba-rugi (v0.13.0) */
+    logCashIn, settledAt,
+    /* kuota slot pengiriman (v0.14.0) */
+    slotQuotaOf, slotUsageToday };
 })();
 
 
@@ -2447,12 +2772,15 @@ App.subs = (function(){
 
 
 // ===== src/js/core/sync.js =====
-/* App.wa — Notifikasi WhatsApp otomatis ke Owner (v0.10.0)
+/* App.wa — Notifikasi WhatsApp otomatis: ke Owner (v0.10.0) + ke PELANGGAN
+   saat status pesanan berubah (v0.13.0).
    Provider: Fonnte (api.fonnte.com/send) — token gratis dari dashboard Fonnte.
-   Titik kirim: (1) perangkat pelanggan saat checkout sukses; (2) perangkat
+   Titik kirim owner: (1) perangkat pelanggan saat checkout sukses; (2) perangkat
    admin saat merge antrean cloud (melengkapi bila #1 gagal — flag waNotified
-   pada pesanan mencegah dobel kirim). Berlaku juga di mode lokal (tanpa
-   cloud): pesanan baru tetap dikirim dari perangkat pembuat pesanan.
+   pada pesanan mencegah dobel kirim). Titik kirim pelanggan: perangkat yang
+   melakukan transisi status (admin mengubah status / pelanggan menekan
+   "Sudah Diterima") — flag waCustomer pada entri riwayat mencegah dobel kirim.
+   Berlaku juga di mode lokal (tanpa cloud).
    ⚠️ Keamanan: token tersimpan di settings (ikut snapshot) — siapa pun yang
    bisa membaca data toko dapat membaca token. Gunakan token khusus notifikasi
    (bisa dibuat/dicabut kapan saja di dashboard Fonnte), bukan token utama. */
@@ -2520,6 +2848,43 @@ App.wa = (function(){
     }
     return r;
   }
+  /* v0.13.0 — pesan STATUS PESANAN untuk pelanggan (label adaptif metode
+     pengiriman: "Siap Diambil di Toko" vs "Sedang Diantar", dsb.) */
+  function statusMessage(o, to){
+    const st = App.db.state.settings;
+    const label = App.cfg.statusView(o.deliveryMethod, to).label;
+    const total = U.rp(o.total);
+    const body = {
+      dibayar:     `✅ Pembayaran pesanan *${o.orderNo}* sudah kami terima (*${total}*) — pesananmu segera kami proses. 🙏`,
+      diproses:    `👩‍🍳 Pesanan *${o.orderNo}* sedang kami siapkan${o.adjusted ? ' (total diperbarui menjadi *' + total + '* setelah penyesuaian pengemasan)' : ''}. Pantau statusnya di aplikasi ya!`,
+      dikemas:     `📦 Pesanan *${o.orderNo}* sudah kami kemas — siap meluncur!`,
+      dikirim:     o.deliveryMethod === 'pickup'
+                     ? `🏬 Pesanan *${o.orderNo}* *SIAP DIAMBIL di toko* — mampir ya!`
+                     : `🛵 Pesanan *${o.orderNo}* sedang diantar kurir${o.deliverySlot ? ' (slot ' + o.deliverySlot + ')' : ''}. Siapkan uang kembalian bila COD ya!`,
+      selesai:     `🎉 Pesanan *${o.orderNo}* selesai — total *${total}*. Terima kasih sudah berbelanja di ${st.storeName} 🥬🙏`,
+      dibatalkan:  `⚠️ Pesanan *${o.orderNo}* dibatalkan — dana/sesuai kebijakan dikembalikan. Hubungi toko bila ada pertanyaan ya.`
+    }[to] || `📋 Status pesanan *${o.orderNo}* kini: ${label}.`;
+    return `🥬 *${st.storeName}*\n` + body + `\n— notifikasi otomatis dari aplikasi ${st.appName}`;
+  }
+  /* kirim WA status ke pelanggan; tandai entri riwayat agar tidak dobel kirim
+     saat snapshot di-merge antar perangkat (pola sama dengan waNotified) */
+  async function notifyCustomerStatus(order, to, hist){
+    const c = cfg();
+    if (!c.enabled || !c.token) return { ok: false, skip: true };
+    if (!order || !order.phone || String(order.phone) === '—') return { ok: false, skip: true };
+    if (hist && hist.waCustomer) return { ok: false, skip: true };
+    const target = canon(order.phone);
+    if (!target) return { ok: false, skip: true };
+    const r = await sendText(target, statusMessage(order, to));
+    if (r.ok){
+      if (hist) hist.waCustomer = true;
+      try{ App.db.save(); }catch(e){ /* abaikan */ }
+    } else {
+      c.lastErr = r.msg || 'tidak diketahui';
+      console.warn('[wa] notifikasi status ke pelanggan gagal:', r.msg);
+    }
+    return r;
+  }
   async function test(){
     const c = cfg();
     if (!c.token || !c.targetPhone) return App.ui.toast('Isi nomor WA tujuan & token dulu, lalu Simpan.', 'err');
@@ -2530,7 +2895,7 @@ App.wa = (function(){
     try{ App.db.save(); }catch(e){ /* abaikan */ }
     App.router.render();
   }
-  return { cfg, canon, orderMessage, sendText, notifyNewOrder, test };
+  return { cfg, canon, orderMessage, sendText, notifyNewOrder, notifyCustomerStatus, statusMessage, test };
 })();
 
 /* sync.js — Sinkronisasi cloud multi-perangkat (v0.8.0) + Cloud Storefront (v0.9.7)
@@ -3189,6 +3554,8 @@ App.router = (function(){
       if (!b) return { view: V.adminDashboard, path: '/admin' };
       const map = { pesanan: V.adminOrders, produk: V.adminProducts, inventori: V.adminInventory,
         pelanggan: V.adminCustomers, promosi: V.adminPromotions, resep: V.adminResep, laporan: V.adminReports,
+        keuangan: V.adminKeuangan,
+        pembelian: V.adminPembelian, gudang: V.adminGudang,
         pengaturan: V.adminSettings, audit: V.adminAudit, pengelola: V.adminUsers,
         kasir: V.adminPos, integrasi: V.adminIntegrasi, website: V.adminWebsite,
         vendor: V.adminVendor, settlement: V.adminSettlement, langganan: V.adminLangganan };
@@ -4298,6 +4665,9 @@ App.views.checkout = (function(){
     const me = App.auth.user();
     if (!st.features.guestCheckout && !me) return App.views.login.render({ segs: [], params: {} }); /* guard guest checkout off */
     const myCust = me ? s.customers.find(c => c.userId === me.id) : null;
+    /* v0.14.0: buku alamat pelanggan — pilih alamat tersimpan atau tulis baru */
+    const addrs = (myCust && Array.isArray(myCust.addresses)) ? myCust.addresses.filter(a => a && a.address) : [];
+    const defAddr = addrs.find(a => a.isDefault) || addrs[0];
     const t = App.cart.totals();
     const c = App.cart.coupon();
     const vendorSet = new Set(items.map(i => { const pr = s.products.find(x => x.id === i.productId); return pr && pr.vendorId; }).filter(Boolean));
@@ -4322,7 +4692,20 @@ App.views.checkout = (function(){
                 <input class="input" id="co-phone" value="${U.esc(me ? (me.phone || '') : '')}" placeholder="08xxxxxxxxxx"></div>
             </div>
             <div class="field"><label>Alamat lengkap ${deliveryMethod === 'kirim' ? '<span class="req">*</span>' : '(opsional jika ambil di toko)'}</label>
-              <textarea class="input" id="co-addr" placeholder="Jalan, nomor rumah, RT/RW, kecamatan, kota">${U.esc(myCust ? myCust.address || '' : '')}</textarea></div>
+              ${addrs.length ? `<select class="input" id="co-addr-sel" onchange="App.views.checkout.addrPick()">
+                ${addrs.map(a => `<option value="${a.id}" ${defAddr && a.id === defAddr.id ? 'selected' : ''}>${U.esc(a.label || 'Alamat')} — ${U.esc(a.address.length > 42 ? a.address.slice(0, 42) + '…' : a.address)}</option>`).join('')}
+                <option value="__new">✍️ Tulis alamat baru…</option>
+              </select>` : ''}
+              <textarea class="input" id="co-addr" placeholder="Jalan, nomor rumah, RT/RW, kecamatan, kota">${U.esc(defAddr ? defAddr.address : myCust ? myCust.address || '' : '')}</textarea>
+              <div id="co-addr-new" style="display:none">
+                <div class="frow" style="margin-top:8px">
+                  <div class="field" style="flex:0 0 160px"><label>Label alamat</label>
+                    <input class="input" id="co-addr-label" maxlength="24" placeholder="mis. Rumah / Kantor"></div>
+                  <div class="field" style="flex:0 0 auto;align-self:end"><label class="check" style="display:flex;gap:6px;align-items:center">
+                    <input type="checkbox" id="co-addr-save" checked> <span class="small">Simpan ke daftar alamat</span></label></div>
+                </div>
+              </div>
+            </div>
             <div class="field"><label>Catatan pesanan (opsional)</label>
               <input class="input" id="co-note" placeholder="mis: tolong pisahkan cabai"></div>
           </div>
@@ -4338,7 +4721,12 @@ App.views.checkout = (function(){
                 <div><div class="pt">🏬 Ambil di toko</div><div class="pd2">${U.esc(st.address)}</div></div></label>
             </div>
             ${deliveryMethod === 'kirim' ? `<div class="field mt8"><label>Pilih slot pengiriman</label>
-              <select class="input" id="co-slot">${st.delivery.slots.map(sl => `<option>${sl}</option>`).join('')}</select></div>` : ''}
+              <select class="input" id="co-slot">${st.delivery.slots.map(sl => {
+                const used = App.orders.slotUsageToday(sl), quota = App.orders.slotQuotaOf(sl);
+                const full = used >= quota;
+                return `<option value="${U.esc(sl)}" ${full ? 'disabled' : ''}>${U.esc(sl)}${full ? ' — PENUH' : ' · sisa ' + (quota - used) + ' kuota'}</option>`;
+              }).join('')}</select>
+              <div class="hint">Kuota per slot per hari — slot penuh otomatis tidak bisa dipilih. Pesanan dibatalkan otomatis membebaskan kuota.</div></div>` : ''}
           </div>
           <div class="panel">
             <h3 style="font-size:15px;margin-bottom:12px">3. Metode Pembayaran</h3>
@@ -4382,6 +4770,24 @@ App.views.checkout = (function(){
       </div>
     </div>`;
   }
+  /* v0.14.0: pilih alamat tersimpan ↔ tulis alamat baru */
+  function addrPick(){
+    const sel = document.getElementById('co-addr-sel');
+    const ta = document.getElementById('co-addr');
+    const box = document.getElementById('co-addr-new');
+    if (!sel || !ta) return;
+    if (sel.value === '__new'){
+      ta.value = '';
+      if (box) box.style.display = '';
+    } else {
+      const s = App.db.state;
+      const me = App.auth.user();
+      const cust = me ? s.customers.find(c => c.userId === me.id) : null;
+      const a = cust && (cust.addresses || []).find(x => x.id === sel.value);
+      ta.value = a ? a.address : '';
+      if (box) box.style.display = 'none';
+    }
+  }
   function after(){
     /* bila keranjang kosong, view fallback keranjang yang dirender — tidak ada form */
     if (!document.getElementById('co-submit')) return;
@@ -4390,16 +4796,27 @@ App.views.checkout = (function(){
       deliveryMethod = e.target.value; App.router.render(); }));
     document.querySelectorAll('input[name="pm"]').forEach(el => el.addEventListener('change', e => {
       paymentMethod = e.target.value; App.router.render(); }));
+    /* v0.14.0: slot pertama yang penuh jangan ikut terpilih */
+    const slotSel = document.getElementById('co-slot');
+    if (slotSel && slotSel.selectedOptions[0] && slotSel.selectedOptions[0].disabled){
+      const ok = Array.from(slotSel.options).find(o => !o.disabled);
+      if (ok) slotSel.value = ok.value;
+    }
     document.getElementById('co-submit').addEventListener('click', async () => {
       const name = document.getElementById('co-name').value.trim();
       const phone = document.getElementById('co-phone').value.trim();
       const addr = document.getElementById('co-addr').value.trim();
       const note = document.getElementById('co-note').value.trim();
-      const slot = document.getElementById('co-slot') ? document.getElementById('co-slot').value : null;
+      const slotEl = document.getElementById('co-slot');
+      const slot = slotEl ? slotEl.value : null;
       if (name.length < 3) return App.ui.toast('Nama penerima minimal 3 karakter.', 'err');
       if (!/^[0-9+\-\s]{9,16}$/.test(phone)) return App.ui.toast('Nomor HP tidak valid.', 'err');
       if (deliveryMethod === 'kirim' && addr.length < 10) return App.ui.toast('Alamat terlalu singkat — tulis jalan & kota.', 'err');
       if (!st.features.codPayment && !st.features.transferPayment) return App.ui.toast('Metode pembayaran belum aktif.', 'err');
+      if (deliveryMethod === 'kirim' && slotEl){
+        const chosen = slotEl.selectedOptions[0];
+        if (chosen && chosen.disabled) return App.ui.toast('Slot pengiriman penuh — pilih slot lain ya.', 'err');
+      }
       if (!paymentMethod) paymentMethod = st.features.qrisPayment ? 'qris' : (st.features.transferPayment ? 'transfer' : 'cod');
       const probs = App.cart.validate();
       if (probs.length) return App.ui.toast(probs[0], 'err');
@@ -4409,11 +4826,33 @@ App.views.checkout = (function(){
       if (!ok) return;
       const res = App.orders.create({ customerName: name, phone, address: addr, note,
         deliveryMethod, deliverySlot: slot || 'ambil di toko', paymentMethod });
-      if (res.ok){ App.router.go('/sukses/' + res.orderNo); }
+      if (res.ok){
+        /* v0.14.0: simpan alamat baru ke buku alamat pelanggan (bila dicentang) */
+        try{ saveNewAddr(addr); }catch(e){ /* abaikan */ }
+        App.router.go('/sukses/' + res.orderNo);
+      }
       else App.ui.toast(res.msg, 'err');
     });
   }
-  return { render, after };
+  /* simpan "alamat baru" ke buku alamat pelanggan yang sedang login */
+  function saveNewAddr(addr){
+    const sel = document.getElementById('co-addr-sel');
+    const box = document.getElementById('co-addr-new');
+    if (!sel || !box || box.style.display === 'none') return;      /* hanya saat mode "alamat baru" */
+    const saveChk = document.getElementById('co-addr-save');
+    if (!saveChk || !saveChk.checked) return;
+    const s = App.db.state;
+    const me = App.auth.user();
+    const cust = me ? s.customers.find(c => c.userId === me.id) : null;
+    if (!cust) return;                                             /* tamu tidak punya buku alamat */
+    if (!Array.isArray(cust.addresses)) cust.addresses = [];
+    if (cust.addresses.some(a => a.address.trim() === addr.trim())) return;   /* duplikat → tidak perlu */
+    const label = (document.getElementById('co-addr-label').value || '').trim() || ('Alamat ' + (cust.addresses.length + 1));
+    cust.addresses.push({ id: App.util.uid(), label, address: addr, isDefault: !cust.addresses.length });
+    App.db.save();
+    App.ui.toast('📍 Alamat tersimpan ke daftar alamatmu');
+  }
+  return { render, after, addrPick };
 })();
 
 
@@ -4474,8 +4913,9 @@ App.views.orders = (function(){
             <div style="font-size:13px;opacity:.9;margin-top:2px">${o.deliveryMethod === 'pickup' ? '🏬 Ambil di toko' : '🛵 Slot ' + U.esc(o.deliverySlot || '')} • ${o.paymentMethod === 'cod' ? '💵 COD' : '🏦 Transfer'} ${o.paymentStatus === 'diterima' ? '✓ dibayar' : ''}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:12px;opacity:.85">Total</div>
+            <div style="font-size:12px;opacity:.85">Total${o.adjusted ? ' <span class="badge b-amber" style="font-size:10px">diperbarui ⚖</span>' : ''}</div>
             <div style="font-size:22px;font-weight:800">${U.rp(o.total)}</div>
+            ${o.adjusted ? '<div style="font-size:11px;opacity:.85">setelah penyesuaian pengemasan</div>' : ''}
           </div>
         </div>
         ${o.status === 'dikirim' ? `<button class="btn btn-accent mt8" onclick="App.storefront.receiveOrder('${o.orderNo}')">${o.deliveryMethod === 'pickup' ? '🤝 Pesanan sudah saya ambil' : '🤝 Pesanan sudah saya terima'}</button>` : ''}
@@ -4510,10 +4950,36 @@ App.views.orders = (function(){
         <div>
           <div class="panel mb8" style="margin-bottom:12px">
             <h3 style="font-size:14px;margin-bottom:10px">Rincian Item</h3>
-            ${o.items.map(i => `<div class="sum-row"><span>${i.emoji} ${U.esc(i.name)} ×${i.qty} ${U.esc(i.unit)}${i.pwyw ? ' <span class="badge b-accent">💝 seikhlasnya</span>' : ''}</span><b>${U.rp(i.subtotal)}</b></div>`).join('')}
+            ${o.items.map((i, idx) => i.subState === 'pending' && i.sub ? `
+            <div style="background:var(--warn-soft);border:1px dashed var(--warn);padding:12px;border-radius:12px;margin-bottom:10px">
+              <b class="small">🔁 Penggantian perlu keputusanmu</b>
+              <div class="small" style="margin-top:6px">${i.emoji} <b>${U.esc(i.name)} ×${i.qty}</b> tidak bisa disediakan toko — diganti <b>${i.sub.emoji} ${U.esc(i.sub.name)} ×${i.sub.qty}</b> (${U.rp(i.sub.price * i.sub.qty)}${i.sub.price * i.sub.qty !== App.orders.effSubtotal(i) ? ', ' + (i.sub.price * i.sub.qty > App.orders.effSubtotal(i) ? '+' + U.rp(i.sub.price * i.sub.qty - App.orders.effSubtotal(i)) : 'hemat ' + U.rp(App.orders.effSubtotal(i) - i.sub.price * i.sub.qty)) : ''}).</div>
+              ${i.sub.note ? `<div class="tiny muted" style="margin-top:2px">💬 “${U.esc(i.sub.note)}”</div>` : ''}
+              ${App.orders.canDecide(o) ? `
+              <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+                <button class="btn btn-primary btn-sm" onclick="App.storefront.subApprove('${o.orderNo}',${idx})">✅ Setuju Ganti</button>
+                <button class="btn btn-ghost btn-sm" onclick="App.storefront.subReject('${o.orderNo}',${idx})">✖ Tolak — refund item</button>
+              </div>
+              <div class="tiny muted" style="margin-top:6px">Menolak = item lama di-refund (tidak diganti apa pun). Total diperbarui otomatis.</div>`
+              : '<div class="tiny muted" style="margin-top:6px">Pesanan sudah berjalan — hubungi toko via WhatsApp bila ada kendala.</div>'}
+            </div>` : '').join('')}
+            ${o.items.map(i => {
+              const eff = App.orders.effSubtotal(i);
+              const weighed = i.adjusted && i.actualQty != null;
+              return `<div class="sum-row" ${i.cancelled ? 'style="opacity:.6"' : ''}>
+                <span><span ${i.cancelled ? 'style="text-decoration:line-through"' : ''}>${i.emoji} ${U.esc(i.name)} ×${i.qty} ${U.esc(i.unit)}</span>
+                  ${i.pwyw ? ' <span class="badge b-accent">💝 seikhlasnya</span>' : ''}
+                  ${weighed ? ` <span class="tiny" style="color:var(--warn)">⚖ aktual ${i.actualQty} ${U.esc(i.unit)}</span>` : ''}
+                  ${i.substituted ? ` <span class="badge b-gray" title="${U.esc((i.subOriginal || {}).name || '')}">🔁 pengganti</span>` : ''}
+                  ${i.cancelled ? ` <span class="badge b-red">refund</span>` : ''}</span>
+                <b>${i.cancelled ? '—' : eff !== i.subtotal ? `<s class="tiny muted">${U.rp(i.subtotal)}</s> ${U.rp(eff)}` : U.rp(eff)}</b>
+              </div>
+              ${i.cancelled && i.cancelReason ? `<div class="tiny muted" style="margin:-4px 0 6px">↳ ${U.esc(i.cancelReason)}</div>` : ''}`;
+            }).join('')}
             ${o.discountTotal ? `<div class="sum-row disc"><span>Diskon ${U.esc(o.couponCode || '')}</span><b>−${U.rp(o.discountTotal)}</b></div>` : ''}
             <div class="sum-row"><span>Ongkir</span><span>${o.deliveryFee === 0 ? 'Gratis' : U.rp(o.deliveryFee)}</span></div>
             <div class="sum-row tot"><span>Total</span><span>${U.rp(o.total)}</span></div>
+            ${o.adjusted ? '<div class="tiny" style="color:var(--warn);margin-top:6px">⚖ Total diperbarui setelah penyesuaian pengemasan (berat aktual sesuai timbangan / penggantian / pembatalan item). Ongkir &amp; poin tidak berubah.</div>' : ''}
           </div>
           <div class="panel">
             <h3 style="font-size:14px;margin-bottom:8px">Dikirim ke</h3>
@@ -4624,6 +5090,41 @@ App.storefront.receiveOrder = async function(orderNo){
   if (!ok) return;
   const res = App.orders.transition(orderNo, 'diterima', 'Diterima pelanggan');
   if (res.ok) App.ui.toast('Terima kasih! Pesanan ditandai diterima 🤝');
+  App.router.render();
+};
+
+/* ---------- v0.12.0: keputusan pelanggan atas usulan penggantian ----------
+   Dipanggil dari halaman pelacakan (panel "Penggantian perlu keputusanmu").
+   Setuju → item ditukar produk pengganti (total diperbarui); Tolak → item
+   lama di-refund. Semua perubahan tercatat di adjustLog pesanan. */
+App.storefront.subApprove = async function(orderNo, idx){
+  const o = App.orders.byNo(orderNo);
+  const it = o && o.items[idx];
+  if (!it || !it.sub) return;
+  const U = App.util;
+  const ok = await App.ui.confirm({ title: 'Setuju diganti?',
+    message: `Item <b>${U.esc(it.name)} ×${it.qty}</b> diganti <b>${it.sub.emoji} ${U.esc(it.sub.name)} ×${it.sub.qty}</b> (${U.rp(it.sub.price * it.sub.qty)}). Total pesanan diperbarui otomatis.`,
+    okLabel: '✅ Ya, ganti' });
+  if (!ok) return;
+  const by = (App.auth.user() || {}).name || o.customerName || 'pelanggan';
+  const res = App.orders.subDecision(orderNo, idx, 'approve', by);
+  if (!res.ok) return App.ui.toast(res.msg, 'err');
+  App.ui.toast('✅ Item diganti — total diperbarui.');
+  App.router.render();
+};
+App.storefront.subReject = async function(orderNo, idx){
+  const o = App.orders.byNo(orderNo);
+  const it = o && o.items[idx];
+  if (!it || !it.sub) return;
+  const U = App.util;
+  const ok = await App.ui.confirm({ title: 'Tolak penggantian?', danger: true,
+    message: `Item <b>${U.esc(it.name)} ×${it.qty}</b> (${U.rp(App.orders.effSubtotal(it))}) akan <b>di-refund</b> — kamu tidak menerima penggantinya. Total diperbarui otomatis.`,
+    okLabel: 'Ya, tolak & refund' });
+  if (!ok) return;
+  const by = (App.auth.user() || {}).name || o.customerName || 'pelanggan';
+  const res = App.orders.subDecision(orderNo, idx, 'reject', by);
+  if (!res.ok) return App.ui.toast(res.msg, 'err');
+  App.ui.toast('Item di-refund — total diperbarui.', 'warn');
   App.router.render();
 };
 
@@ -4808,6 +5309,7 @@ App.storefront.doConfirmPay = function(orderNo){
       if (!me) return App.views.login.render({ segs: [], params: {} });
       const s = App.db.state;
       const cust = s.customers.find(c => c.userId === me.id);
+      const addrs = (cust && Array.isArray(cust.addresses)) ? cust.addresses.filter(a => a && a.address) : [];
       const orders = App.views.orders.myOrders();
       const done = orders.filter(o => o.status === 'selesai');
       return `
@@ -4840,12 +5342,93 @@ App.storefront.doConfirmPay = function(orderNo){
           ${orders.length > 3 ? `<a class="link-all small" href="#/pesanan">Semua pesanan →</a>` : ''}
         </div>
         <div class="panel mt16">
-          <h3 style="font-size:15px;margin-bottom:10px">Alamat tersimpan</h3>
-          <div class="small muted">${U.esc((cust && cust.address) || 'Belum ada alamat — alamat akan tersimpan otomatis saat checkout.')}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <h3 style="font-size:15px;margin:0">📍 Alamat Tersimpan</h3>
+            <button class="btn btn-outline btn-sm" onclick="App.views.account.addrForm()">+ Tambah Alamat</button>
+          </div>
+          <p class="tiny muted mt8" style="margin-top:6px">Simpan beberapa alamat (rumah, kantor, rumah orang tua) — tinggal pilih saat checkout.</p>
+          ${addrs.length ? addrs.map(a => `
+            <div class="ord-item" style="margin-top:8px">
+              <div class="oi-top"><b class="small">${U.esc(a.label || 'Alamat')}</b>${a.isDefault ? ' <span class="badge b-brand">Utama</span>' : ''}</div>
+              <div class="small muted" style="margin:4px 0 8px">${U.esc(a.address)}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                ${a.isDefault ? '' : `<button class="btn btn-ghost btn-sm" onclick="App.views.account.addrDefault('${a.id}')'>⭐ Jadikan Utama</button>`}
+                <button class="btn btn-ghost btn-sm" onclick="App.views.account.addrForm('${a.id}')">✏️ Edit</button>
+                <button class="btn btn-ghost btn-sm" onclick="App.views.account.addrDel('${a.id}')">🗑️ Hapus</button>
+              </div>
+            </div>`).join('') : '<p class="muted small">Belum ada alamat — alamat akan tersimpan otomatis saat checkout, atau tambah manual di sini.</p>'}
         </div>
       </div>`;
     }
-    return { render };
+    /* ---------- v0.14.0: CRUD buku alamat ---------- */
+    function myAddrs(){
+      const me = App.auth.user();
+      const s = App.db.state;
+      const cust = me ? s.customers.find(c => c.userId === me.id) : null;
+      if (cust && !Array.isArray(cust.addresses)) cust.addresses = [];
+      return { cust, list: cust ? cust.addresses : [] };
+    }
+    function addrForm(id){
+      const { cust, list } = myAddrs();
+      if (!cust) return App.ui.toast('Masuk dulu untuk mengelola alamat.', 'err');
+      const a = id ? list.find(x => x.id === id) : null;
+      App.ui.open(a ? 'Edit Alamat' : 'Alamat Baru', `
+        <div class="field"><label>Label <span class="req">*</span></label>
+          <input class="input" id="ad-label" maxlength="24" value="${U.esc(a ? a.label || '' : '')}" placeholder="mis. Rumah / Kantor"></div>
+        <div class="field"><label>Alamat lengkap <span class="req">*</span></label>
+          <textarea class="input" id="ad-addr" rows="3" placeholder="Jalan, nomor rumah, RT/RW, kecamatan, kota">${U.esc(a ? a.address || '' : '')}</textarea></div>
+        ${!a && !list.length ? '' : `<label class="check"><input type="checkbox" id="ad-default" ${a && a.isDefault ? 'checked' : ''}> Jadikan alamat utama</label>`}`,
+        `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+         <button class="btn btn-primary" onclick="App.views.account.addrSave('${id || ''}')">💾 Simpan</button>`);
+    }
+    function addrSave(id){
+      const { cust, list } = myAddrs();
+      const label = document.getElementById('ad-label').value.trim();
+      const addr = document.getElementById('ad-addr').value.trim();
+      const makeDefault = document.getElementById('ad-default') ? document.getElementById('ad-default').checked : !list.length;
+      if (label.length < 2) return App.ui.toast('Label alamat minimal 2 karakter.', 'err');
+      if (addr.length < 10) return App.ui.toast('Alamat terlalu singkat — tulis jalan & kota.', 'err');
+      if (list.some(x => x.id !== id && x.address.trim() === addr)) return App.ui.toast('Alamat ini sudah ada di daftar.', 'warn');
+      if (id){
+        const a = list.find(x => x.id === id);
+        a.label = label; a.address = addr;
+        if (makeDefault) list.forEach(x => { x.isDefault = x.id === id; });
+      } else {
+        const nid = App.util.uid();
+        list.push({ id: nid, label, address: addr, isDefault: makeDefault || !list.length });
+        if (makeDefault) list.forEach(x => { x.isDefault = x.id === nid; });
+      }
+      if (list.some(x => x.isDefault)) cust.address = list.find(x => x.isDefault).address;
+      App.db.save();
+      App.ui.close();
+      App.ui.toast('📍 Alamat tersimpan');
+      App.router.render();
+    }
+    function addrDefault(id){
+      const { cust, list } = myAddrs();
+      const a = list.find(x => x.id === id);
+      if (!a) return;
+      list.forEach(x => { x.isDefault = x.id === id; });
+      cust.address = a.address;
+      App.db.save();
+      App.ui.toast('⭐ Alamat utama diperbarui');
+      App.router.render();
+    }
+    async function addrDel(id){
+      const { list } = myAddrs();
+      const a = list.find(x => x.id === id);
+      if (!a) return;
+      const ok = await App.ui.confirm({ title: 'Hapus alamat?', danger: true,
+        message: `Alamat <b>${U.esc(a.label)}</b> akan dihapus dari daftar.`, okLabel: 'Ya, hapus' });
+      if (!ok) return;
+      const { cust } = myAddrs();
+      cust.addresses = list.filter(x => x.id !== id);
+      if (a.isDefault && cust.addresses.length) { cust.addresses[0].isDefault = true; cust.address = cust.addresses[0].address; }
+      App.db.save();
+      App.ui.toast('Alamat dihapus.', 'warn');
+      App.router.render();
+    }
+    return { render, addrForm, addrSave, addrDefault, addrDel };
   })();
 
   /* ---------- WISHLIST ---------- */
@@ -4982,13 +5565,16 @@ App.admin.layout = (function(){
       ['/admin/kasir', 'money', 'Kasir POS'],
       ['/admin/produk', 'grid', 'Produk'],
       ['/admin/inventori', 'store', 'Inventori'],
+      ['/admin/pembelian', 'truck', 'Pembelian & Supplier'],
+      ['/admin/gudang', 'store', 'Gudang'],
       ['/admin/pelanggan', 'user', 'Pelanggan'],
       ['/admin/promosi', 'coupon', 'Promosi'],
       ['/admin/resep', 'flame', 'Menu & Resep'],
       ['/admin/vendor', 'store', 'Manajemen Vendor'],
       ['/admin/langganan', 'coupon', 'Langganan Belanja'],
       ['/admin/settlement', 'money', 'Settlement & Komisi'],
-      ['/admin/laporan', 'file', 'Laporan']
+      ['/admin/laporan', 'file', 'Laporan'],
+      ['/admin/keuangan', 'money', 'Kas & Laba-Rugi']
     ];
     const sistem = [
       ['/admin/website', 'file', 'Manajemen Website'],
@@ -5253,6 +5839,11 @@ App.views.adminOrders = (function(){
     if (!o) return;
     const nexts = ST[o.status].next;
     const isVendor = App.auth.role() === 'vendor';
+    /* v0.12.0: modul produk segar — aksi penyesuaian saat pengemasan */
+    const fresh = !isVendor && App.orders.canAdjust(o);
+    const waMsg = o.adjusted
+      ? `Halo ${o.customerName}, pesanan ${o.orderNo} disesuaikan saat pengepakan (berat aktual / penggantian item) — total menjadi ${U.rp(o.total)}. Detail di halaman pelacakan ya. Terima kasih! 🙏`
+      : 'Halo ' + o.customerName + ', pesanan ' + o.orderNo + ' dari ' + App.db.state.settings.storeName + ' — status: ' + App.cfg.statusView(o.deliveryMethod, o.status).label + '. Terima kasih! 🙏';
     const foot = isVendor ? `<button class="btn btn-ghost" onclick="App.ui.close()">Tutup</button>` : `
       ${o.paymentStatus === 'menunggu_verifikasi' && ST[o.status].next.includes('dibayar') ? `<button class="btn btn-primary" onclick="App.adminOrders.verifyPay('${o.orderNo}')">✓ Verifikasi Pembayaran</button>` : ''}
       <button class="btn btn-ghost" onclick="App.adminOrders.printInvoice('${o.orderNo}')">${U.icon('print')} Cetak Invoice</button>
@@ -5268,7 +5859,7 @@ App.views.adminOrders = (function(){
       </div>
       <div class="frow small" style="margin-bottom:12px">
         <div><b>Pelanggan:</b> ${U.esc(o.customerName)}<br>${U.esc(o.phone)}<br>${U.esc(o.address)}
-          <div style="margin-top:6px"><a class="btn btn-outline btn-sm" href="${U.waLink(App.wa.canon(o.phone), 'Halo ' + o.customerName + ', pesanan ' + o.orderNo + ' dari ' + App.db.state.settings.storeName + ' — status: ' + App.cfg.statusView(o.deliveryMethod, o.status).label + '. Terima kasih! 🙏')}" target="_blank" rel="noopener">${U.waIcon()} WA Pelanggan</a></div></div>
+          <div style="margin-top:6px"><a class="btn btn-outline btn-sm" href="${U.waLink(App.wa.canon(o.phone), waMsg)}" target="_blank" rel="noopener">${U.waIcon()} WA Pelanggan</a></div></div>
         <div><b>Dibuat:</b> ${U.dt(o.createdAt)}<br>${o.note ? '📝 ' + U.esc(o.note) : ''}</div>
       </div>
       ${o.paymentStatus === 'menunggu_verifikasi' ? `
@@ -5277,15 +5868,49 @@ App.views.adminOrders = (function(){
         <div class="small mt8">${U.esc(o.customerName)} menyatakan sudah bayar <b>${U.rp(o.total)}</b> via ${o.paymentMethod === 'qris' ? 'QRIS' : 'transfer'} pada ${U.dt(o.paymentConfirmAt || o.createdAt)}${o.paymentProofNote ? ' — catatan: “' + U.esc(o.paymentProofNote) + '”' : ''}.</div>
         ${o.paymentProof ? `<div class="mt8" style="margin-top:8px"><a href="${o.paymentProof}" target="_blank" rel="noopener"><img src="${o.paymentProof}" alt="Bukti pembayaran" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line)"></a><div class="tiny muted mt8">Klik gambar untuk memperbesar.</div></div>` : '<div class="tiny muted mt8" style="margin-top:6px">Tanpa bukti terlampir — verifikasi manual (cek mutasi rekening / QRIS merchant).</div>'}
       </div>` : ''}
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Produk</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Subtotal</th></tr></thead>
-      <tbody>${o.items.map(i => `<tr><td>${i.imageUrl ? `<img src="${i.imageUrl}" alt="" style="width:30px;height:30px;object-fit:cover;border-radius:7px;vertical-align:middle"> ` : i.emoji + ' '}${U.esc(i.name)}</td><td class="num">${i.qty} ${U.esc(i.unit)}</td><td class="num">${U.rp(i.price)}${i.pwyw ? ' <span class="badge b-accent" title="Harga diketik pelanggan (bayar seikhlasnya)">💝</span>' : ''}</td><td class="num">${U.rp(i.subtotal)}</td></tr>`).join('')}
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Produk</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Subtotal</th>${fresh ? '<th>Tindakan</th>' : ''}</tr></thead>
+      <tbody>${o.items.map((i, idx) => {
+        const eff = App.orders.effSubtotal(i);
+        const weighed = i.adjusted && i.actualQty != null;
+        const subCell = i.cancelled
+          ? '<span class="badge b-red">refund</span>'
+          : (eff !== i.subtotal ? `<s class="tiny muted">${U.rp(i.subtotal)}</s><br><b>${U.rp(eff)}</b>` : U.rp(eff));
+        let act = '';
+        if (fresh && !i.cancelled){
+          if (i.subState === 'pending'){
+            act = `<button class="btn btn-ghost btn-sm" title="Tarik usulan pengganti" onclick="App.adminOrders.doWithdrawSub('${o.orderNo}',${idx})">↩ Tarik usulan</button>`;
+          } else {
+            if (App.orders.isWeighable(i))
+              act += `<button class="btn btn-ghost btn-sm" title="Timbang berat aktual (harga proporsional, maks sesuai pesanan)" onclick="App.adminOrders.weighModal('${o.orderNo}',${idx})">⚖</button>`;
+            act += `<button class="btn btn-ghost btn-sm" title="Usulkan produk pengganti (disetujui pelanggan)" onclick="App.adminOrders.subModal('${o.orderNo}',${idx})">🔁</button>`;
+          }
+          act += `<button class="btn btn-ghost btn-sm" title="Batalkan item ini (stok kembali, dana di-refund)" onclick="App.adminOrders.doCancelItem('${o.orderNo}',${idx})">✖</button>`;
+        }
+        return `<tr ${i.cancelled ? 'style="opacity:.55"' : ''}>
+          <td>${i.imageUrl ? `<img src="${i.imageUrl}" alt="" style="width:30px;height:30px;object-fit:cover;border-radius:7px;vertical-align:middle"> ` : i.emoji + ' '}${U.esc(i.name)}
+            ${i.substituted ? `<br><span class="tiny muted">🔁 pengganti dari ${U.esc((i.subOriginal || {}).name || '')}${i.substituteNote ? ' — ' + U.esc(i.substituteNote) : ''}</span>` : ''}
+            ${i.subState === 'pending' ? `<br><span class="badge b-amber">⏳ usulan ${U.esc(i.sub.name)} ×${i.sub.qty} — menunggu pelanggan</span>` : ''}
+            ${i.cancelled ? `<br><span class="tiny" style="color:var(--danger)">${U.esc(i.cancelReason || '')}</span>` : ''}</td>
+          <td class="num">${i.qty} ${U.esc(i.unit)}${weighed ? `<br><span class="tiny" style="color:var(--warn)">⚖ aktual ${i.actualQty}</span>` : ''}</td>
+          <td class="num">${U.rp(i.price)}${i.pwyw ? ' <span class="badge b-accent" title="Harga diketik pelanggan (bayar seikhlasnya)">💝</span>' : ''}</td>
+          <td class="num">${subCell}</td>
+          ${fresh ? `<td><div style="display:flex;gap:4px;flex-wrap:wrap">${act || '<span class="tiny muted">—</span>'}</div></td>` : ''}
+        </tr>`;
+      }).join('')}
       </tbody></table></div>
+      ${fresh && o.items.some(i => App.orders.isWeighable(i)) ? `<p class="tiny muted mt8">🥬 Saat mengemas: tekan ⚖ untuk mencatat <b>berat aktual</b> (harga proporsional, kelebihan tidak ditagih), 🔁 untuk <b>mengusulkan pengganti</b> (disetujui pelanggan di halaman pelacakannya), ✖ untuk <b>membatalkan item</b> (refund).</p>` : ''}
       <div style="max-width:280px;margin-left:auto;margin-top:10px">
         <div class="sum-row"><span>Subtotal</span><b>${U.rp(o.subtotal)}</b></div>
         ${o.discountTotal ? `<div class="sum-row disc"><span>Diskon</span><b>−${U.rp(o.discountTotal)}</b></div>` : ''}
         <div class="sum-row"><span>Ongkir</span><b>${U.rp(o.deliveryFee)}</b></div>
         <div class="sum-row tot"><span>Total</span><span>${U.rp(o.total)}</span></div>
+        ${o.adjusted ? '<div class="tiny" style="color:var(--warn)">⚠ Total diperbarui setelah penyesuaian pengemasan (berat aktual / penggantian / pembatalan item) — ongkir &amp; poin tidak berubah.</div>' : ''}
       </div>
+      ${(o.adjustLog || []).length ? `
+      <h4 style="font-size:13px;margin:14px 0 8px">Catatan Penyesuaian</h4>
+      <div class="track">${o.adjustLog.map(a => `<div class="tl-item done"><span class="dot"></span>
+        <div class="tl-t" style="font-size:13px">${a.kind === 'weigh' ? '⚖' : a.kind === 'sub_propose' ? '📤' : a.kind === 'sub_approve' ? '✅' : a.kind === 'sub_reject' ? '✖' : a.kind === 'sub_withdraw' ? '↩' : '✖'} ${U.esc(a.detail)}</div>
+        <div class="tl-d">${U.dt(a.at)} — ${U.esc(a.by)}</div></div>`).join('')}</div>` : ''}
       <h4 style="font-size:13px;margin:14px 0 8px">Riwayat Status</h4>
       <div class="track">${o.statusHistory.map(h => `<div class="tl-item done"><span class="dot"></span>
         <div class="tl-t" style="font-size:13px">${(() => { const v = App.cfg.statusView(o.deliveryMethod, h.status); return v.ico + ' ' + U.esc(v.label); })()}</div>
@@ -5386,6 +6011,122 @@ App.views.adminOrders = (function(){
       } else App.ui.toast('Tidak ada pesanan baru di antrean cloud.', 'warn');
     } else if (r.msg) App.ui.toast(r.msg, 'err');
   }
+
+  /* ---------- v0.12.0: MODUL PRODUK SEGAR — aksi per item ---------- */
+  const whoami = () => (App.auth.user() || {}).name || 'admin';
+  /* ⚖ timbang berat aktual */
+  function weighModal(orderNo, idx){
+    const o = App.orders.byNo(orderNo);
+    if (!o) return;
+    const it = o.items[idx];
+    if (!it) return;
+    App.ui.open(`⚖ Timbang Aktual — ${U.esc(it.name)}`, `
+      <p class="small muted">Pesanan: <b>${it.qty} ${U.esc(it.unit)}</b> × ${U.rp(it.price)} = ${U.rp(it.subtotal)}. Masukkan berat/jumlah aktual yang diserahkan — harga dihitung <b>proporsional</b>, maksimal sesuai pesanan (kelebihan timbangan tidak ditagih — jadi bonus pelanggan).</p>
+      <div class="field"><label>Berat aktual (${U.esc(it.unit)})</label>
+        <input class="input" type="number" id="wg-qty" min="0.001" step="0.01" value="${it.adjusted ? it.actualQty : it.qty}" oninput="App.adminOrders.weighPreview('${orderNo}',${idx})"></div>
+      <div class="hint" id="wg-prev"></div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminOrders.doWeigh('${orderNo}',${idx})">✓ Terapkan</button>`);
+    weighPreview(orderNo, idx);
+  }
+  function weighPreview(orderNo, idx){
+    const o = App.orders.byNo(orderNo);
+    if (!o) return;
+    const it = o.items[idx];
+    if (!it) return;
+    const el = document.getElementById('wg-prev');
+    if (!el) return;
+    const q = parseFloat(document.getElementById('wg-qty').value) || 0;
+    if (q <= 0){ el.textContent = 'Masukkan berat aktual (lebih dari 0).'; return; }
+    const bill = Math.min(q, it.qty);
+    el.innerHTML = `Ditagih: <b>${bill} ${U.esc(it.unit)} × ${U.rp(it.price)} = ${U.rp(it.price * bill)}</b> (semula ${U.rp(it.subtotal)})` +
+      (q > it.qty ? ` — kelebihan ${q - it.qty} ${U.esc(it.unit)} tidak ditagih` : q < it.qty ? ` — ${U.rp(it.subtotal - it.price * bill)} lebih murah untuk pelanggan` : '');
+  }
+  function doWeigh(orderNo, idx){
+    const q = document.getElementById('wg-qty').value;
+    const res = App.orders.weighItem(orderNo, idx, q, whoami());
+    if (!res.ok) return App.ui.toast(res.msg, 'err');
+    App.auth.audit('order_weigh', `${orderNo}: ${res.item.name} timbangan aktual ${res.item.actualQty} ${res.item.unit} — total ${U.rp(res.total)}`);
+    App.ui.toast('⚖ Timbangan diterapkan — total diperbarui.');
+    detail(orderNo);
+  }
+  /* 🔁 usulkan pengganti */
+  function subModal(orderNo, idx){
+    const o = App.orders.byNo(orderNo);
+    if (!o) return;
+    const it = o.items[idx];
+    if (!it) return;
+    const prods = App.db.state.products.filter(p => p.id !== it.productId && p.active !== false);
+    if (!prods.length) return App.ui.toast('Tidak ada produk lain yang bisa diusulkan.', 'warn');
+    App.ui.open(`🔁 Usulkan Pengganti — ${U.esc(it.name)}`, `
+      <p class="small muted">Item <b>${U.esc(it.name)} ×${it.qty}</b> tidak bisa disediakan? Pilih penggantinya — <b>pelanggan menyetujui / menolak</b> di halaman pelacakan pesanannya. Jika ditolak, item otomatis di-refund.</p>
+      <div class="field"><label>Produk pengganti</label>
+        <select class="input" id="sb-prod" onchange="App.adminOrders.subPreview('${orderNo}',${idx})">
+          ${prods.map(p => `<option value="${p.id}">${U.esc(p.emoji)} ${U.esc(p.name)} — ${U.rp(p.promoPrice || p.price)}/${U.esc(p.unit)} · stok ${p.stock}</option>`).join('')}
+        </select></div>
+      <div class="frow">
+        <div class="field" style="flex:0 0 110px"><label>Qty</label>
+          <input class="input" type="number" id="sb-qty" min="1" value="${it.qty}" oninput="App.adminOrders.subPreview('${orderNo}',${idx})"></div>
+        <div class="field"><label>Catatan untuk pelanggan (opsional)</label>
+          <input class="input" id="sb-note" maxlength="80" placeholder="mis. kualitas terbaik hari ini 🌿"></div>
+      </div>
+      <div class="hint" id="sb-prev"></div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminOrders.doSub('${orderNo}',${idx})">📤 Kirim Usulan ke Pelanggan</button>`);
+    subPreview(orderNo, idx);
+  }
+  function subPreview(orderNo, idx){
+    const o = App.orders.byNo(orderNo);
+    if (!o) return;
+    const it = o.items[idx];
+    if (!it) return;
+    const el = document.getElementById('sb-prev');
+    if (!el) return;
+    const p = App.db.state.products.find(x => x.id === document.getElementById('sb-prod').value);
+    const qty = Math.max(1, parseInt(document.getElementById('sb-qty').value, 10) || 1);
+    if (!p){ el.innerHTML = ''; return; }
+    const newSub = (p.promoPrice || p.price) * qty;
+    const diff = newSub - App.orders.effSubtotal(it);
+    el.innerHTML = `Harga pengganti: <b>${U.rp(newSub)}</b> (${diff === 0 ? 'sama dengan item semula' : diff > 0 ? '+' + U.rp(diff) : '−' + U.rp(-diff) + ' dari item semula'})` +
+      (p.stock < qty ? ' — <span style="color:var(--danger)">stok pengganti tidak cukup!</span>' : '') +
+      `<br>Sarankan pelanggan mengecek halaman pelacakan (atau kirim WA lewat tombol “WA Pelanggan”).`;
+  }
+  function doSub(orderNo, idx){
+    const pid = document.getElementById('sb-prod').value;
+    const qty = document.getElementById('sb-qty').value;
+    const note = document.getElementById('sb-note').value;
+    const res = App.orders.proposeSub(orderNo, idx, pid, qty, note, whoami());
+    if (!res.ok) return App.ui.toast(res.msg, 'err');
+    App.auth.audit('sub_propose', `${orderNo}: usulan pengganti ${res.item.sub.name} ×${res.item.sub.qty} untuk ${res.item.name}`);
+    App.ui.toast('📤 Usulan terkirim — menunggu keputusan pelanggan.');
+    detail(orderNo);
+  }
+  async function doWithdrawSub(orderNo, idx){
+    const ok = await App.ui.confirm({ title: 'Tarik usulan pengganti?',
+      message: 'Usulan pengganti akan dibatalkan — item kembali seperti semula (belum ada perubahan harga).', okLabel: 'Ya, tarik usulan' });
+    if (!ok) return;
+    const res = App.orders.withdrawSub(orderNo, idx, whoami());
+    if (!res.ok) return App.ui.toast(res.msg, 'err');
+    App.auth.audit('sub_withdraw', `${orderNo}: usulan pengganti ditarik`);
+    App.ui.toast('Usulan pengganti ditarik.');
+    detail(orderNo);
+  }
+  /* ✖ batalkan item (refund) */
+  async function doCancelItem(orderNo, idx){
+    const o = App.orders.byNo(orderNo);
+    if (!o) return;
+    const it = o.items[idx];
+    if (!it) return;
+    const ok = await App.ui.confirm({ title: 'Batalkan item ini?', danger: true,
+      message: `Item <b>${U.esc(it.name)} ×${it.qty}</b> (${U.rp(App.orders.effSubtotal(it))}) dibatalkan — stok kembali &amp; <b>dana item di-refund</b>. Total pesanan diperbarui.`,
+      okLabel: 'Ya, batalkan item' });
+    if (!ok) return;
+    const res = App.orders.cancelItem(orderNo, idx, whoami());
+    if (!res.ok) return App.ui.toast(res.msg, 'err');
+    App.auth.audit('order_item_cancel', `${orderNo}: item ${it.name} dibatalkan (refund) — total ${U.rp(res.total)}`);
+    App.ui.toast('Item dibatalkan — total diperbarui (refund).', 'warn');
+    detail(orderNo);
+  }
   return {
     render(r){ return App.admin.layout.shell(content(r), 'Pesanan'); },
     after(r){
@@ -5400,7 +6141,9 @@ App.views.adminOrders = (function(){
     },
     setFilter(f){ filterStatus = f; page = 0; App.router.render(); },
     page(d){ page += d; App.router.render(); },
-    detail, move, verifyPay, del, printInvoice, exportCsv, pullNew
+    detail, move, verifyPay, del, printInvoice, exportCsv, pullNew,
+    /* modul produk segar (v0.12.0) */
+    weighModal, weighPreview, doWeigh, subModal, subPreview, doSub, doWithdrawSub, doCancelItem
   };
 })();
 App.adminOrders = App.views.adminOrders;
@@ -5939,10 +6682,10 @@ App.views.adminInventory = (function(){
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Waktu</th><th>Produk</th><th class="num">Δ</th><th>Tipe</th><th>Ref</th><th>Petugas</th><th>Catatan</th></tr></thead>
         <tbody>${movs.map(m => { const p = s.products.find(x => x.id === m.productId);
-          const typeLabel = { in: 'stok masuk', out: 'stok keluar', adjust: 'penyesuaian', order: 'penjualan', return: 'retur' }[m.type] || m.type;
+          const typeLabel = { in: 'stok masuk', out: 'stok keluar', adjust: 'penyesuaian', order: 'penjualan', return: 'retur', purchase: 'pembelian', transfer: 'transfer lokasi' }[m.type] || m.type;
           return `<tr><td class="small">${U.dt(m.at)}</td><td>${p ? p.emoji + ' ' + U.esc(p.name) : m.productId}</td>
           <td class="num"><b style="color:${m.delta >= 0 ? 'var(--ok)' : 'var(--danger)'}">${m.delta >= 0 ? '+' : ''}${m.delta}</b></td>
-          <td><span class="badge ${m.type === 'out' || m.type === 'order' ? 'b-red' : 'b-green'}">${typeLabel}</span></td>
+          <td><span class="badge ${m.type === 'out' || m.type === 'order' ? 'b-red' : m.type === 'transfer' ? 'b-gray' : 'b-green'}">${typeLabel}</span></td>
           <td class="small">${U.esc(m.ref || '')}</td><td class="small">${U.esc(m.by)}</td><td class="small muted">${U.esc(m.note)}</td></tr>`; }).join('')}
         </tbody></table></div>
       <p class="tiny muted mt8">Menampilkan 40 mutasi terbaru. FIFO/FEFO otomatis pada saat gudang multi-lokasi terintegrasi (pengembangan berikutnya).</p>`;
@@ -6287,6 +7030,7 @@ App.views.adminPromotions = (function(){
           <input class="input" id="cp-code" value="${c ? U.esc(c.code) : ''}" placeholder="PROMO20" style="text-transform:uppercase" maxlength="12"></div>
         <div class="field"><label>Tipe diskon</label><select class="input" id="cp-type">
           <option value="percent" ${c && c.type === 'percent' ? 'selected' : ''}>Persen (%)</option>
+          <option value="flat" ${c && c.type === 'flat' ? 'selected' : ''}>Nominal (Rp)</option>
           <option value="shipping" ${c && c.type === 'shipping' ? 'selected' : ''}>Gratis Ongkir</option></select></div>
       </div>
       <div class="frow3">
@@ -6310,8 +7054,11 @@ App.views.adminPromotions = (function(){
     if (!/^[A-Z0-9]{4,12}$/.test(code)) return App.ui.toast('Kode kupon 4–12 karakter huruf/angka.', 'err');
     if (s.settings.coupons.some((c, idx) => c.code === code && idx !== i)) return App.ui.toast('Kode sudah dipakai.', 'err');
     if (type === 'percent' && (!value || value <= 0 || value > 90)) return App.ui.toast('Persen harus 1–90.', 'err');
+    if (type === 'flat' && (!value || value < 500 || value > 10000000)) return App.ui.toast('Nominal potongan harus Rp500 – Rp10.000.000.', 'err');
     const note = type === 'shipping'
       ? `Gratis ongkir${min ? ', min. belanja ' + U.rp(min) : ''}`
+      : type === 'flat'
+      ? `Potongan ${U.rp(value)}${min ? ', min. belanja ' + U.rp(min) : ''}`
       : `Diskon ${value}% (maks ${U.rp(max)})${min ? ', min. ' + U.rp(min) : ''}`;
     if (i !== null && i !== undefined && i !== ''){
       const c = s.settings.coupons[i];
@@ -6801,13 +7548,15 @@ App.views.adminReports = (function(){
     const orders = s.orders.filter(o => o.status !== 'dibatalkan' && new Date(o.createdAt) >= from);
     const canceled = s.orders.filter(o => o.status === 'dibatalkan' && new Date(o.createdAt) >= from);
     const revenue = orders.reduce((t, o) => t + o.total, 0);
-    const cogs = orders.reduce((t, o) => t + o.items.reduce((x, i) => x + i.cost * i.qty, 0), 0);
+    /* COGS memakai konsumsi FISIK (berat aktual) via itemCharge — v0.12.0 */
+    const cogs = orders.reduce((t, o) => t + o.items.reduce((x, i) => x + App.orders.itemCharge(i).cost * App.orders.itemCharge(i).qty, 0), 0);
     const gross = revenue - cogs;
     /* produk terlaris pada periode */
     const agg = {};
     for (const o of orders) for (const i of o.items){
+      const ch = App.orders.itemCharge(i);
       agg[i.productId] = agg[i.productId] || { name: i.name, emoji: i.emoji, imageUrl: i.imageUrl || null, unit: i.unit, qty: 0, rev: 0 };
-      agg[i.productId].qty += i.qty; agg[i.productId].rev += i.subtotal;
+      agg[i.productId].qty += ch.qty; agg[i.productId].rev += ch.subtotal;
     }
     const top = Object.values(agg).sort((a, b) => b.qty - a.qty).slice(0, 10);
     /* per hari */
@@ -6853,7 +7602,7 @@ App.views.adminReports = (function(){
     const orders = s.orders.filter(o => o.status !== 'dibatalkan' && new Date(o.createdAt) >= from);
     const rows = [['No Pesanan','Tanggal','Pelanggan','Status','Metode','Subtotal','Diskon','Ongkir','Total','Laba Kotor']];
     for (const o of orders){
-      const cogs = o.items.reduce((t, i) => t + i.cost * i.qty, 0);
+      const cogs = o.items.reduce((t, i) => { const ch = App.orders.itemCharge(i); return t + ch.cost * ch.qty; }, 0);
       rows.push([o.orderNo, o.createdAt, o.customerName, App.cfg.statusView(o.deliveryMethod, o.status).label, o.paymentMethod,
         o.subtotal, o.discountTotal, o.deliveryFee, o.total, o.subtotal - cogs]);
     }
@@ -6870,6 +7619,930 @@ App.views.adminReports = (function(){
   };
 })();
 App.adminReports = App.views.adminReports;
+
+
+// ===== src/js/admin/keuangan.js =====
+/* admin/keuangan.js — 💰 Kas & Laba-Rugi (v0.13.0, roadmap Phase 3 ✅)
+   Dua tab:
+   - BUKU KAS: semua uang masuk/keluar toko. Baris OTOMATIS (penjualan
+     selesai — order/POS, terkunci) + baris MANUAL (CRUD): modal, penjualan
+     tunai di luar aplikasi, pembelian dagangan, beban operasional/gaji/lain.
+     Saldo berjalan + filter periode + ekspor CSV.
+   - LABA-RUGI: P&L periode — Pendapatan penjualan (pesanan selesai, nilai
+     efektif v0.12.0) − HPP = Laba Kotor, + Pendapatan lain − Beban (dari
+     kategori kas manual ber-flag pnl) = Laba Bersih; ringkasan arus kas.
+     Modal & pembelian dagangan TIDAK masuk P&L (setoran pemilik; pembelian
+     sudah terhitung lewat HPP — lihat F-16 docs/05-formula-registry.md). */
+App.views.adminKeuangan = (function(){
+  const U = App.util;
+  let tab = 'kas';           /* 'kas' | 'pnl' */
+  let period = 30;           /* hari; 'all' untuk seluruh waktu (tab kas) */
+
+  const cats = () => App.cfg.CASH_CATS;
+  const catOf = id => cats().find(c => c.id === id);
+  /* label kategori untuk baris otomatis (kategori virtual 'penjualan') */
+  function catLabel(e){
+    if (e.auto) return '🧾 Penjualan (otomatis)';
+    const c = catOf(e.category);
+    return c ? c.emoji + ' ' + c.label : e.category;
+  }
+  function entries(){
+    const s = App.db.state;
+    if (!Array.isArray(s.cashflow)) s.cashflow = [];
+    return s.cashflow;
+  }
+  function inPeriod(at, from){
+    return period === 'all' ? true : new Date(at) >= from;
+  }
+  function periodFrom(){ return period === 'all' ? new Date(0) : new Date(Date.now() - period * 864e5); }
+
+  /* ---------- RINGKASAN ANGKA (dipakai kedua tab) ---------- */
+  function summary(from){
+    const s = App.db.state;
+    const es = entries();
+    /* penjualan: pesanan SELESAI dengan waktu capai-selesai dalam periode */
+    const settled = s.orders.filter(o => o.status === 'selesai' && App.orders.settledAt(o) && new Date(App.orders.settledAt(o)) >= from);
+    const salesRevenue = settled.reduce((t, o) => t + o.total, 0);
+    const cogs = settled.reduce((t, o) => t + o.items.reduce((x, i) => { const ch = App.orders.itemCharge(i); return x + ch.cost * ch.qty; }, 0), 0);
+    /* kas manual dalam periode */
+    const manual = es.filter(e => !e.auto && inPeriod(e.at, from));
+    const otherIncome = manual.filter(e => e.type === 'in'  && (catOf(e.category) || {}).pnl).reduce((t, e) => t + e.amount, 0);
+    const expenses   = manual.filter(e => e.type === 'out' && (catOf(e.category) || {}).pnl).reduce((t, e) => t + e.amount, 0);
+    /* arus kas: SEMUA baris (otomatis + manual, termasuk modal & belanja) */
+    const flow = es.filter(e => inPeriod(e.at, from));
+    const cashIn  = flow.filter(e => e.type === 'in').reduce((t, e) => t + e.amount, 0);
+    const cashOut = flow.filter(e => e.type === 'out').reduce((t, e) => t + e.amount, 0);
+    return {
+      nSettled: settled.length, salesRevenue, cogs,
+      gross: salesRevenue - cogs, otherIncome, expenses,
+      net: salesRevenue - cogs + otherIncome - expenses,
+      cashIn, cashOut, netCash: cashIn - cashOut
+    };
+  }
+
+  function content(){
+    const from = periodFrom();
+    const m = summary(from);
+    const kpi = (label, val, sub, cls) => `<div class="kpi"><span class="k-label">${label}</span><span class="k-value ${cls || ''}">${val}</span><span class="k-sub">${sub || ''}</span></div>`;
+    return `
+    <h1 style="font-size:20px;margin-bottom:6px">Keuangan 💰</h1>
+    <p class="small muted" style="margin-bottom:14px">Buku kas &amp; laba-rugi toko. Penjualan yang <b>selesai</b> otomatis tercatat sebagai kas masuk (total final setelah penyesuaian pengemasan) — tambahkan manual untuk modal, pembelian dagangan, beban, dan penjualan tunai di luar aplikasi.</p>
+    <div class="cat-scroll" style="margin-bottom:10px">
+      <button class="chip ${tab === 'kas' ? 'active' : ''}" onclick="App.adminKeuangan.setTab('kas')">📒 Buku Kas</button>
+      <button class="chip ${tab === 'pnl' ? 'active' : ''}" onclick="App.adminKeuangan.setTab('pnl')">📊 Laba-Rugi</button>
+      <span class="spacer" style="flex:1"></span>
+      ${[7, 30, 90, 365].map(p => `<button class="chip ${period === p ? 'active' : ''}" onclick="App.adminKeuangan.setPeriod(${p})">${p} hari</button>`).join('')}
+      <button class="chip ${period === 'all' ? 'active' : ''}" onclick="App.adminKeuangan.setPeriod('all')">Semua</button>
+    </div>
+    <div class="kpi-grid" style="margin-bottom:16px">
+      ${tab === 'kas'
+        ? kpi('Kas Masuk', U.rp(m.cashIn), 'semua sumber, ' + periodLabel()) +
+          kpi('Kas Keluar', U.rp(m.cashOut), 'otomatis + manual') +
+          kpi('Saldo Kas Bersih', U.rp(m.netCash), m.netCash >= 0 ? 'surplus' : 'defisit', m.netCash >= 0 ? '' : 'neg') +
+          kpi('Penjualan Selesai', U.rp(m.salesRevenue), m.nSettled + ' pesanan — otomatis tercatat')
+        : kpi('Pendapatan Penjualan', U.rp(m.salesRevenue), m.nSettled + ' pesanan selesai') +
+          kpi('Laba Kotor', U.rp(m.gross), 'margin ' + (m.salesRevenue ? (m.gross / m.salesRevenue * 100).toFixed(1) : 0) + '%') +
+          kpi('Laba Bersih', U.rp(m.net), m.net >= 0 ? 'setelah beban & pendapatan lain' : 'borong periode ini', m.net >= 0 ? '' : 'neg') +
+          kpi('Arus Kas Bersih', U.rp(m.netCash), 'termasuk modal & pembelian dagang')}
+    </div>
+    ${tab === 'kas' ? kasTable(from) : pnlTable(from, m)}
+    ${tab === 'kas' ? `<p class="tiny muted mt8">Baris 🧾 <b>otomatis</b> berasal dari pesanan selesai (order/POS/langganan) dan tidak bisa diubah. Baris manual bisa diedit/dihapus. Saldo berjalan dihitung dari seluruh entri (termasuk di luar periode tampilan).</p>` : ''}
+    `;
+  }
+  function periodLabel(){ return period === 'all' ? 'seluruh waktu' : period + ' hari terakhir'; }
+
+  /* ---------- TAB BUKU KAS ---------- */
+  function kasTable(from){
+    const es = entries();
+    /* saldo berjalan dihitung kronologis dari SEMUA entri; tampil hanya periode */
+    const chrono = [...es].sort((a, b) => a.at.localeCompare(b.at));
+    let run = 0;
+    const bal = {};
+    for (const e of chrono){ run += (e.type === 'in' ? e.amount : -e.amount); bal[e.id] = run; }
+    const shown = es.filter(e => inPeriod(e.at, from)).sort((a, b) => b.at.localeCompare(a.at));
+    const selOpt = (dir) => cats().filter(c => c.dir === dir)
+      .map(c => `<option value="${c.id}">${c.emoji} ${U.esc(c.label)}${c.pnl ? '' : ' — tidak masuk laba-rugi'}</option>`).join('');
+    return `
+    <div class="tbl-tools">
+      <span class="small muted">${shown.length} entri • ${periodLabel()}</span>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" onclick="App.adminKeuangan.exportKas()">${U.icon('dl')} Ekspor CSV</button>
+      <button class="btn btn-primary" onclick="App.adminKeuangan.form()">+ Catat Kas</button>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Waktu</th><th>Keterangan</th><th>Kategori</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Saldo</th><th></th></tr></thead>
+      <tbody>
+      ${shown.map(e => `<tr>
+        <td class="small">${U.dtShort(e.at)} ${U.dtTime(e.at)}</td>
+        <td class="small">${U.esc(e.note || '—')}${e.ref ? `<br><span class="tiny muted">ref ${U.esc(e.ref)}</span>` : ''}<br>
+          <span class="tiny muted">${U.esc(e.by || '')}${e.auto ? ' • <span class="badge b-gray" style="font-size:10px">otomatis</span>' : ''}</span></td>
+        <td class="small">${catLabel(e)}</td>
+        <td class="num" style="color:var(--ok)">${e.type === 'in' ? '<b>+' + U.rp(e.amount) + '</b>' : '—'}</td>
+        <td class="num" style="color:var(--danger)">${e.type === 'out' ? '<b>−' + U.rp(e.amount) + '</b>' : '—'}</td>
+        <td class="num"><b>${U.rp(bal[e.id] || 0)}</b></td>
+        <td>${e.auto ? '' : `<div style="display:flex;gap:4px">
+          <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminKeuangan.form('${e.id}')">${U.icon('edit')}</button>
+          <button class="btn btn-ghost btn-sm" title="Hapus" onclick="App.adminKeuangan.del('${e.id}')">${U.icon('trash')}</button></div>`}</td>
+      </tr>`).join('') || '<tr><td colspan="7" class="center muted" style="padding:24px">Belum ada entri kas pada periode ini.</td></tr>'}
+      </tbody></table></div>
+    ${period === 'all' ? '' : `<p class="tiny muted mt8">Menampilkan ${periodLabel()} — total saldo akhir <b>${U.rp(run)}</b> dari seluruh ${es.length} entri.</p>`}`;
+  }
+
+  /* ---------- TAB LABA-RUGI ---------- */
+  function pnlTable(from, m){
+    const es = entries().filter(e => !e.auto && inPeriod(e.at, from));
+    const byCat = {};
+    for (const e of es){
+      const c = catOf(e.category);
+      if (!c) continue;
+      byCat[e.category] = (byCat[e.category] || 0) + (e.type === 'in' ? e.amount : -e.amount);
+    }
+    const row = (label, val, opts = {}) => `<div class="sum-row ${opts.cls || ''}">
+      <span>${opts.indent ? '<span class="tiny muted">↳ </span>' : ''}${label}${opts.sub ? `<span class="tiny muted"> ${opts.sub}</span>` : ''}</span>
+      <b style="${opts.color ? 'color:' + opts.color : ''}">${opts.sign === '-' ? '−' + U.rp(Math.abs(val)) : opts.signed ? (val >= 0 ? '+' : '−') + U.rp(Math.abs(val)) : U.rp(val)}</b></div>`;
+    const pnlCatsIn  = cats().filter(c => c.dir === 'in'  && c.pnl && byCat[c.id]);
+    const pnlCatsOut = cats().filter(c => c.dir === 'out' && c.pnl && byCat[c.id]);
+    const nonPnl     = cats().filter(c => !c.pnl && byCat[c.id]);
+    return `
+    <div class="cart-layout">
+      <div class="panel" style="padding:18px">
+        <h3 style="font-size:15px;margin-bottom:12px">📊 Laporan Laba-Rugi — ${periodLabel()}</h3>
+        ${row('Pendapatan Penjualan', m.salesRevenue, { sub: `(${m.nSettled} pesanan selesai)` })}
+        ${row('Harga Pokok Penjualan (HPP)', m.cogs, { indent: true, color: 'var(--danger)', sign: '-', cls: 'disc' })}
+        ${row('LABA KOTOR', m.gross, { cls: 'tot', sub: 'margin ' + (m.salesRevenue ? (m.gross / m.salesRevenue * 100).toFixed(1) : 0) + '%' })}
+        ${pnlCatsIn.map(c => row(c.emoji + ' ' + c.label, byCat[c.id], { indent: true })).join('')}
+        ${m.otherIncome ? row('Total Pendapatan Lain', m.otherIncome, { indent: true }) : ''}
+        ${pnlCatsOut.map(c => row(c.emoji + ' ' + c.label, byCat[c.id], { indent: true, color: 'var(--danger)', sign: '-' })).join('')}
+        ${m.expenses ? row('Total Beban Operasional', m.expenses, { indent: true, color: 'var(--danger)', sign: '-' }) : ''}
+        ${row('LABA BERSIH', m.net, { cls: 'tot' })}
+        <p class="tiny muted mt8" style="margin-top:10px">Laba bersih = laba kotor + pendapatan lain − beban. HPP dihitung dari biaya produk per item terjual (berat aktual ikut terhitung, item refund tidak).</p>
+      </div>
+      <div>
+        <div class="panel" style="padding:18px">
+          <h3 style="font-size:15px;margin-bottom:12px">Di luar Laba-Rugi</h3>
+          <p class="tiny muted">Kategori berikut tercatat di buku kas (arus kas) tapi <b>tidak</b> dihitung di laba-rugi:</p>
+          ${nonPnl.length ? nonPnl.map(c => row(c.emoji + ' ' + c.label, byCat[c.id], { indent: true, signed: true, color: byCat[c.id] >= 0 ? 'var(--ok)' : 'var(--danger)' })).join('')
+            : '<p class="tiny muted mt8">Belum ada entri modal / pembelian dagang pada periode ini.</p>'}
+          <p class="tiny muted mt8" style="margin-top:10px">💰 <b>Modal</b> = setoran pemilik (bukan pendapatan). 🛒 <b>Pembelian dagangan</b> sudah terhitung lewat HPP saat barang terjual — mencatatnya lagi sebagai beban akan dobel hitung.</p>
+          <button class="btn btn-ghost btn-sm mt8" onclick="App.adminKeuangan.exportPnl()">${U.icon('dl')} Ekspor Laba-Rugi CSV</button>
+        </div>
+        <div class="panel mt16" style="padding:18px">
+          <h3 style="font-size:15px;margin-bottom:12px">Arus Kas — ${periodLabel()}</h3>
+          ${row('Kas Masuk (semua)', m.cashIn)}
+          ${row('Kas Keluar (semua)', m.cashOut, { color: 'var(--danger)', sign: '-' })}
+          ${row('Arus Kas Bersih', m.netCash, { cls: 'tot' })}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ---------- CRUD entri manual ---------- */
+  function form(id){
+    const e = id ? entries().find(x => x.id === id) : null;
+    if (e && e.auto) return App.ui.toast('Entri otomatis (penjualan) tidak bisa diubah.', 'err');
+    const cats = App.cfg.CASH_CATS;
+    const dir = e ? catOf(e.category).dir : 'in';
+    App.ui.open(e ? 'Edit Catatan Kas' : 'Catat Kas Manual', `
+      <div class="field"><label>Jenis <span class="req">*</span></label>
+        <select class="input" id="ks-dir" onchange="App.adminKeuangan.renderCats()">
+          <option value="in" ${dir === 'in' ? 'selected' : ''}>➕ Kas Masuk</option>
+          <option value="out" ${dir === 'out' ? 'selected' : ''}>➖ Kas Keluar</option>
+        </select></div>
+      <div class="field"><label>Kategori <span class="req">*</span></label>
+        <select class="input" id="ks-cat"></select>
+        <div class="hint" id="ks-cat-hint"></div></div>
+      <div class="frow">
+        <div class="field"><label>Jumlah (Rp) <span class="req">*</span></label>
+          <input class="input" type="number" id="ks-amount" min="500" step="500" value="${e ? e.amount : ''}" placeholder="50000"></div>
+        <div class="field"><label>Tanggal</label>
+          <input class="input" type="date" id="ks-date" value="${e ? e.at.slice(0, 10) : new Date().toISOString().slice(0, 10)}"></div>
+      </div>
+      <div class="field"><label>Keterangan <span class="req">*</span></label>
+        <input class="input" id="ks-note" maxlength="120" value="${e ? U.esc(e.note || '') : ''}" placeholder="mis. bayar listrik bulan Desember"></div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminKeuangan.save('${id || ''}')">💾 Simpan</button>`);
+    renderCats(e ? e.category : null);
+  }
+  function renderCats(sel){
+    const dir = document.getElementById('ks-dir').value;
+    const el = document.getElementById('ks-cat');
+    const hint = document.getElementById('ks-cat-hint');
+    const list = cats().filter(c => c.dir === dir);
+    el.innerHTML = list.map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>${c.emoji} ${U.esc(c.label)}</option>`).join('');
+    const c = catOf(el.value);
+    hint.textContent = c && !c.pnl
+      ? (c.id === 'modal' ? 'Setoran pemilik — masuk buku kas, TIDAK dihitung sebagai pendapatan di laba-rugi.' : 'Pembelian stok — masuk buku kas; biaya sudah terhitung di laba-rugi lewat HPP saat barang terjual.')
+      : 'Kategori ini ikut dihitung di laba-rugi (' + (dir === 'in' ? 'pendapatan lain' : 'beban') + ').';
+  }
+  function save(id){
+    const s = App.db.state;
+    const dir = document.getElementById('ks-dir').value;
+    const cat = document.getElementById('ks-cat').value;
+    const amount = Math.round(parseInt(document.getElementById('ks-amount').value, 10) || 0);
+    const dateVal = document.getElementById('ks-date').value;
+    const note = document.getElementById('ks-note').value.trim();
+    const c = catOf(cat);
+    if (!c || c.dir !== dir) return App.ui.toast('Kategori tidak sesuai jenis kas.', 'err');
+    if (!amount || amount < 500) return App.ui.toast('Jumlah minimal Rp500.', 'err');
+    if (note.length < 3) return App.ui.toast('Tulis keterangan (min. 3 karakter).', 'err');
+    const at = dateVal ? new Date(dateVal + 'T' + new Date().toTimeString().slice(0, 8)).toISOString() : new Date().toISOString();
+    const me = App.auth.user();
+    if (id){
+      const e = entries().find(x => x.id === id);
+      if (!e || e.auto) return App.ui.toast('Entri tidak ditemukan / otomatis.', 'err');
+      Object.assign(e, { type: dir, category: cat, amount, note, at, by: me ? me.name : 'admin' });
+      App.auth.audit('cash_update', `Kas manual diperbarui: ${dir === 'in' ? 'masuk' : 'keluar'} ${U.rp(amount)} — ${note}`);
+    } else {
+      entries().unshift({ id: U.uid(), at, type: dir, category: cat, amount, note, by: me ? me.name : 'admin' });
+      App.auth.audit('cash_create', `Kas manual dicatat: ${dir === 'in' ? 'masuk' : 'keluar'} ${U.rp(amount)} (${c.label}) — ${note}`);
+    }
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('Catatan kas tersimpan 💰');
+    App.router.render();
+  }
+  async function del(id){
+    const e = entries().find(x => x.id === id);
+    if (!e) return;
+    if (e.auto) return App.ui.toast('Entri otomatis (penjualan) tidak bisa dihapus — hapus/batalkan pesanannya bila salah.', 'err');
+    const ok = await App.ui.confirm({ title: 'Hapus catatan kas?', danger: true,
+      message: `Entri <b>${e.type === 'in' ? 'masuk' : 'keluar'} ${U.rp(e.amount)}</b> — ${U.esc(e.note)} akan dihapus permanen.`, okLabel: 'Ya, hapus' });
+    if (!ok) return;
+    App.db.state.cashflow = entries().filter(x => x.id !== id);
+    App.auth.audit('cash_delete', `Kas manual dihapus: ${U.rp(e.amount)} — ${e.note}`);
+    App.db.save();
+    App.ui.toast('Catatan kas dihapus.', 'warn');
+    App.router.render();
+  }
+
+  /* ---------- ekspor CSV ---------- */
+  function exportKas(){
+    const from = periodFrom();
+    const rows = [['Tanggal','Jenis','Kategori','Keterangan','Referensi','Masuk','Keluar','Oleh','Sumber']];
+    for (const e of entries().filter(x => inPeriod(x.at, from)).sort((a, b) => b.at.localeCompare(a.at)))
+      rows.push([e.at, e.type === 'in' ? 'masuk' : 'keluar', catLabel(e), e.note || '', e.ref || '', e.type === 'in' ? e.amount : 0, e.type === 'out' ? e.amount : 0, e.by || '', e.auto ? 'otomatis' : 'manual']);
+    U.downloadFile(`buku-kas-${period === 'all' ? 'semua' : period + 'h'}.csv`, U.toCsv(rows), 'text/csv;charset=utf-8');
+    App.auth.audit('export', `Ekspor buku kas (${periodLabel()})`);
+  }
+  function exportPnl(){
+    const from = periodFrom();
+    const m = summary(from);
+    const rows = [['Laporan Laba-Rugi', periodLabel()],
+      ['Pendapatan Penjualan', m.salesRevenue], ['HPP', -m.cogs], ['Laba Kotor', m.gross],
+      ['Pendapatan Lain', m.otherIncome], ['Total Beban', -m.expenses], ['LABA BERSIH', m.net], [],
+      ['Arus Kas Masuk', m.cashIn], ['Arus Kas Keluar', -m.cashOut], ['Arus Kas Bersih', m.netCash]];
+    U.downloadFile(`laba-rugi-${period === 'all' ? 'semua' : period + 'h'}.csv`, U.toCsv(rows), 'text/csv;charset=utf-8');
+    App.auth.audit('export', `Ekspor laba-rugi (${periodLabel()})`);
+  }
+
+  return {
+    render(){ return App.admin.layout.shell(content(), 'Keuangan'); },
+    after(){},
+    setTab(t){ tab = t; App.router.render(); },
+    setPeriod(p){ period = p; App.router.render(); },
+    form, renderCats, save, del, exportKas, exportPnl
+  };
+})();
+App.adminKeuangan = App.views.adminKeuangan;
+
+
+// ===== src/js/admin/pembelian.js =====
+/* admin/pembelian.js — 🚚 Pembelian & Supplier (v0.15.0, roadmap Phase 3 ✅)
+   Sisi PEMBELIAN toko (beda dari Vendor = sisi penjualan/mitra):
+   - 📋 PEMBELIAN (Purchase Order): buat PO ke supplier (produk + qty +
+     harga beli satuan) → ⚡ Terima barang (stok masuk + mutasi 'purchase',
+     opsional perbarui harga pokok produk) → 💳 Tandai Lunas (kas keluar
+     otomatis ke Buku Kas, kategori Pembelian Dagang — non-P&L, F-16).
+   - 🏭 SUPPLIER: CRUD + tautan WhatsApp untuk pesan ke supplier.
+   - 💳 UTANG: PO diterima belum dibayar → daftar hutang + Tandai Lunas.
+   Histori harga belanja: form PO menampilkan "terakhir dibeli Rp X dari
+   <supplier>" per produk. */
+App.views.adminPembelian = (function(){
+  const U = App.util;
+  let tab = 'po';            /* 'po' | 'supplier' | 'utang' */
+  let poItems = [];          /* item pada form PO aktif: [{productId, qty, unitCost}] */
+
+  const sups = () => (App.db.state.suppliers || []).filter(x => x.active !== false);
+  const supById = id => (App.db.state.suppliers || []).find(x => x.id === id);
+  const POs = () => App.db.state.purchases || [];
+  function nextPoNo(){
+    const dstr = new Date().toISOString().slice(0, 10).replace(/-/g, '').slice(2);
+    const today = POs().filter(x => x.poNo.startsWith('PO-' + dstr)).length + 1;
+    return `PO-${dstr}-${String(today).padStart(3, '0')}`;
+  }
+  /* histori harga belanja per produk (dari PO diterima) */
+  function lastCost(productId){
+    let best = null;
+    for (const po of POs()){
+      if (po.status !== 'diterima') continue;
+      for (const it of po.items){
+        if (it.productId === productId && (!best || po.receivedAt > best.receivedAt))
+          best = { unitCost: it.unitCost, supplierId: po.supplierId, receivedAt: po.receivedAt, poNo: po.poNo };
+      }
+    }
+    return best;
+  }
+
+  function content(){
+    const s = App.db.state;
+    const pos = [...POs()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const debts = pos.filter(p => p.status === 'diterima' && !p.paid);
+    const debtTotal = debts.reduce((t, p) => t + p.total, 0);
+    const kpi = (l, v, sub) => `<div class="kpi"><span class="k-label">${l}</span><span class="k-value">${v}</span><span class="k-sub">${sub || ''}</span></div>`;
+    return `
+    <h1 style="font-size:20px;margin-bottom:6px">Pembelian &amp; Supplier 🚚</h1>
+    <p class="small muted" style="margin-bottom:14px">Belanja stok ke supplier: buat pesanan pembelian (PO) → terima barang (stok masuk otomatis) → tandai lunas (tercatat kas keluar di Buku Kas). Utang = PO diterima belum dibayar.</p>
+    <div class="cat-scroll" style="margin-bottom:10px">
+      <button class="chip ${tab === 'po' ? 'active' : ''}" onclick="App.adminPembelian.setTab('po')">📋 Pembelian (${pos.length})</button>
+      <button class="chip ${tab === 'supplier' ? 'active' : ''}" onclick="App.adminPembelian.setTab('supplier')">🏭 Supplier (${sups().length})</button>
+      <button class="chip ${tab === 'utang' ? 'active' : ''}" onclick="App.adminPembelian.setTab('utang')">💳 Utang${debts.length ? ` (${debts.length} — ${U.rp(debtTotal)})` : ''}</button>
+    </div>
+    <div class="kpi-grid" style="margin-bottom:16px">
+      ${kpi('Total Pembelian Diterima', U.rp(pos.filter(p => p.status === 'diterima').reduce((t, p) => t + p.total, 0)), pos.filter(p => p.status === 'diterima').length + ' PO diterima')}
+      ${kpi('Utang Supplier', U.rp(debtTotal), debts.length + ' PO belum dibayar')}
+      ${kpi('PO Draft', pos.filter(p => p.status === 'draft').length, 'menunggu diterima')}
+      ${kpi('Supplier Aktif', sups().length, (s.suppliers || []).length + ' terdaftar')}
+    </div>
+    ${tab === 'po' ? poTable(pos) : tab === 'supplier' ? supTable() : utangTable(debts, debtTotal)}
+    `;
+  }
+
+  /* ---------- tab pembelian ---------- */
+  function poTable(pos){
+    return `
+    <div class="tbl-tools">
+      <span class="small muted">Purchase Order — histori harga belanja tersimpan per produk</span>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" onclick="App.adminPembelian.exportPo()">${U.icon('dl')} Ekspor CSV</button>
+      <button class="btn btn-primary" onclick="App.adminPembelian.poForm()">+ Buat PO</button>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>No. PO</th><th>Supplier</th><th>Item</th><th class="num">Total</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+      ${pos.map(p => { const sp = supById(p.supplierId);
+        return `<tr ${p.status === 'draft' ? 'style="opacity:.85"' : ''}>
+          <td><b>${p.poNo}</b><br><span class="tiny muted">${U.dtShort(p.createdAt)}</span></td>
+          <td class="small">${sp ? U.esc(sp.name) : '❓'}</td>
+          <td class="small">${p.items.map(i => `${i.emoji} ${U.esc(i.name)} ×${i.qty}`).slice(0, 2).join('<br>')}${p.items.length > 2 ? `<br><span class="tiny muted">+${p.items.length - 2} lainnya</span>` : ''}</td>
+          <td class="num"><b>${U.rp(p.total)}</b></td>
+          <td>${p.status === 'draft'
+            ? '<span class="badge b-amber">📝 Draft</span>'
+            : `<span class="badge b-green">✅ Diterima</span> ${p.paid ? '<span class="badge b-gray">lunas</span>' : '<span class="badge b-red">💳 hutang</span>'}`}
+          </td>
+          <td><div style="display:flex;gap:4px;flex-wrap:wrap">
+            ${p.status === 'draft' ? `<button class="btn btn-outline btn-sm" onclick="App.adminPembelian.receiveModal('${p.id}')">⚡ Terima</button>
+              <button class="btn btn-ghost btn-sm" title="Hapus draft" onclick="App.adminPembelian.poDel('${p.id}')">${U.icon('trash')}</button>` : ''}
+            ${p.status === 'diterima' && !p.paid ? `<button class="btn btn-outline btn-sm" onclick="App.adminPembelian.doPay('${p.id}')">💳 Tandai Lunas</button>` : ''}
+            ${p.status === 'draft' ? `<button class="btn btn-ghost btn-sm" title="Edit draft" onclick="App.adminPembelian.poForm('${p.id}')">${U.icon('edit')}</button>` : ''}
+          </div></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" class="center muted" style="padding:24px">Belum ada pembelian — buat PO pertama Anda.</td></tr>'}
+      </tbody></table></div>
+    <p class="tiny muted mt8">⚡ Terima → stok masuk + mutasi "pembelian". 💳 Tandai Lunas → kas keluar otomatis di <a href="#/admin/keuangan">Buku Kas</a> (kategori Pembelian Dagang). Harga pokok produk bisa diperbarui otomatis dari harga beli terbaru.</p>`;
+  }
+
+  /* ---------- tab supplier ---------- */
+  function supTable(){
+    const s = App.db.state;
+    return `
+    <div class="tbl-tools">
+      <span class="small muted">Sumber belanja stok toko — beda dari mitra penjualan (Vendor)</span>
+      <span class="spacer"></span>
+      <button class="btn btn-primary" onclick="App.adminPembelian.supForm()">+ Tambah Supplier</button>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Supplier</th><th>Kontak</th><th>PO</th><th>Catatan</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+      ${(s.suppliers || []).map(sp => {
+        const n = POs().filter(p => p.supplierId === sp.id).length;
+        return `<tr ${sp.active === false ? 'style="opacity:.55"' : ''}>
+          <td><b>${U.esc(sp.name)}</b><br><span class="tiny muted">${U.esc(sp.address || '—')}</span></td>
+          <td class="small">${sp.phone ? `<a href="${U.waLink(App.wa.canon(sp.phone), 'Halo ' + sp.name + ', kami ingin memesan barang ya 🙏')}" target="_blank" rel="noopener">${U.waIcon()} ${U.esc(sp.phone)}</a>` : '—'}</td>
+          <td class="num">${n}</td>
+          <td class="small muted">${U.esc(sp.note || '—')}</td>
+          <td>${sp.active === false ? '<span class="badge b-gray">Nonaktif</span>' : '<span class="badge b-green">Aktif</span>'}</td>
+          <td><div style="display:flex;gap:4px">
+            <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminPembelian.supForm('${sp.id}')">${U.icon('edit')}</button>
+            <button class="btn btn-ghost btn-sm" title="${sp.active === false ? 'Aktifkan' : 'Nonaktifkan'}" onclick="App.adminPembelian.supToggle('${sp.id}')">${sp.active === false ? '▶' : '⏸'}</button>
+            <button class="btn btn-ghost btn-sm" title="Hapus" onclick="App.adminPembelian.supDel('${sp.id}')">${U.icon('trash')}</button>
+          </div></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" class="center muted" style="padding:24px">Belum ada supplier.</td></tr>'}
+      </tbody></table></div>`;
+  }
+
+  /* ---------- tab utang ---------- */
+  function utangTable(debts, total){
+    return `
+    <div class="panel" style="padding:16px;margin-bottom:14px">
+      <b class="small">Total utang supplier: ${U.rp(total)}</b>
+      <span class="tiny muted"> — PO berstatus "Diterima" yang belum ditandai lunas. Menandai lunas otomatis mencatat kas keluar di Buku Kas (kategori 🛒 Pembelian Dagang — tidak mempengaruhi laba-rugi; biaya sudah terhitung lewat HPP).</span>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>No. PO</th><th>Supplier</th><th>Diterima</th><th class="num">Nilai</th><th>Aksi</th></tr></thead>
+      <tbody>
+      ${debts.map(p => { const sp = supById(p.supplierId);
+        return `<tr>
+          <td><b>${p.poNo}</b></td>
+          <td class="small">${sp ? U.esc(sp.name) : '❓'}</td>
+          <td class="small">${p.receivedAt ? U.dtShort(p.receivedAt) : '—'}</td>
+          <td class="num"><b>${U.rp(p.total)}</b></td>
+          <td><button class="btn btn-outline btn-sm" onclick="App.adminPembelian.doPay('${p.id}')">💳 Tandai Lunas</button></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="center muted" style="padding:24px">Tidak ada utang — semua pembelian sudah lunas 🎉</td></tr>'}
+      </tbody></table></div>`;
+  }
+
+  /* ---------- form PO ---------- */
+  function poForm(id){
+    const s = App.db.state;
+    const po = id ? POs().find(x => x.id === id) : null;
+    if (po && po.status !== 'draft') return App.ui.toast('PO yang sudah diterima tidak bisa diubah.', 'err');
+    poItems = po ? po.items.map(it => ({ ...it })) : [];
+    if (!sups().length) return App.ui.toast('Tambahkan supplier dulu di tab Supplier.', 'err');
+    App.ui.open(po ? 'Edit PO — ' + po.poNo : 'Buat Purchase Order', `
+      <div class="field"><label>Supplier <span class="req">*</span></label>
+        <select class="input" id="po-sup">${sups().map(sp => `<option value="${sp.id}" ${po && po.supplierId === sp.id ? 'selected' : ''}>${U.esc(sp.name)}${sp.note ? ' — ' + U.esc(sp.note) : ''}</option>`).join('')}</select></div>
+      <div class="field"><label>Item pembelian <span class="req">*</span> — harga beli per ${'satuan'}</label>
+        <div class="coupon-row">
+          <select class="input" id="po-prod" style="flex:2" onchange="App.adminPembelian.prodPick()">
+            ${s.products.map(p => `<option value="${p.id}">${U.esc(p.emoji)} ${U.esc(p.name)} — pokok ${U.rp(p.costPrice)}/${U.esc(p.unit)}</option>`).join('')}
+          </select>
+          <input class="input" type="number" id="po-qty" min="1" value="10" style="width:80px" title="Qty" oninput="App.adminPembelian.prodPick()">
+          <input class="input" type="number" id="po-cost" min="1" value="${s.products[0] ? s.products[0].costPrice : ''}" style="width:110px" title="Harga beli per satuan" oninput="App.adminPembelian.renderPoItems()">
+          <button class="btn btn-outline" type="button" onclick="App.adminPembelian.addItem()">+ Item</button>
+        </div>
+        <div class="hint" id="po-prod-hint"></div>
+        <div id="po-items" class="mt8" style="margin-top:8px"></div>
+      </div>
+      <div class="field"><label>Catatan (opsional)</label>
+        <input class="input" id="po-note" maxlength="120" value="${po ? U.esc(po.note || '') : ''}" placeholder="mis. kirim pagi, tunai"></div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminPembelian.poSave('${id || ''}')">💾 Simpan PO</button>`, true);
+    renderPoItems();
+    prodPick();
+  }
+  function prodPick(){
+    const pid = document.getElementById('po-prod').value;
+    const p = App.db.state.products.find(x => x.id === pid);
+    if (!p) return;
+    const lc = lastCost(pid);
+    document.getElementById('po-cost').value = p.costPrice;
+    document.getElementById('po-prod-hint').innerHTML = lc
+      ? `Terakhir dibeli: <b>${U.rp(lc.unitCost)}</b> dari ${U.esc((supById(lc.supplierId) || {}).name || '—')} (${U.dtShort(lc.receivedAt)}, ${lc.poNo}) — histori harga belanja.`
+      : 'Belum ada histori pembelian untuk produk ini (harga pokok saat ini dipakai).';
+  }
+  function addItem(){
+    const pid = document.getElementById('po-prod').value;
+    const qty = Math.max(1, parseInt(document.getElementById('po-qty').value, 10) || 1);
+    const cost = Math.max(1, Math.round(parseInt(document.getElementById('po-cost').value, 10) || 0));
+    const cur = poItems.find(x => x.productId === pid);
+    if (cur) cur.qty += qty;
+    else poItems.push({ productId: pid, qty, unitCost: cost });
+    renderPoItems();
+  }
+  function itemQty(i, d){ poItems[i].qty = Math.max(1, poItems[i].qty + d); renderPoItems(); }
+  function itemCost(i, v){ poItems[i].unitCost = Math.max(1, Math.round(parseInt(v, 10) || 1)); renderPoItems(); }
+  function itemDel(i){ poItems.splice(i, 1); renderPoItems(); }
+  function renderPoItems(){
+    const el = document.getElementById('po-items');
+    if (!el) return;
+    el.innerHTML = poItems.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Produk</th><th class="num">Qty</th><th class="num">Harga beli</th><th class="num">Subtotal</th><th></th></tr></thead><tbody>
+      ${poItems.map((it, i) => { const p = App.db.state.products.find(x => x.id === it.productId); if (!p) return '';
+        return `<tr><td class="small">${p.emoji} ${U.esc(p.name)} <span class="tiny muted">${U.esc(p.unit)}</span></td>
+          <td class="num"><div class="qty-step" style="display:inline-flex">
+            <button onclick="App.adminPembelian.itemQty(${i},-1)">−</button><span class="qv">${it.qty}</span><button onclick="App.adminPembelian.itemQty(${i},1)">+</button></div></td>
+          <td class="num"><input class="input" type="number" min="1" value="${it.unitCost}" style="width:110px;text-align:right" oninput="App.adminPembelian.itemCost(${i}, this.value)"></td>
+          <td class="num"><b>${U.rp(it.unitCost * it.qty)}</b></td>
+          <td><button class="btn btn-ghost btn-sm" onclick="App.adminPembelian.itemDel(${i})">${U.icon('trash')}</button></td></tr>`;
+      }).join('')}</tbody></table></div>
+      <div class="sum-row tot" style="max-width:280px;margin-left:auto"><span>Total PO</span><b>${U.rp(poItems.reduce((t, i2) => t + i2.unitCost * i2.qty, 0))}</b></div>`
+      : '<div class="tiny muted">Belum ada item — pilih produk, qty, harga beli, lalu tekan "+ Item".</div>';
+  }
+  function poSave(id){
+    const s = App.db.state;
+    if (!poItems.length) return App.ui.toast('Tambahkan minimal 1 item.', 'err');
+    if (poItems.some(it => !s.products.some(p => p.id === it.productId))) return App.ui.toast('Ada item yang produknya tidak ditemukan.', 'err');
+    const supplierId = document.getElementById('po-sup').value;
+    const note = document.getElementById('po-note').value.trim();
+    const items = poItems.map(it => { const p = s.products.find(x => x.id === it.productId);
+      return { productId: it.productId, name: p.name, emoji: p.emoji, unit: p.unit, qty: it.qty, unitCost: it.unitCost }; });
+    const total = items.reduce((t, i) => t + i.unitCost * i.qty, 0);
+    const me = App.auth.user();
+    if (id){
+      const po = POs().find(x => x.id === id);
+      Object.assign(po, { supplierId, items, total, note });
+      App.auth.audit('po_update', `${po.poNo} diperbarui (${items.length} item, ${U.rp(total)})`);
+    } else {
+      const po = { id: U.uid(), poNo: nextPoNo(), supplierId, items, total, status: 'draft', paid: false, paidAt: null,
+        note, createdAt: new Date().toISOString(), receivedAt: null };
+      s.purchases.push(po);
+      App.auth.audit('po_create', `${po.poNo} — ${U.rp(total)} ke ${(supById(supplierId) || {}).name}`);
+    }
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('PO tersimpan 📋');
+    App.router.render();
+  }
+  async function poDel(id){
+    const po = POs().find(x => x.id === id);
+    if (!po || po.status !== 'draft') return App.ui.toast('Hanya PO draft yang bisa dihapus.', 'err');
+    const ok = await App.ui.confirm({ title: 'Hapus draft PO?', danger: true,
+      message: `Draft <b>${po.poNo}</b> (${U.rp(po.total)}) akan dihapus. Barang belum diterima — stok tidak terpengaruh.`, okLabel: 'Ya, hapus' });
+    if (!ok) return;
+    App.db.state.purchases = POs().filter(x => x.id !== id);
+    App.auth.audit('po_delete', `${po.poNo} (draft) dihapus`);
+    App.db.save();
+    App.ui.toast('Draft PO dihapus.', 'warn');
+    App.router.render();
+  }
+
+  /* ---------- terima barang ---------- */
+  function receiveModal(id){
+    const po = POs().find(x => x.id === id);
+    if (!po || po.status !== 'draft') return;
+    App.ui.open('⚡ Terima Barang — ' + po.poNo, `
+      <p class="small muted">Stok akan <b>bertambah</b> sesuai item PO + mutasi "pembelian" tercatat.</p>
+      <div class="tbl-wrap"><table class="tbl"><tbody>
+        ${po.items.map(i => `<tr><td class="small">${i.emoji} ${U.esc(i.name)}</td><td class="num">×${i.qty} ${U.esc(i.unit)}</td><td class="num">${U.rp(i.unitCost * i.qty)}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="sum-row tot"><span>Total</span><b>${U.rp(po.total)}</b></div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="po-updcost" checked> Perbarui <b>harga pokok produk</b> dari harga beli terbaru (biaya di laporan ikut akurat)</label>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="po-autolunas"> Langsung <b>tandai lunas</b> (bayar tunai saat barang datang — kas keluar otomatis)</label>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminPembelian.doReceive('${id}')">✅ Barang Diterima</button>`);
+  }
+  function doReceive(id){
+    const s = App.db.state;
+    const po = POs().find(x => x.id === id);
+    if (!po || po.status !== 'draft') return App.ui.toast('PO tidak tersedia / sudah diterima.', 'err');
+    const updCost = document.getElementById('po-updcost').checked;
+    const autoLunas = document.getElementById('po-autolunas').checked;
+    const me = App.auth.user();
+    const now = new Date().toISOString();
+    for (const it of po.items){
+      const p = s.products.find(x => x.id === it.productId);
+      if (!p) continue;
+      p.stock += it.qty;
+      if (updCost && it.unitCost > 0) p.costPrice = it.unitCost;
+      s.movements.unshift({ id: U.uid(), productId: p.id, delta: it.qty, type: 'purchase', ref: po.poNo,
+        note: 'Pembelian dari ' + ((supById(po.supplierId) || {}).name || 'supplier'), by: me ? me.name : 'admin', at: now });
+    }
+    po.status = 'diterima';
+    po.receivedAt = now;
+    App.auth.audit('po_receive', `${po.poNo} diterima — stok +${po.items.reduce((t, i) => t + i.qty, 0)} item${updCost ? ', harga pokok diperbarui' : ''}`);
+    if (autoLunas) payInternal(po, now);
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('✅ Barang diterima — stok bertambah' + (autoLunas ? ' & dicatat lunas' : ' (utang: ' + U.rp(po.total) + ')'));
+    App.router.render();
+  }
+  /* ---------- pelunasan (kas keluar otomatis) ---------- */
+  function payInternal(po, at){
+    const s = App.db.state;
+    if (!Array.isArray(s.cashflow)) s.cashflow = [];
+    s.cashflow.unshift({ id: U.uid(), at: at || new Date().toISOString(), type: 'out', amount: po.total,
+      category: 'belanja', auto: true, source: 'purchase', ref: po.poNo,
+      note: `${po.poNo} — ${(supById(po.supplierId) || {}).name || 'supplier'}`, by: 'sistem' });
+    po.paid = true;
+    po.paidAt = at || new Date().toISOString();
+    App.auth.audit('po_pay', `${po.poNo} ditandai lunas — kas keluar ${U.rp(po.total)}`);
+  }
+  async function doPay(id){
+    const po = POs().find(x => x.id === id);
+    if (!po || po.status !== 'diterima' || po.paid) return App.ui.toast('PO ini tidak menunggu pembayaran.', 'err');
+    const ok = await App.ui.confirm({ title: 'Tandai lunas?',
+      message: `Utang <b>${po.poNo}</b> sebesar <b>${U.rp(po.total)}</b> dicatat LUNAS — kas keluar otomatis di Buku Kas (kategori 🛒 Pembelian Dagang).`,
+      okLabel: '✓ Ya, sudah dibayar' });
+    if (!ok) return;
+    payInternal(po);
+    App.db.save();
+    App.ui.toast('💳 PO ditandai lunas — kas keluar tercatat.');
+    App.router.render();
+  }
+
+  /* ---------- CRUD supplier ---------- */
+  function supForm(id){
+    const sp = id ? supById(id) : null;
+    App.ui.open(sp ? 'Edit Supplier' : 'Supplier Baru', `
+      <div class="field"><label>Nama supplier / pasar <span class="req">*</span></label>
+        <input class="input" id="sp-name" value="${U.esc(sp ? sp.name : '')}" placeholder="mis. Pasar Induk Kramat Jati"></div>
+      <div class="frow">
+        <div class="field"><label>No. WhatsApp</label>
+          <input class="input" id="sp-phone" value="${U.esc(sp ? sp.phone || '' : '')}" placeholder="08xxxxxxxxxx"></div>
+        <div class="field"><label>Alamat</label>
+          <input class="input" id="sp-addr" value="${U.esc(sp ? sp.address || '' : '')}" placeholder="lokasi belanja"></div>
+      </div>
+      <div class="field"><label>Catatan (tempo, jam belanja, dsb.)</label>
+        <input class="input" id="sp-note" maxlength="120" value="${U.esc(sp ? sp.note || '' : '')}"></div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminPembelian.supSave('${id || ''}')">💾 Simpan</button>`);
+  }
+  function supSave(id){
+    const s = App.db.state;
+    const name = document.getElementById('sp-name').value.trim();
+    if (name.length < 3) return App.ui.toast('Nama supplier minimal 3 karakter.', 'err');
+    const v = { name, phone: document.getElementById('sp-phone').value.trim(), address: document.getElementById('sp-addr').value.trim(), note: document.getElementById('sp-note').value.trim() };
+    if (id){
+      Object.assign(supById(id), v);
+      App.auth.audit('supplier_update', `Supplier diperbarui: ${name}`);
+    } else {
+      s.suppliers.push({ id: U.uid(), ...v, active: true });
+      App.auth.audit('supplier_create', `Supplier baru: ${name}`);
+    }
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('Supplier tersimpan 🏭');
+    App.router.render();
+  }
+  function supToggle(id){
+    const sp = supById(id);
+    sp.active = sp.active === false;
+    App.db.save();
+    App.ui.toast(sp.active ? 'Supplier aktif.' : 'Supplier nonaktif.', 'warn');
+    App.router.render();
+  }
+  async function supDel(id){
+    const sp = supById(id);
+    if (!sp) return;
+    const used = POs().some(p => p.supplierId === id);
+    if (used) return App.ui.toast('Supplier punya riwayat PO — nonaktifkan saja (riwayat pembelian tetap terjaga).', 'warn');
+    const ok = await App.ui.confirm({ title: 'Hapus supplier?', danger: true,
+      message: `Supplier <b>${U.esc(sp.name)}</b> akan dihapus (belum ada PO tercatat).`, okLabel: 'Ya, hapus' });
+    if (!ok) return;
+    App.db.state.suppliers = App.db.state.suppliers.filter(x => x.id !== id);
+    App.auth.audit('supplier_delete', `Supplier dihapus: ${sp.name}`);
+    App.db.save();
+    App.ui.toast('Supplier dihapus.', 'warn');
+    App.router.render();
+  }
+
+  function exportPo(){
+    const rows = [['No PO','Tanggal','Supplier','Status','Lunas','Item','Total','Catatan']];
+    for (const p of [...POs()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+      rows.push([p.poNo, p.createdAt, (supById(p.supplierId) || {}).name || '', p.status, p.paid ? 'lunas' : (p.status === 'diterima' ? 'hutang' : '-'),
+        p.items.map(i => `${i.name} x${i.qty} @${i.unitCost}`).join(' | '), p.total, p.note || '']);
+    U.downloadFile('pembelian-and-mkt-001.csv', U.toCsv(rows), 'text/csv;charset=utf-8');
+    App.auth.audit('export', 'Ekspor CSV pembelian (PO)');
+  }
+
+  return {
+    render(){ return App.admin.layout.shell(content(), 'Pembelian & Supplier'); },
+    after(){},
+    setTab(t){ tab = t; App.router.render(); },
+    poForm, poSave, poDel, receiveModal, doReceive, doPay,
+    addItem, itemQty, itemCost, itemDel, prodPick, renderPoItems,
+    supForm, supSave, supToggle, supDel, exportPo, lastCost
+  };
+})();
+App.adminPembelian = App.views.adminPembelian;
+
+
+// ===== src/js/admin/gudang.js =====
+/* admin/gudang.js — 🏬 Gudang Multi-Lokasi Ringan (v0.15.0, roadmap Phase 3 ✅)
+   Keputusan D-6: stok master TETAP terpusat (satu angka per produk — semua
+   modul POS/pesanan/keuangan membacanya); "lokasi" = titik penyimpanan yang
+   dipakai untuk mencatat:
+   - 🔀 TRANSFER antar lokasi (audit trail perpindahan; stok master tidak
+     berubah — barang tetap milik toko, hanya pindah titik),
+   - 🧮 STOK OPNAME per lokasi (hitung fisik; opsional sesuaikan stok master
+     bila hasil hitung = seluruh stok toko),
+   - ⏰ FEFO "Ambil Duluan": produk ber-kedaluwarsa diurutkan yang paling
+     dekat expirynya — panduan pengambilan/penataan etalase.
+   Stok terpisah per lokasi (angka stok per gudang) = fase lanjutan bila
+   operasional menuntut (lihat docs/13-roadmap). */
+App.views.adminGudang = (function(){
+  const U = App.util;
+  let tab = 'transfer';      /* 'transfer' | 'opname' | 'fefo' | 'lokasi' */
+
+  const locs = () => App.db.state.locations || [];
+  const locById = id => locs().find(x => x.id === id);
+  const locName = id => (locById(id) || {}).name || '—';
+  const transfers = () => App.db.state.movements.filter(m => m.type === 'transfer');
+  const opnames = () => App.db.state.opnames || [];
+
+  function content(){
+    return `
+    <h1 style="font-size:20px;margin-bottom:6px">Gudang 🏬</h1>
+    <p class="small muted" style="margin-bottom:14px">Multi-lokasi ringan: catat <b>transfer barang antar titik</b>, <b>stok opname per lokasi</b>, dan panduan <b>FEFO ambil-duluan</b> untuk produk ber-kedaluwarsa. Stok utama produk tetap satu angka terpusat.</p>
+    <div class="cat-scroll" style="margin-bottom:10px">
+      <button class="chip ${tab === 'transfer' ? 'active' : ''}" onclick="App.adminGudang.setTab('transfer')">🔀 Transfer (${transfers().length})</button>
+      <button class="chip ${tab === 'opname' ? 'active' : ''}" onclick="App.adminGudang.setTab('opname')">🧮 Stok Opname (${opnames().length})</button>
+      <button class="chip ${tab === 'fefo' ? 'active' : ''}" onclick="App.adminGudang.setTab('fefo')">⏰ FEFO / Ambil Duluan</button>
+      <button class="chip ${tab === 'lokasi' ? 'active' : ''}" onclick="App.adminGudang.setTab('lokasi')">📍 Lokasi (${locs().length})</button>
+    </div>
+    ${tab === 'transfer' ? transferTab() : tab === 'opname' ? opnameTab() : tab === 'fefo' ? fefoTab() : lokasiTab()}
+    `;
+  }
+
+  /* ---------- tab transfer ---------- */
+  function transferTab(){
+    const s = App.db.state;
+    return `
+    <div class="panel" style="padding:16px;margin-bottom:14px">
+      <h3 style="font-size:15px;margin-bottom:10px">🔀 Catat Transfer Barang</h3>
+      <div class="coupon-row">
+        <select class="input" id="tr-prod" style="flex:2">${s.products.map(p => `<option value="${p.id}">${U.esc(p.emoji)} ${U.esc(p.name)} — stok ${p.stock} ${U.esc(p.unit)}</option>`).join('')}</select>
+        <input class="input" type="number" id="tr-qty" min="1" value="1" style="width:86px" title="Qty">
+        <select class="input" id="tr-from" style="flex:1">${locs().map(l => `<option value="${l.id}">dari: ${U.esc(l.name)}</option>`).join('')}</select>
+        <select class="input" id="tr-to" style="flex:1">${locs().map((l, i) => `<option value="${l.id}" ${i === 1 ? 'selected' : ''}>ke: ${U.esc(l.name)}</option>`).join('')}</select>
+        <button class="btn btn-primary" onclick="App.adminGudang.doTransfer()">➡ Catat</button>
+      </div>
+      <input class="input" id="tr-note" maxlength="80" placeholder="catatan opsional (mis. isi ulang etalase pagi)">
+      <p class="tiny muted mt8" style="margin-top:6px">Transfer tidak mengubah stok utama — barang tetap milik toko, hanya pindah titik simpan. Riwayatnya jadi catatan kapan-kapan barang dipindah.</p>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Waktu</th><th>Produk</th><th class="num">Qty</th><th>Rute</th><th>Catatan</th><th>Oleh</th></tr></thead>
+      <tbody>
+      ${transfers().slice(0, 25).map(m => { const p = s.products.find(x => x.id === m.productId);
+        return `<tr><td class="small">${U.dtShort(m.at)} ${U.dtTime(m.at)}</td>
+          <td class="small">${p ? p.emoji + ' ' + U.esc(p.name) : '❓'}</td>
+          <td class="num"><b>${m.qty}</b> <span class="tiny muted">${p ? U.esc(p.unit) : ''}</span></td>
+          <td class="small">${U.esc(m.locFrom ? locName(m.locFrom) : '')} ➜ ${U.esc(m.locTo ? locName(m.locTo) : '')}</td>
+          <td class="small muted">${U.esc(m.note || '—')}</td>
+          <td class="small muted">${U.esc(m.by || '')}</td></tr>`;
+      }).join('') || '<tr><td colspan="6" class="center muted" style="padding:24px">Belum ada transfer tercatat.</td></tr>'}
+      </tbody></table></div>`;
+  }
+  function doTransfer(){
+    const s = App.db.state;
+    const pid = document.getElementById('tr-prod').value;
+    const qty = Math.max(1, parseInt(document.getElementById('tr-qty').value, 10) || 1);
+    const from = document.getElementById('tr-from').value;
+    const to = document.getElementById('tr-to').value;
+    const note = document.getElementById('tr-note').value.trim();
+    const p = s.products.find(x => x.id === pid);
+    if (!p) return App.ui.toast('Pilih produk dulu.', 'err');
+    if (!from || !to) return App.ui.toast('Pilih lokasi asal & tujuan.', 'err');
+    if (from === to) return App.ui.toast('Lokasi asal dan tujuan tidak boleh sama.', 'err');
+    if (p.stock < qty) return App.ui.toast('Qty melebihi stok utama produk.', 'err');
+    const me = App.auth.user();
+    s.movements.unshift({ id: U.uid(), productId: pid, delta: 0, type: 'transfer', ref: 'TRF',
+      qty, locFrom: from, locTo: to, note: note || null, by: me ? me.name : 'admin', at: new Date().toISOString() });
+    App.auth.audit('stock_transfer', `${p.name} ×${qty}: ${locName(from)} → ${locName(to)}`);
+    App.db.save();
+    App.ui.toast('🔀 Transfer tercatat: ' + p.name + ' ×' + qty);
+    App.router.render();
+  }
+
+  /* ---------- tab opname ---------- */
+  function opnameTab(){
+    const s = App.db.state;
+    return `
+    <div class="panel" style="padding:16px;margin-bottom:14px">
+      <h3 style="font-size:15px;margin-bottom:10px">🧮 Stok Opname (Hitung Fisik)</h3>
+      <div class="coupon-row">
+        <select class="input" id="op-prod" style="flex:2">${s.products.map(p => `<option value="${p.id}">${U.esc(p.emoji)} ${U.esc(p.name)} — sistem ${p.stock} ${U.esc(p.unit)}</option>`).join('')}</select>
+        <select class="input" id="op-loc" style="flex:1">${locs().map(l => `<option value="${l.id}">@ ${U.esc(l.name)}</option>`).join('')}</select>
+        <input class="input" type="number" id="op-qty" min="0" step="0.001" placeholder="hasil hitung" style="width:130px">
+        <button class="btn btn-primary" onclick="App.adminGudang.doOpname()">✅ Catat Opname</button>
+      </div>
+      <input class="input" id="op-note" maxlength="80" placeholder="catatan opsional (mis. opname rutin akhir bulan)">
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="op-adj"> <b>Sesuaikan stok utama</b> ke hasil hitungan ini (selisih otomatis dicatat sebagai penyesuaian — centang bila hitungan ini mencakup seluruh stok toko)</label>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Waktu</th><th>Produk</th><th>Lokasi</th><th class="num">Fisik</th><th class="num">Sistem</th><th class="num">Selisih</th><th>Stok disesuaikan?</th></tr></thead>
+      <tbody>
+      ${[...opnames()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 25).map(o => { const p = s.products.find(x => x.id === o.productId);
+        const d = Math.round((o.physicalQty - o.masterBefore) * 1000) / 1000;
+        return `<tr><td class="small">${U.dtShort(o.at)} ${U.dtTime(o.at)}</td>
+          <td class="small">${p ? p.emoji + ' ' + U.esc(p.name) : '❓'}</td>
+          <td class="small">${U.esc(locName(o.locId))}</td>
+          <td class="num"><b>${o.physicalQty}</b></td>
+          <td class="num">${o.masterBefore}</td>
+          <td class="num" style="color:${d === 0 ? 'var(--muted)' : d > 0 ? 'var(--ok)' : 'var(--danger)'}">${d > 0 ? '+' : ''}${d}</td>
+          <td>${o.adjusted ? '<span class="badge b-amber">✓ disesuaikan</span>' : '<span class="badge b-gray">pencatatan saja</span>'}</td></tr>`;
+      }).join('') || '<tr><td colspan="7" class="center muted" style="padding:24px">Belum ada riwayat opname.</td></tr>'}
+      </tbody></table></div>
+    <p class="tiny muted mt8">Tanpa centang "sesuaikan", opname murni pencatatan hasil hitung per lokasi (stok utama tidak diubah). Centang bila hitungan mewakili seluruh stok produk — selisih jadi mutasi penyesuaian + stok diperbarui.</p>`;
+  }
+  function doOpname(){
+    const s = App.db.state;
+    const pid = document.getElementById('op-prod').value;
+    const locId = document.getElementById('op-loc').value;
+    const physical = Math.round(parseFloat(document.getElementById('op-qty').value) * 1000) / 1000;
+    const note = document.getElementById('op-note').value.trim();
+    const adj = document.getElementById('op-adj').checked;
+    const p = s.products.find(x => x.id === pid);
+    if (!p) return App.ui.toast('Pilih produk dulu.', 'err');
+    if (!locId) return App.ui.toast('Pilih lokasi opname.', 'err');
+    if (!isFinite(physical) || physical < 0) return App.ui.toast('Masukkan hasil hitungan (angka ≥ 0).', 'err');
+    const me = App.auth.user();
+    const now = new Date().toISOString();
+    const masterBefore = p.stock;
+    const rec = { id: U.uid(), at: now, productId: pid, locId, physicalQty: physical, masterBefore,
+      adjusted: adj, note: note || null, by: me ? me.name : 'admin' };
+    if (adj && physical !== masterBefore){
+      const delta = Math.round((physical - masterBefore) * 1000) / 1000;
+      p.stock = physical;
+      s.movements.unshift({ id: U.uid(), productId: pid, delta, type: 'adjust', ref: 'OPNAME',
+        note: `Opname @ ${locName(locId)}: ${masterBefore} → ${physical}`, by: rec.by, at: now });
+    }
+    if (!Array.isArray(s.opnames)) s.opnames = [];
+    s.opnames.unshift(rec);
+    App.auth.audit('stock_opname', `${p.name} @ ${locName(locId)}: fisik ${physical} vs sistem ${masterBefore}${adj ? ' — stok disesuaikan' : ''}`);
+    App.db.save();
+    App.ui.toast('🧮 Opname tercatat' + (adj ? ' — stok disesuaikan' : ''));
+    App.router.render();
+  }
+
+  /* ---------- tab FEFO ---------- */
+  function fefoTab(){
+    const s = App.db.state;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const rows = s.products.filter(p => p.expiryDate && p.active !== false)
+      .map(p => { const exp = new Date(p.expiryDate); const days = Math.round((exp - today) / 864e5); return { p, days }; })
+      .sort((a, b) => a.days - b.days);
+    const badge = d => d < 0 ? '<span class="badge b-red">⚠ LEWAT</span>'
+      : d === 0 ? '<span class="badge b-red">HARI INI</span>'
+      : d <= 2 ? '<span class="badge b-amber">≤ ' + d + ' hari</span>'
+      : d <= 7 ? '<span class="badge b-gray">' + d + ' hari</span>'
+      : `<span class="tiny muted">${d} hari</span>`;
+    return `
+    <div class="panel" style="padding:16px;margin-bottom:14px;background:var(--brand-softer)">
+      <b class="small">⏰ FEFO — First Expired, First Out</b>
+      <div class="tiny muted mt8" style="margin-top:4px">Susun &amp; olah yang paling dekat kedaluwarsanya paling depan: etalase paling depan = paling cepat habis, stok baru di belakang. Urutan berikut dihitung dari tanggal kedaluwarsa produk.</div>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Prioritas</th><th>Produk</th><th>Kedaluwarsa</th><th>Sisa</th><th class="num">Stok</th></tr></thead>
+      <tbody>
+      ${rows.map((r, i) => `<tr ${r.days <= 2 ? 'style="background:var(--warn-soft)"' : ''}>
+        <td><b>#${i + 1}</b></td>
+        <td class="small">${U.esc(r.p.emoji)} ${U.esc(r.p.name)}</td>
+        <td class="small">${U.dtDate(r.p.expiryDate)}</td>
+        <td>${badge(r.days)}</td>
+        <td class="num">${r.p.stock} ${U.esc(r.p.unit)}</td></tr>`).join('') || '<tr><td colspan="5" class="center muted" style="padding:24px">Tidak ada produk ber-kedaluwarsa — atur tanggal kedaluwarsa di form produk.</td></tr>'}
+      </tbody></table></div>`;
+  }
+
+  /* ---------- tab lokasi ---------- */
+  function lokasiTab(){
+    const s = App.db.state;
+    return `
+    <div class="tbl-tools">
+      <span class="small muted">Titik penyimpanan toko — dipakai di catatan transfer &amp; opname</span>
+      <span class="spacer"></span>
+      <button class="btn btn-primary" onclick="App.adminGudang.locForm()">+ Tambah Lokasi</button>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Lokasi</th><th>Catatan</th><th class="num">Transfer tercatat</th><th class="num">Opname</th><th>Aksi</th></tr></thead>
+      <tbody>
+      ${locs().map(l => `<tr>
+        <td><b>${U.esc(l.name)}</b></td>
+        <td class="small muted">${U.esc(l.note || '—')}</td>
+        <td class="num">${transfers().filter(m => m.locFrom === l.id || m.locTo === l.id).length}</td>
+        <td class="num">${opnames().filter(o => o.locId === l.id).length}</td>
+        <td><div style="display:flex;gap:4px">
+          <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminGudang.locForm('${l.id}')">${U.icon('edit')}</button>
+          <button class="btn btn-ghost btn-sm" title="Hapus" onclick="App.adminGudang.locDel('${l.id}')">${U.icon('trash')}</button></div></td>
+      </tr>`).join('')}
+      </tbody></table></div>
+    <p class="tiny muted mt8">Contoh: Gudang Utama, Rak Toko, Kios Depan, Cold Storage. Stok utama tetap satu angka per produk — lihat keputusan desain di docs/13-roadmap (D-6).</p>`;
+  }
+  function locForm(id){
+    const l = id ? locById(id) : null;
+    App.ui.open(l ? 'Edit Lokasi' : 'Lokasi Baru', `
+      <div class="field"><label>Nama lokasi <span class="req">*</span></label>
+        <input class="input" id="lc-name" value="${U.esc(l ? l.name : '')}" placeholder="mis. Cold Storage"></div>
+      <div class="field"><label>Catatan</label>
+        <input class="input" id="lc-note" maxlength="80" value="${U.esc(l ? l.note || '' : '')}" placeholder="opsional"></div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminGudang.locSave('${id || ''}')">💾 Simpan</button>`);
+  }
+  function locSave(id){
+    const s = App.db.state;
+    const name = document.getElementById('lc-name').value.trim();
+    const note = document.getElementById('lc-note').value.trim();
+    if (name.length < 3) return App.ui.toast('Nama lokasi minimal 3 karakter.', 'err');
+    if (locs().some(l => l.name.toLowerCase() === name.toLowerCase() && l.id !== id)) return App.ui.toast('Nama lokasi sudah dipakai.', 'err');
+    if (id) Object.assign(locById(id), { name, note });
+    else s.locations.push({ id: U.uid(), name, note: note || null });
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('Lokasi tersimpan 📍');
+    App.router.render();
+  }
+  async function locDel(id){
+    const used = transfers().some(m => m.locFrom === id || m.locTo === id) || opnames().some(o => o.locId === id);
+    if (used) return App.ui.toast('Lokasi masih dipakai riwayat transfer/opname — tidak bisa dihapus.', 'err');
+    const l = locById(id);
+    const ok = await App.ui.confirm({ title: 'Hapus lokasi?', danger: true,
+      message: `Lokasi <b>${U.esc(l.name)}</b> akan dihapus.`, okLabel: 'Ya, hapus' });
+    if (!ok) return;
+    App.db.state.locations = locs().filter(x => x.id !== id);
+    App.db.save();
+    App.ui.toast('Lokasi dihapus.', 'warn');
+    App.router.render();
+  }
+
+  return {
+    render(){ return App.admin.layout.shell(content(), 'Gudang'); },
+    after(){},
+    setTab(t){ tab = t; App.router.render(); },
+    doTransfer, doOpname, locForm, locSave, locDel
+  };
+})();
+App.adminGudang = App.views.adminGudang;
 
 
 // ===== src/js/admin/settings.js =====
@@ -7038,6 +8711,7 @@ App.views.adminSettings = (function(){
       ${flag('wishlist', 'Wishlist', 'Simpan produk favorit.', F.wishlist)}
       ${flag('loyalty', 'Poin Loyalti', '1 poin per Rp10.000 belanja.', F.loyalty)}
       ${flag('posModule', 'Modul Kasir POS', 'Point of Sales untuk toko fisik — kini aktif di menu Kasir POS.', F.posModule)}
+      ${flag('freshAdjust', 'Modul Produk Segar (v0.12.0)', 'Penyesuaian saat pengemasan: timbang berat aktual (harga proporsional), usulan pengganti (disetujui pelanggan), pembatalan item (refund).', F.freshAdjust !== false)}
       <div style="margin-top:18px">
       <h4 class="small muted" style="margin-bottom:6px">KEBIJAKAN PENGIRIMAN</h4>
       <div class="frow3">
@@ -7070,11 +8744,16 @@ App.views.adminSettings = (function(){
           <p class="tiny muted mt8" style="margin-top:6px">Unggah screenshot QRIS statis dari m-banking / e-wallet / bank milik toko (PNG/JPG/WebP ≤300KB). Bila tersedia, gambar inilah yang ditampilkan kepada pelanggan saat memilih bayar QRIS — sehingga dana masuk langsung ke rekening merchant Anda. Tanpa gambar, aplikasi menampilkan kode QR QRIS yang dibuat otomatis (jumlah tertanam; mode demo).</p>
         </div>
       </div>
-      <h4 class="small muted" style="margin:18px 0 6px">SLOT PENGIRIMAN (opsi saat checkout)</h4>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        ${s.delivery.slots.map((sl, i) => `<span class="chip">${U.esc(sl)}
-          <button onclick="App.adminSettings.slotDelete(${i})" title="Hapus slot" style="font-weight:800;font-size:15px;line-height:1">×</button></span>`).join('')}
-      </div>
+      <h4 class="small muted" style="margin:18px 0 6px">SLOT PENGIRIMAN (opsi saat checkout) + KUOTA PER SLOT/HARI (v0.14.0)</h4>
+      ${s.delivery.slots.length ? `<div class="tbl-wrap" style="margin-bottom:8px"><table class="tbl"><thead><tr><th>Slot</th><th class="num">Kuota pesanan/hari</th><th class="num">Terpakai hari ini</th><th></th></tr></thead><tbody>
+        ${s.delivery.slots.map((sl, i) => `<tr>
+          <td>${U.esc(sl)}</td>
+          <td class="num"><input class="input" type="number" min="1" id="slot-q-${i}" value="${App.orders.slotQuotaOf(sl)}" style="width:100px;text-align:center"></td>
+          <td class="num">${App.orders.slotUsageToday(sl)}</td>
+          <td><button class="btn btn-ghost btn-sm" title="Hapus slot" onclick="App.adminSettings.slotDelete(${i})">${U.icon('trash')}</button></td>
+        </tr>`).join('')}
+      </tbody></table></div>
+      <p class="tiny muted mt8" style="margin-top:4px">Kuota = maksimum pesanan per slot per hari — slot penuh otomatis tidak bisa dipilih pelanggan (model kirim hari-yang-sama; pesanan dibatalkan otomatis membebaskan kuota).</p>` : ''}
       <div class="coupon-row" style="max-width:340px">
         <input class="input" id="slot-new" placeholder="mis. 19.00–21.00">
         <button class="btn btn-outline btn-sm" onclick="App.adminSettings.slotAdd()">+ Tambah Slot</button>
@@ -7290,10 +8969,17 @@ App.views.adminSettings = (function(){
     s.features.wishlist = g('fl-wishlist').checked;
     s.features.loyalty = g('fl-loyalty').checked;
     s.features.posModule = g('fl-posModule').checked;
+    if (g('fl-freshAdjust')) s.features.freshAdjust = g('fl-freshAdjust').checked;   /* v0.12.0 */
     s.delivery.flatFee = Math.max(0, parseInt(g('bz-fee').value, 10) || 0);
     s.delivery.freeOngkirMin = Math.max(0, parseInt(g('bz-free').value, 10) || 0);
     s.delivery.minOrder = Math.max(0, parseInt(g('bz-min').value, 10) || 0);
     s.delivery.cutoffNote = g('bz-cutoff').value.trim() || s.delivery.cutoffNote;
+    /* v0.14.0: kuota per slot — kumpulkan dari input tabel slot */
+    if (!s.delivery.slotQuota) s.delivery.slotQuota = {};
+    s.delivery.slots.forEach((sl, i) => {
+      const el = g('slot-q-' + i);
+      if (el) s.delivery.slotQuota[sl] = Math.max(1, parseInt(el.value, 10) || s.delivery.slotQuotaDefault || 15);
+    });
     if (s.features.multiVendor) App.ui.toast('Multi Vendor aktif — kelola vendor & settlement di menu Operasional.');
     App.auth.audit('settings', 'Konfigurasi bisnis & feature flags diperbarui');
     App.db.save();
@@ -7362,6 +9048,7 @@ App.views.adminSettings = (function(){
     const ok = await App.ui.confirm({ title: 'Hapus slot?', message: `Hapus slot <b>${U.esc(v)}</b>?`, okLabel: 'Ya, hapus', danger: true });
     if (!ok) return;
     s.delivery.slots.splice(i, 1);
+    if (s.delivery.slotQuota) delete s.delivery.slotQuota[v];
     App.auth.audit('slot_delete', `Slot pengiriman: ${v}`);
     App.db.save();
     App.ui.toast('Slot dihapus.', 'warn');
@@ -9517,6 +11204,54 @@ function U2s(n){ return App.util.rp(n); }
     }
     App.db.state._recipeV3 = 1;
     App.db.save();
+  }
+  /* v0.12.0: data lama tanpa flag freshAdjust → dianggap AKTIF (modul
+     produk segar: timbang aktual, penggantian, pembatalan item) */
+  if (App.db.state.settings && App.db.state.settings.features && App.db.state.settings.features.freshAdjust === undefined){
+    App.db.state.settings.features.freshAdjust = true;
+    App.db.save();
+  }
+  /* v0.13.0: buku kas — pesanan yang sudah SELESAI sebelum pembaruan ini
+     belum sempat tercatat otomatis → catat sekali (backfill, urut waktu
+     capai-selesai). Pesanan baru mencatat otomatis saat transisi selesai. */
+  if (!App.db.state._cashInit){
+    const s = App.db.state;
+    if (!Array.isArray(s.cashflow)) s.cashflow = [];
+    let n = 0;
+    for (const o of s.orders){
+      if (o.status === 'selesai' && !o.cashLogged){
+        App.orders.logCashIn(o, o.source === 'pos' ? 'pos' : 'order');
+        const h = (o.statusHistory || []).find(x => x.status === 'selesai');
+        const last = s.cashflow[0];
+        if (h && last) last.at = h.at;       /* pakai waktu pesanan selesai, urut riwayat */
+        n++;
+      }
+    }
+    if (n) console.info('[migrasi] ' + n + ' pesanan selesai tercatat ke buku kas (sekali saja)');
+    s._cashInit = 1;
+    App.db.save();
+  }
+  /* v0.14.0: buku alamat pelanggan — alamat lama (string) menjadi entri
+     "Alamat Utama" di daftar alamat; slot kuota default diisi kosong */
+  if (App.db.state.settings && App.db.state.settings.delivery && App.db.state.settings.delivery.slotQuota === undefined){
+    App.db.state.settings.delivery.slotQuota = {};
+    App.db.save();
+  }
+  for (const c of (App.db.state.customers || [])){
+    if (!Array.isArray(c.addresses) && c.address && c.address !== '—' && c.address.length >= 8){
+      c.addresses = [{ id: App.util.uid(), label: 'Alamat Utama', address: c.address, isDefault: true }];
+    }
+  }
+  /* v0.15.0: data lama → beri seed supplier & lokasi + wadah pembelian/opname */
+  if (!App.db.state._buyV1){
+    const s = App.db.state;
+    if (!Array.isArray(s.suppliers)) s.suppliers = structuredClone(App.cfg.DEFAULT_SUPPLIERS || []);
+    if (!Array.isArray(s.locations)) s.locations = structuredClone(App.cfg.DEFAULT_LOCATIONS || []);
+    if (!Array.isArray(s.purchases)) s.purchases = [];
+    if (!Array.isArray(s.opnames)) s.opnames = [];
+    s._buyV1 = 1;
+    App.db.save();
+    console.info('[migrasi] modul pembelian & gudang siap (supplier & lokasi diisi sekali)');
   }
   /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
      pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed

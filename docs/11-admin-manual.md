@@ -14,6 +14,13 @@ Matriks izin per halaman (deny-by-default): lihat `src/js/core/config.js → ADM
 ## Dashboard
 KPI harian (penjualan, pesanan, GMV/AOV, laba kotor & margin), grafik 7 hari, ringkasan (pelanggan, repeat rate, stok menipis, nilai persediaan), pesanan terbaru, panel "Perlu Perhatian" (stok menipis, dekat kedaluwarsa, terlaris).
 
+## Modul Produk Segar — penyesuaian saat pengemasan (v0.12.0, owner/admin/kasir)
+Produk segar (sayur, daging, ikan) memang jarang pas persis dengan pesanan. Di detail pesanan (sebelum status **dikirim**), tiap item punya tindakan:
+- **⚖ Timbang aktual** (item satuan kg/liter/gram): masukkan berat nyata yang diserahkan → harga dihitung **proporsional** (pesan 2 kg nila, aktual 1,7 kg → ditagih Rp64.600). **Kelebihan timbangan tidak ditagih** (maks = qty pesanan, kelebihan jadi bonus pelanggan). Stok & mutasi gudang menyesuaikan selisihnya otomatis.
+- **🔁 Usulkan pengganti**: item tak bisa disediakan → pilih produk pengganti + qty + catatan. **Pelanggan menyetujui / menolak** di halaman pelacakan pesanannya (setuju → item ditukar; tolak → item di-refund). Sebelum diputuskan, usulan bisa **↩ ditarik**. Disarankan mengabari pelanggan lewat tombol **WA Pelanggan** (pesan penyesuaian tersedia otomatis bila total berubah).
+- **✖ Batalkan item**: stok kembali, **dana item di-refund**, total diperbarui — tanpa membatalkan seluruh pesanan.
+Semua penyesuaian: total dihitung ulang otomatis (diskon kupon dievaluasi ulang; **ongkir & poin tidak berubah**), tercatat di **Catatan Penyesuaian** (siapa/kapan/apa) + audit trail, dan **Laporan** (pendapatan/COGS/terlaris) memakai nilai efektif. Modul bisa dimatikan di **Pengaturan → Bisnis → Modul Produk Segar**; tidak tersedia untuk role vendor dan setelah pesanan dikirim.
+
 ## Pesanan
 - **Filter** per status (chip) atau **cari** nomor/nama/HP.
 - **Detail** → rincian item + alamat + histori lengkap.
@@ -45,7 +52,7 @@ Tabel dengan segmen (Loyal ≥3 pesanan, Repeat, Baru), total belanja, poin; **m
 **Jenis isi paket (v0.9.2)**: (1) **Sesuai harga** — otomatis: Tepat (serba 5 ribu: hanya yang pas Rp5.000) / Hingga (≤) / Rentang; atau (2) **Pilihan manual** — kurasi sendiri isi paket: centang produk macam-macam dari daftar (ada pencarian, harga bebas — tidak terbatas batas harga), "Pilih semua yang tampil"/"Kosongkan pilihan", minimal 1 produk.
 **Bayar seikhlasnya (v0.9.3)**: (3) jenis isi ketiga — isi paket juga dikurasi (centang produk), tetapi **pelanggan yang menentukan harganya**: harga tertera hanya referensi, pembeli mengetik manual berapa pun (boleh lebih/kurang, 0 = gratis). Harga yang diketik tersimpan di item pesanan (badge 💝) dan ikut dihitung di laporan pendapatan. Bisa ganti jenis kapan pun tanpa kehilangan data; tabel menampilkan badge jenis isi (💝 Seikhlasnya / 🧺 Pilihan manual / Tepat / Hingga / Rentang).
 
-Kelola kupon dengan **CRUD penuh (v0.7.0)**: **Tambah** & **Edit** lewat modal (kode 4–12 karakter, tipe persen/gratis ongkir, nilai, maks diskon, min. belanja, status aktif), **aktifkan/matikan**, dan **Hapus** (kupon yang sudah terpakai tetap tersimpan di riwayat pesanan). Ringkasan produk flash/promo aktif — lengkap dengan gambar produk bila diunggah.
+Kelola kupon dengan **CRUD penuh (v0.7.0)**: **Tambah** & **Edit** lewat modal (kode 4–12 karakter, tipe **persen / nominal Rp (v0.12.0)** / gratis ongkir, nilai, maks diskon, min. belanja, status aktif), **aktifkan/matikan**, dan **Hapus** (kupon yang sudah terpakai tetap tersimpan di riwayat pesanan). Ringkasan produk flash/promo aktif — lengkap dengan gambar produk bila diunggah. Kupon **Nominal (Rp)**: potongan tetap dibatasi subtotal & syarat min. belanja (mis. POTONG5RB → "Potongan Rp5.000, min. belanja Rp25.000") — juga dipakai kupon tukar-poin loyalti.
 
 ## Menu & Resep (owner/admin — v0.10.0, bahan persis video v0.11.1)
 Resep masakan = konten pemasaran toko: **menu hari ini bergilir otomatis** di beranda + halaman **Resep Masak** + strip **Video Masak Lainnya** (beranda, daftar resep, dan bawah tiap detail resep). Pelanggan menonton video lalu berbelanja bahannya sekali klik.
@@ -57,6 +64,28 @@ Resep masakan = konten pemasaran toko: **menu hari ini bergilir otomatis** di be
 - **Langkah masak**: satu langkah per baris — tulis mengikuti video.
 - Tabel daftar resep menampilkan status bahan per resep: "x/y tersedia di toko", peringatan bahan habis, dan jumlah bahan "belum dijual".
 - Aktif/nonaktif per resep; resep aktif ikut rotasi **Menu Hari Ini** (prioritas yang semua bahannya tersedia). Audit trail lengkap. Minimal 1 bahan harus terhubung produk toko agar resep bisa dibelanjakan.
+
+## Pembelian & Supplier (owner/admin/gudang — v0.15.0)
+Sisi **pembelian** toko (beda dari Vendor = sisi penjualan). Tiga tab:
+- **📋 Pembelian**: **+ Buat PO** → pilih supplier + item (produk, qty, harga beli; hint *terakhir dibeli Rp X dari supplier Y* dari histori harga). **⚡ Terima** saat barang datang → stok bertambah + mutasi "pembelian"; centang *perbarui harga pokok produk* agar HPP laporan akurat; centang *langsung lunas* bila bayar tunai. Draft bisa diedit/dihapus; PO diterima jadi riwayat.
+- **🏭 Supplier**: CRUD + tautan **WA untuk memesan** (pesan terisi otomatis). Supplier dengan riwayat PO hanya bisa dinonaktifkan.
+- **💳 Utang**: PO diterima belum lunas → total utang + **Tandai Lunas** → kas keluar otomatis di [Kas & Laba-Rugi] kategori 🛒 Pembelian Dagang (terkunci, non-P&L).
+
+## Gudang Multi-Lokasi Ringan (owner/admin/gudang — v0.15.0)
+Stok utama tetap **satu angka terpusat** per produk (keputusan D-6); lokasi = titik penyimpanan:
+- **🔀 Transfer**: catat perpindahan barang antar lokasi (mis. isi ulang etalase dari gudang) — riwayat rute tersimpan, stok utama tidak berubah.
+- **🧮 Stok Opname**: input hasil hitung fisik per lokasi; selisih vs sistem tampil; **centang "sesuaikan stok utama"** bila hitungan mencakup seluruh stok produk → stok diperbarui + mutasi penyesuaian tercatat.
+- **⏰ FEFO / Ambil Duluan**: produk ber-kedaluwarsa diurut prioritas (yang paling dekat expirynya paling depan) + badge sisa hari — panduan penataan etalase & pengambilan.
+- **📍 Lokasi**: CRUD titik penyimpanan (seed: Gudang Utama, Rak Toko); lokasi yang masih dipakai riwayat tidak bisa dihapus.
+
+## Kuota Slot Pengiriman (v0.14.0)
+Di **Pengaturan → Bisnis → Slot Pengiriman**: tiap slot punya kolom **Kuota pesanan/hari** + info **Terpakai hari ini**. Slot yang penuh otomatis tampil "— PENUH" di checkout pelanggan dan ditolak oleh sistem (model kirim hari-yang-sama). Pesanan yang dibatalkan otomatis membebaskan kuotanya.
+
+## Kas & Laba-Rugi (owner/admin — v0.13.0)
+Menu **💰 Kas & Laba-Rugi** — dua tab, filter periode 7/30/90/365 hari / semua.
+- **📒 Buku Kas**: setiap pesanan **selesai** otomatis tercatat sebagai kas masuk (baris 🧾 *otomatis*, terkunci — total final setelah penyesuaian pengemasan). Entri **manual**: tekan **+ Catat Kas** → pilih jenis (masuk/keluar), kategori (Modal, Penjualan Tunai di Luar Aplikasi, Pendapatan Lain, Pembelian Dagangan, Beban Operasional, Gaji, Beban Lain), jumlah, tanggal, keterangan. Baris manual bisa diedit/dihapus; saldo berjalan tampil per baris; **Ekspor CSV** tersedia.
+- **📊 Laba-Rugi**: Pendapatan Penjualan (pesanan selesai dalam periode) − HPP = **Laba Kotor**; + Pendapatan Lain − Beban (kategori manual ber-flag P&L) = **Laba Bersih**. Panel **"Di luar Laba-Rugi"** menampilkan 💰 Modal (setoran pemilik — bukan pendapatan) dan 🛒 Pembelian Dagangan (sudah terhitung lewat HPP — mencatatnya lagi sebagai beban = dobel hitung). Ringkasan **Arus Kas** (semua kategori) + ekspor CSV.
+- **Backfill otomatis**: pesanan yang sudah selesai sebelum v0.13.0 tercatat sekali saat pembaruan (memakai waktu capai-selesai asli).
 
 ## Laporan
 Pilih periode 7/30/90/365 hari: pendapatan, AOV, laba kotor, margin, tingkat pembatalan, penjualan per hari, 10 produk terlaris. **Ekspor CSV** / cetak. Semua dari data transaksi nyata.
