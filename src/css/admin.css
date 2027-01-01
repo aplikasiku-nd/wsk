@@ -2,7 +2,7 @@
    admin.css — dashboard pengelola (desktop-first sidebar)
    ============================================================ */
 .adm{display:grid;grid-template-columns:1fr;min-height:100vh;background:var(--bg)}
-@media(min-width:900px){.adm{grid-template-columns:242px 1fr}}
+@media(min-width:900px){.adm{grid-template-columns:260px 1fr}}   /* = lebar .adm-side — jangan lebih sempit (menimpa konten) */
 .adm-side{background:#132B18;color:#E3EFE4;display:none;position:fixed;inset:0 auto 0 0;width:260px;z-index:70;flex-direction:column}
 @media(min-width:900px){.adm-side{display:flex;position:sticky;top:0;height:100vh}}
 .adm-side.open{display:flex}
@@ -24,6 +24,14 @@
 .adm-top .hamb{display:flex}
 @media(min-width:900px){.adm-top .hamb{display:none}}
 .adm-top .crumb{font-size:14px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* v0.9.8 — rapihkan: di layar lebar judul halaman di top bar DIHILANGKAN
+   (menghindari duplikasi nama menu yang menempel logo — sidebar sudah
+   menandai halaman aktif); di layar sempit tetap tampil sebagai penanda
+   halaman karena sidebar tersembunyi di balik tombol ☰ */
+@media(min-width:900px){
+  .adm-top .crumb{display:none}
+  .adm-top{justify-content:flex-end}
+}
 .adm-content{padding:20px 18px 40px;max-width:1100px;width:100%;margin:0 auto}
 .adm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:65}
 @media(min-width:900px){.adm-overlay{display:none}}

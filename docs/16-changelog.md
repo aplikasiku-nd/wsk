@@ -2,6 +2,14 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.9.8-alpha.1] — 2027-01-01
+
+### Fixed — Rapihkan dashboard admin: hilangkan duplikasi nama menu yang menempel logo (laporan Owner)
+- **Judul halaman di top bar admin ("Dashboard", "Pesanan", dll.) DIHILANGKAN di layar lebar** — sebelumnya muncul dua kali berdampingan: menu sidebar (yang aktif) + judul di top bar yang posisinya menempel persis di samping logo/nama toko, terlihat seperti teks ganda yang berantakan
+- **Akar masalah layout ikut diperbaiki**: kolom grid admin (242px) lebih sempit dari sidebar (260px) — sidebar menimpa 18px pertama area konten sehingga judul top bar terpotong/nyaris tertutup tepi sidebar; keduanya kini sama (260px), tidak ada lagi elemen yang tertutup
+- **Di layar sempit (HP)**, judul halaman di top bar TETAP tampil sebagai penanda halaman (sidebar tersembunyi di balik tombol ☰) — tidak ada kehilangan informasi
+- Ikon top bar (lihat toko, notifikasi, tema) kini rapi di sisi kanan pada layar lebar; versi cache service worker dinaikkan
+
 ## [0.9.7-alpha.1] — 2027-01-01
 
 ### Added — Mode Toko Online (Cloud Storefront): pesanan pengunjung nyambung ke akun Owner/Admin (laporan Owner)
