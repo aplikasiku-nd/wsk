@@ -209,6 +209,27 @@ App.views.adminSettings = (function(){
       </div>
     </div>
     <div class="panel mt16">
+      <h3 style="font-size:15px;margin-bottom:6px">📨 Notifikasi WhatsApp Otomatis (v0.10.0)</h3>
+      <p class="tiny muted mt8">Setiap <b>pesanan baru otomatis dikirim ke WhatsApp Anda</b> via Fonnte (fonnte.com — daftar gratis, salin token dari dashboard). Dikirim dari perangkat pelanggan saat checkout; bila gagal (offline/diblokir), otomatis dikirim ulang dari perangkat admin saat pesanan dimerge. Berlaku juga di mode lokal tanpa cloud.</p>
+      ${(() => { const wn = s.waNotify || {}; return `
+      <div class="frow mt16">
+        <div class="field"><label>Nomor WhatsApp tujuan (Owner/Admin)</label>
+          <input class="input" id="wan-phone" value="${U.esc(wn.targetPhone || s.whatsapp || '')}" placeholder="08xxxxxxxxxx atau 62xxxxxxxxxx"></div>
+        <div class="field"><label>Token Fonnte <span class="tiny muted">(dashboard Fonnte → Devices)</span></label>
+          <input class="input" type="password" id="wan-token" value="${U.esc(wn.token || '')}" placeholder="tempel token perangkat Fonnte"></div>
+      </div>
+      <div class="flag-row">
+        <div class="fi"><div class="fn">Aktifkan notifikasi WA</div>
+          <div class="fd">Pesanan baru → WhatsApp tujuan di atas, otomatis.${wn.sentCount ? ` (terkirim: ${wn.sentCount}${wn.lastAt ? ' · terakhir ' + U.dt(wn.lastAt) : ''}${wn.lastErr ? ' · <span style="color:var(--danger)">terakhir gagal: ' + U.esc(wn.lastErr) + '</span>' : ''})` : ''}</div></div>
+        <label class="switch"><input type="checkbox" id="wan-enable" ${wn.enabled ? 'checked' : ''}><span class="track"></span></label>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn btn-primary" onclick="App.adminSettings.saveWaN()">💾 Simpan Notifikasi WA</button>
+        <button class="btn btn-outline" onclick="App.adminSettings.testWaN()">📲 Kirim Pesan Uji</button>
+      </div>
+      <div class="tiny muted mt8" style="margin-top:10px">⚠️ Token tersimpan bersama data toko — pihak yang bisa membaca data toko dapat membaca token. Gunakan <b>token khusus notifikasi</b> (bisa dicabut kapan saja dari dashboard Fonnte) &amp; pantau pemakaian. Notifikasi dalam aplikasi (ikon 🔔) tetap jalan tanpa Fonnte.</div>`; })()}
+    </div>
+    <div class="panel mt16">
       <h3 style="font-size:15px;margin-bottom:10px">Backup &amp; Restore (mode demo)</h3>
       <p class="small muted mb8">Ekspor seluruh data aplikasi ke file JSON, atau pulangkan dari cadangan.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -301,6 +322,14 @@ App.views.adminSettings = (function(){
         <div class="kpi"><span class="k-label">Terakhir ditarik</span><span class="k-value" style="font-size:14px">${c.lastPull ? U.dt(c.lastPull) : '—'}</span></div>
         <div class="kpi"><span class="k-label">Ukuran data toko</span><span class="k-value" style="font-size:14px">${(stateSize / 1024).toFixed(0)} KB / 4 MB</span></div>
       </div>`}
+    <div class="panel mt16">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+        <h3 style="font-size:15px">🛡️ Riwayat &amp; Backup Cloud <span class="badge ${App.sync.rtState().connected ? 'b-green' : 'b-gray'}" title="Realtime Supabase">${App.sync.rtState().connected ? '⚡ REALTIME AKTIF' : '⏱ BERKALA (20 dtk)'}</span></h3>
+        <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncBackups()">${U.icon('refresh')} Muat Riwayat</button>
+      </div>
+      <p class="tiny muted mt8">Setiap penyimpanan cloud otomatis membuat <b>backup</b> (maks. 30 versi terakhir) — pembaruan antar perangkat <b>${App.sync.rtState().connected ? 'instan (realtime)' : 'otomatis tiap 20 detik'}</b>. Bila terjadi salah hapus/simpan, kembalikan data toko ke versi sebelumnya dari sini.</p>
+      <div id="sync-backup-list" class="tiny muted">Tekan “Muat Riwayat” untuk melihat daftar backup di cloud.</div>
+    </div>
     </div>
     <div class="panel mt16">
       <h3 style="font-size:15px;margin-bottom:8px">📲 Pasang di Perangkat Lain</h3>
@@ -565,6 +594,52 @@ App.views.adminSettings = (function(){
       else if (r.msg) App.ui.toast(r.msg, 'err');
     });
   }
+  /* v0.11.0: riwayat backup cloud + pemulihan */
+  function syncBackups(){
+    App.ui.toast('Memuat riwayat backup…', 'ok');
+    App.sync.listBackups().then(r => {
+      const el = document.getElementById('sync-backup-list');
+      if (!r.ok){ if (el) el.innerHTML = `<span class="tiny" style="color:var(--danger)">⚠ ${U.esc(r.msg || 'Gagal memuat.')}</span>`; return App.ui.toast(r.msg, 'err'); }
+      if (!el) return;
+      el.innerHTML = r.rows.length ? `
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Versi</th><th>Perangkat</th><th>Waktu</th><th>Aksi</th></tr></thead>
+        <tbody>${r.rows.map(b => `<tr>
+          <td><b>#${b.version}</b></td>
+          <td class="small">${U.esc(b.device || '—')}</td>
+          <td class="small">${U.dt(b.at)}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncRestoreUI(${b.version})">↩ Pulihkan</button></td>
+        </tr>`).join('')}</tbody></table></div>
+        <p class="tiny muted mt8">Pemulihan menulis versi BARU dari backup terpilih — riwayat lain tetap tersimpan.</p>`
+        : '<span class="tiny muted">Belum ada backup — akan terbentuk otomatis setiap data tersimpan ke cloud.</span>';
+    });
+  }
+  async function syncRestoreUI(version){
+    const ok = await App.ui.confirm({ title: 'Pulihkan data toko?', danger: true,
+      message: `Data toko di cloud akan diganti dengan isi <b>backup versi #${version}</b> (tersimpan sebagai versi baru). Semua perangkat otomatis menerima data hasil pemulihan. Lanjutkan?`, okLabel: 'Ya, pulihkan' });
+    if (!ok) return;
+    App.ui.toast('Memulihkan dari backup…', 'ok');
+    const r = await App.sync.restoreBackup(version);
+    if (r.ok) App.ui.toast('Data toko dipulihkan dari backup versi #' + version + ' ✅', 'ok');
+    else App.ui.toast(r.msg, 'err');
+    syncBackups();
+  }
+  /* v0.10.0: simpan konfigurasi notifikasi WhatsApp otomatis */
+  function saveWaN(){
+    const wn = App.wa.cfg();
+    const phone = document.getElementById('wan-phone').value.trim();
+    const token = document.getElementById('wan-token').value.trim();
+    if (!/^(\+?62|0)8[0-9\s\-]{7,14}$/.test(phone.replace(/\s/g, ''))) return App.ui.toast('Nomor WhatsApp tujuan tidak valid.', 'err');
+    wn.targetPhone = phone;
+    wn.token = token;
+    wn.enabled = document.getElementById('wan-enable').checked;
+    wn.provider = 'fonnte';
+    if (wn.enabled && !token) return App.ui.toast('Token Fonnte wajib diisi untuk mengaktifkan.', 'err');
+    App.auth.audit('wa_notify', 'Notifikasi WA otomatis ' + (wn.enabled ? 'diaktifkan' : 'dimatikan'));
+    App.db.save();
+    App.ui.toast(wn.enabled ? 'Notifikasi WA aktif — pesanan baru akan dikirim ke WhatsApp Anda 📲' : 'Notifikasi WA dimatikan.', wn.enabled ? 'ok' : 'warn');
+    App.router.render();
+  }
+  function testWaN(){ App.wa.test(); }
 
   return {
     render(){ return App.admin.layout.shell(content(), 'Pengaturan'); },
@@ -632,7 +707,7 @@ App.views.adminSettings = (function(){
     saveBranding, applyPreset, saveTheme, clearLogo, saveBiz, backup, resetData,
     bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage,
     syncEnable, syncOff, doSyncOff, syncSaveDevice, syncCopyCode, syncShowPair,
-    syncCopyLink, syncCopyCodeB, syncPush, syncPull, queuePull
+    syncCopyLink, syncCopyCodeB, syncPush, syncPull, queuePull, saveWaN, testWaN, syncBackups, syncRestoreUI
   };
 })();
 App.adminSettings = App.views.adminSettings;
@@ -653,7 +728,9 @@ App.views.adminAudit = (function(){
         payment_verify: '💳', payment_confirm_customer: '💬', pos_sale: '🧾', product_quickedit: '⚡',
         bank_create: '🏦', bank_update: '🏦', bank_delete: '🏦', slot_add: '🕒', slot_delete: '🕒', qris_image_upload: '📱', qris_image_clear: '📱',
         supabase_test: '🔌', supabase_save: '🔌', supabase_import: '📥',
-        sync_enable: '☁️', sync_disable: '☁️', sync_pairing: '📲', queue_merge: '📥' };
+        sync_enable: '☁️', sync_disable: '☁️', sync_pairing: '📲', queue_merge: '📥',
+        recipe_create: '🍳', recipe_update: '🍳', recipe_activate: '▶', recipe_deactivate: '⏸', recipe_delete: '🗑️',
+        wa_notify: '📲' };
       return App.admin.layout.shell(`
         <h1 style="font-size:20px;margin-bottom:14px">Log Aktivitas (Audit Trail)</h1>
         <div class="tbl-wrap"><table class="tbl">

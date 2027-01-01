@@ -735,6 +735,7 @@ App.util = (function(){
     chart:'M3 3v18h18M7 15v3M12 9v9M17 5v13', alert:'M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4m0 4h.01',
     money:'M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.6a5.5 5.5 0 0 0 0-8z',
     refresh:'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6', file:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6M9 13h6M9 17h6',
+    flame:'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z',
     coupon:'M20 12l-8-8-1.4 1.4L12 6.8 9.8 4.6 2 12l8 8 8-8zM4 12c2 0 2-2 2-2',
     plug:'M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6V8zM12 17v5', users:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
     phone:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7a2 2 0 0 1 1.7 2z'
@@ -978,7 +979,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.9.8-alpha.1',
+  VERSION: 'v0.11.0-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -1042,6 +1043,133 @@ App.cfg = {
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
   ],
 
+  /* Menu Hari Ini & Resep Masak (v0.10.0, bahan eceran v0.10.1) — resep =
+     konten pemasaran yang BAHAN-BAHANNYA terhubung ke produk toko (productId
+     + qty). Pelanggan menonton video (URL YouTube — tinggal tempel, tidak
+     upload file) lalu satu klik "Beli Semua Bahan" memasukkan seluruh bahan
+     ke keranjang.
+     - v0.10.1: bahan resep memakai produk ECERAN (bumbu/minyak/gula Serba
+       Rp2.000) agar total belanja masakan realistis ala warung — mis.
+       Tumis Kangkung Pedas ±Rp10.000, bukan ratusan ribu karena tidak perlu
+       beli cabai & bawang per kg.
+     - Rotasi harian DETERMINISTIK: 1 resep unggulan per hari (bergilir dari
+       daftar resep aktif, prioritas yang bahannya tersedia/stok cukup).
+     - Owner mengelola (tambah/edit/hapus/aktif) di Admin → Menu & Resep.
+     - videoUrl: URL YouTube apa pun (watch / youtu.be / shorts / embed) —
+       ID-nya diurai otomatis untuk embed; selain YouTube tetap bisa disimpan
+       (tampil sebagai tombol tautan eksternal). */
+  DEFAULT_RECIPES: [
+    { id: 'r1', emoji: '🥬', title: 'Sayur Bayam Bening', servings: 4, timeMinutes: 20,
+      videoUrl: 'https://www.youtube.com/watch?v=B1fSVcCkzWg',
+      description: 'Kuah bening segar khas rumahan — total bahan cuma ±Rp13 ribu.',
+      steps: ['Rebus air dengan bumbu rebus eceran (bawang + jahe) dan garam sampai mendidih.', 'Masukkan tomat potong, masak 2 menit.', 'Tambahkan bayam, masak 1–2 menit saja agar tetap hijau.', 'Koreksi rasa, matikan api, sajikan hangat.'],
+      items: [{ productId: 'p1', qty: 2 }, { productId: 'p72', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r2', emoji: '🌿', title: 'Tumis Kangkung Pedas', servings: 3, timeMinutes: 15,
+      videoUrl: 'https://www.youtube.com/watch?v=HvdjV-tNNJ8',
+      description: 'Kangkung renyah pedas gurih — pakai bumbu eceran Serba Rp2.000, total bahan cuma ±Rp10 ribu!',
+      steps: ['Panaskan minyak eceran, tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan sisa cabai dari bumbu eceran sesuai selera pedas.', 'Masukkan kangkung, aduk cepat api besar.', 'Bumbui garam + sedikit gula, aduk 1 menit, angkat.'],
+      items: [{ productId: 'p2', qty: 2 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r3', emoji: '🍲', title: 'Sop Ayam Sayuran', servings: 4, timeMinutes: 45,
+      videoUrl: 'https://www.youtube.com/watch?v=UzwoP0v2tnU',
+      description: 'Sop bening ayam dengan sayuran segar — hangat dan bergizi.',
+      steps: ['Rebus ayam potong dengan air secukupnya, buang kotoran yang mengapung.', 'Tambahkan bumbu rebus eceran, garam, merica — kecilkan api, masak 20 menit.', 'Masukkan wortel dan kubis, masak 10 menit.', 'Tambahkan sawi dan daun bawang, masak 5 menit, koreksi rasa.'],
+      items: [{ productId: 'p37', qty: 1 }, { productId: 'p4', qty: 1 }, { productId: 'p3', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r4', emoji: '🥔', title: 'Perkedel Kentang', servings: 4, timeMinutes: 40,
+      videoUrl: 'https://www.youtube.com/watch?v=hEEMYwcNSow',
+      description: 'Perkedel gurih renyah di luar, lembut di dalam — lauk Universal.',
+      steps: ['Kukus / rebus kentang sampai lunak, haluskan selagi hangat.', 'Campur bumbu tumis eceran ke kentang halus.', 'Tambahkan telur, garam, merica, tepung eceran — aduk rata, bentuk bulat pipih.', 'Goreng dalam minyak eceran sampai keemasan, tiriskan.'],
+      items: [{ productId: 'p5', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p73', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r5', emoji: '🥦', title: 'Capcay Kuah', servings: 3, timeMinutes: 25,
+      videoUrl: 'https://www.youtube.com/watch?v=XeagIcUepgI',
+      description: 'Aneka sayur dalam kuah kental gurih — sekaligus banyak sayur.',
+      steps: ['Tumis bumbu tumis eceran sampai wangi.', 'Masukkan brokoli, aduk 2 menit.', 'Tuang air, bumbui garam + sedikit gula, masak sampai mendidih.', 'Masukkan sawi dan tauge, larutkan sedikit tepung — masak 2 menit.'],
+      items: [{ productId: 'p3', qty: 1 }, { productId: 'p11', qty: 1 }, { productId: 'p19', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r6', emoji: '🐟', title: 'Nila Bakar Sambal', servings: 2, timeMinutes: 35,
+      videoUrl: 'https://www.youtube.com/watch?v=Q0ydnZ17sbc',
+      description: 'Ikan nila bakar bumbu sambal — pedas menggugah selera.',
+      steps: ['Bersihkan ikan, lumuri air jeruk + garam, diamkan 10 menit.', 'Haluskan bumbu tumis eceran + bumbu rebus eceran, tumis sebentar.', 'Olesi ikan dengan setengah sambal, bakar/panggang sambil diolesi sisa sambal sampai matang.'],
+      items: [{ productId: 'p39', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r7', emoji: '🍤', title: 'Udang Saus Tomat', servings: 3, timeMinutes: 20,
+      videoUrl: 'https://www.youtube.com/watch?v=Pe2gjY-Ls4U',
+      description: 'Udang manis-asam segar dengan saus tomat rumahan (seafood premium).',
+      steps: ['Tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan tomat eceran yang dipotong, masak sampai lembek.', 'Tambahkan gula eceran, garam, sedikit air — masak sampai mengental.', 'Masukkan udang, masak 3–4 menit sampai berubah warna, angkat.'],
+      items: [{ productId: 'p40', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+    { id: 'r8', emoji: '🥚', title: 'Telur Dadar Sayur', servings: 2, timeMinutes: 10,
+      videoUrl: 'https://www.youtube.com/watch?v=e18MTfGry-8',
+      description: 'Dadar lembut isi bayam — sarapan kilat, total bahan ±Rp13 ribu.',
+      steps: ['Kocok telur eceran dengan garam dan sedikit kaldu.', 'Masukkan bayam cincang.', 'Tuang ke wajan datar berminyak eceran panas sedang.', 'Bolak-balik sekali, masak sampai matang, sajikan.'],
+      items: [{ productId: 'p69', qty: 1 }, { productId: 'p1', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r9', emoji: '🍚', title: 'Nasi Goreng Kampung', servings: 2, timeMinutes: 15,
+      videoUrl: 'https://www.youtube.com/watch?v=oyF-9otkSy0',
+      description: 'Nasi goreng wangi dengan telur mata sapi — klasik yang tak pernah salah.',
+      steps: ['Tumis bumbu tumis eceran dan daun bawang sampai wangi.', 'Masukkan nasi dari beras eceran (masak dulu), aduk cepat api besar.', 'Sisihkan, buat telur mata sapi di tepi wajan.', 'Campur semuanya, sajikan.'],
+      items: [{ productId: 'p70', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r10', emoji: '🥗', title: 'Gado-Gado', servings: 3, timeMinutes: 30,
+      videoUrl: 'https://www.youtube.com/watch?v=ctY8Mzuejuw',
+      description: 'Salad Indonesia dengan bumbu kacang santan yang gurih.',
+      steps: ['Rebus tauge dan kubis sebentar — jangan terlalu matang.', 'Buat bumbu: haluskan kacang + gula eceran + air panas + santan kara, didihkan sebentar.', 'Tata sayuran dan timun segar, siram bumbu kacang.', 'Tambahkan pelengkap (kerupuk/kentang rebus), sajikan.'],
+      items: [{ productId: 'p19', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p14', qty: 1 }, { productId: 'p34', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+    { id: 'r11', emoji: '🥜', title: 'Sayur Asem', servings: 4, timeMinutes: 30,
+      videoUrl: 'https://www.youtube.com/watch?v=vDEiQ2iEggw',
+      description: 'Segarnya asam jawa dengan labu siam dan sayuran — khas Sunda.',
+      steps: ['Didihkan air dengan asam jawa + gula eceran + garam.', 'Masukkan bumbu rebus eceran dan labu siam — masak 10 menit.', 'Tambahkan tomat eceran, masak 5 menit.', 'Koreksi rasa asam-manisnya, sajikan hangat.'],
+      items: [{ productId: 'p17', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p36', qty: 1 }, { productId: 'p71', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r12', emoji: '🍓', title: 'Smoothie Stroberi', servings: 2, timeMinutes: 5,
+      videoUrl: 'https://www.youtube.com/watch?v=Cg3CfAKTT5g',
+      description: 'Minuman segar manis-asam — camilan sehat anak-anak.',
+      steps: ['Cuci stroberi, buang kelopaknya.', 'Blender stroberi + gula eceran + susu kedelai sampai halus.', 'Tuang ke gelas, sajikan dingin.'],
+      items: [{ productId: 'p28', qty: 1 }, { productId: 'p45', qty: 1 }, { productId: 'p71', qty: 1 }], active: true }
+  ],
+
+  /* Produk ECERAN "Serba Rp2.000" (v0.10.1) — bumbu & kebutuhan sekali masak
+     dalam kemasan kecil ala warung: porsi realistis untuk 1 kali masak,
+     sehingga total bahan resep jadi murah meriah (tidak perlu beli cabai /
+     bawang / minyak per kg). Dipakai oleh DEFAULT_RECIPES; tersedia juga
+     sebagai produk biasa + paket "Paket Rp2.000" (priceBundles pb0).
+     vendor & createdAt diisi otomatis saat seed/migrasi. */
+  DEFAULT_ECARAN_PRODUCTS: [
+    { id: 'p66', sku: 'WSK-ECR-066', barcode: '8991000066', name: 'Bumbu Tumis Ecer (1× Masak)', categoryId: 'c3',
+      unit: 'bungkus', price: 2000, promoPrice: null, costPrice: 1200, stock: 60, minStock: 12, step: 1, weightGram: 100,
+      description: 'Cabai rawit + bawang merah + bawang putih secukupnya untuk 1 kali tumis — praktis, pedasnya bisa diatur, tidak boros.',
+      emoji: '🌶️', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: true, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p67', sku: 'WSK-ECR-067', barcode: '8991000067', name: 'Bumbu Rebus Ecer (1× Masak)', categoryId: 'c3',
+      unit: 'bungkus', price: 2000, promoPrice: null, costPrice: 1200, stock: 60, minStock: 12, step: 1, weightGram: 100,
+      description: 'Bawang merah + jahe + lengkuas secukupnya untuk sayur bening / sop 1 kali masak.',
+      emoji: '🧅', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p68', sku: 'WSK-ECR-068', barcode: '8991000068', name: 'Minyak Goreng Ecer 100ml', categoryId: 'c6',
+      unit: 'botol', price: 2000, promoPrice: null, costPrice: 1400, stock: 80, minStock: 15, step: 1, weightGram: 100,
+      description: 'Minyak goreng eceran 100 ml — pas untuk sekali menggoreng / menumis.',
+      emoji: '🫙', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: true, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p69', sku: 'WSK-ECR-069', barcode: '8991000069', name: 'Telur Ayam 2 Butir', categoryId: 'c5',
+      unit: 'pack', price: 6000, promoPrice: null, costPrice: 5200, stock: 40, minStock: 8, step: 1, weightGram: 120,
+      description: 'Telur ayam negeri segar 2 butir — pas untuk dadar / nasi goreng.',
+      emoji: '🥚', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p70', sku: 'WSK-ECR-070', barcode: '8991000070', name: 'Beras Ecer 250g', categoryId: 'c6',
+      unit: 'pack', price: 4000, promoPrice: null, costPrice: 3300, stock: 50, minStock: 10, step: 1, weightGram: 250,
+      description: 'Beras premium eceran 250 g — jadi ±1 porsi nasi besar.',
+      emoji: '🍚', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p71', sku: 'WSK-ECR-071', barcode: '8991000071', name: 'Gula Pasir Ecer 100g', categoryId: 'c6',
+      unit: 'pack', price: 2000, promoPrice: null, costPrice: 1400, stock: 60, minStock: 12, step: 1, weightGram: 100,
+      description: 'Gula pasir eceran 100 g — pas untuk sekali masak / minuman.',
+      emoji: '🧂', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p72', sku: 'WSK-ECR-072', barcode: '8991000072', name: 'Tomat Ecer 3 Buah', categoryId: 'c1',
+      unit: 'bungkus', price: 4000, promoPrice: null, costPrice: 3000, stock: 40, minStock: 8, step: 1, weightGram: 300,
+      description: 'Tomat merah matang pilihan 3 buah — untuk sayur bening & sambal.',
+      emoji: '🍅', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p73', sku: 'WSK-ECR-073', barcode: '8991000073', name: 'Tepung Terigu Ecer 100g', categoryId: 'c6',
+      unit: 'pack', price: 2000, promoPrice: null, costPrice: 1400, stock: 50, minStock: 10, step: 1, weightGram: 100,
+      description: 'Tepung terigu eceran 100 g — pas untuk balutan / perkedel.',
+      emoji: '🌾', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 }
+  ],
+
   /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil produk
      sesuai MODE isi paket:
      - mode 'auto' (rentang harga, minPrice..maxPrice):
@@ -1057,6 +1185,7 @@ App.cfg = {
        0 = gratis). Item keranjang menyimpan customPrice per baris.
      Owner dapat menambah/mengubah/menghapus di menu Promosi. */
   DEFAULT_PRICE_BUNDLES: [
+    { id: 'pb0', label: 'Paket Rp2.000',  emoji: '🪙', mode: 'auto', productIds: [], minPrice: 2000,  maxPrice: 2000,  active: true },
     { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', mode: 'auto', productIds: [], minPrice: 5000,  maxPrice: 5000,  active: true },
     { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 10000, active: true },
     { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 25000, active: true },
@@ -1193,6 +1322,7 @@ App.cfg = {
     '/admin/inventori':  ['owner','admin','gudang'],
     '/admin/pelanggan':  ['owner','admin'],
     '/admin/promosi':    ['owner','admin'],
+    '/admin/resep':      ['owner','admin'],
     '/admin/laporan':    ['owner','admin'],
     '/admin/vendor':     ['owner','admin'],
     '/admin/langganan':  ['owner','admin'],
@@ -1389,6 +1519,7 @@ App.seed = (function(){
       ],
       settlements: [],
       packages: structuredClone(App.cfg.DEFAULT_PACKAGES),
+      recipes: structuredClone(App.cfg.DEFAULT_RECIPES),   /* Menu Hari Ini (v0.10.0) */
       subscriptions: []   /* langganan pelanggan aktif */
     };
     const skuPref = ['SAY','BUH','BMB','DAG','TLR','SBC','MKN','RMH'];
@@ -1406,6 +1537,10 @@ App.seed = (function(){
         flashEndsAt: fl.f ? U.daysAhead(1) : null, createdAt: U.daysAgo(fl.n ? 1 : 12), sold: 0
       };
     });
+    /* produk eceran "Serba Rp2.000" (v0.10.1) — bahan resek murah meriah */
+    state.products = state.products.concat(structuredClone(CFG.DEFAULT_ECARAN_PRODUCTS).map(ep => ({
+      ...ep, vendor: ep.vendor || state.settings.storeName, createdAt: ep.createdAt || now.toISOString()
+    })));
 
     /* --- users (password: lihat cfg.DEMO_ACCOUNTS) --- */
     const mkUser = async (id, name, email, role) => ({ id, name, email, phone: '0812' + String(8000000 + Math.abs(id.length * 7717)).slice(0, 7),
@@ -1943,10 +2078,14 @@ App.orders = (function(){
     App.cart.clear();
     App.db.save();
     /* v0.9.7 — kirim pesanan ke ANTREAN cloud agar sampai ke akun Owner/Admin
-       (toko online). Perangkat pelanggan tidak menimpa snapshot toko. */
+       (toko online). Perangkat pelanggan tidak menimpa snapshot toko.
+       v0.10.0 — mode lokal (tanpa cloud): notifikasi WA Owner dikirim langsung
+       dari perangkat ini; mode cloud: dikirim dari enqueueOrder (sebelum push
+       antrean, agar flag waNotified ikut payload). */
     try{
-      if (App.sync && App.sync.enqueueOrder)
+      const enq = App.sync && App.sync.enqueueOrder &&
         App.sync.enqueueOrder({ order, customer: s.customers.find(x => x.id === cust.id) || null, user: me });
+      if (!enq && App.wa) App.wa.notifyNewOrder(order).catch(() => {});
     }catch(e){ console.warn('[sync] enqueue order', e); }
     return { ok: true, orderNo };
   }
@@ -2209,6 +2348,92 @@ App.subs = (function(){
 
 
 // ===== src/js/core/sync.js =====
+/* App.wa — Notifikasi WhatsApp otomatis ke Owner (v0.10.0)
+   Provider: Fonnte (api.fonnte.com/send) — token gratis dari dashboard Fonnte.
+   Titik kirim: (1) perangkat pelanggan saat checkout sukses; (2) perangkat
+   admin saat merge antrean cloud (melengkapi bila #1 gagal — flag waNotified
+   pada pesanan mencegah dobel kirim). Berlaku juga di mode lokal (tanpa
+   cloud): pesanan baru tetap dikirim dari perangkat pembuat pesanan.
+   ⚠️ Keamanan: token tersimpan di settings (ikut snapshot) — siapa pun yang
+   bisa membaca data toko dapat membaca token. Gunakan token khusus notifikasi
+   (bisa dibuat/dicabut kapan saja di dashboard Fonnte), bukan token utama. */
+App.wa = (function(){
+  const U = App.util;
+  function cfg(){
+    const w = App.db.state.settings.waNotify;
+    return w || (App.db.state.settings.waNotify = { enabled: false, provider: 'fonnte', token: '', targetPhone: '', sentCount: 0, lastAt: null, lastErr: null });
+  }
+  /* 08…/62…/+62… → format internasional 62… (untuk tautan wa.me) */
+  function canon(phone){
+    const d = String(phone || '').replace(/[^0-9]/g, '');
+    if (!d) return '';
+    if (d.startsWith('62')) return d;
+    if (d.startsWith('0')) return '62' + d.slice(1);
+    if (d.startsWith('8')) return '62' + d;
+    return d;
+  }
+  function orderMessage(o){
+    const st = App.db.state.settings;
+    const items = (o.items || []).slice(0, 6).map(i => `${i.name} x${i.qty}`).join(', ') + ((o.items || []).length > 6 ? ', …' : '');
+    return `🍽️ *${st.storeName}* — Pesanan Baru\n` +
+      `📦 ${o.orderNo}\n` +
+      `👤 ${o.customerName} (${o.phone})\n` +
+      (o.deliveryMethod === 'pickup' ? '🏬 Ambil di toko\n' : `🛵 Diantar — ${o.deliverySlot || ''}\n📍 ${o.address || ''}\n`) +
+      `💵 ${(o.paymentMethod || 'cod').toUpperCase()} — *${U.rp(o.total)}*\n` +
+      `🛒 ${(o.items || []).length} item: ${items}\n` +
+      `🕒 ${U.dt(o.createdAt)}\n` +
+      `— via aplikasi ${st.appName}`;
+  }
+  async function sendText(target, message){
+    const c = cfg();
+    if (!c.enabled || !c.token || !target) return { ok: false, skip: true };
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try{
+      const res = await fetch('https://api.fonnte.com/send', {
+        method: 'POST',
+        headers: { 'Authorization': c.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, message }),
+        signal: ctrl.signal
+      });
+      clearTimeout(t);
+      if (!res.ok) return { ok: false, msg: 'HTTP ' + res.status };
+      const j = await res.json().catch(() => ({}));
+      if (j && j.status === false) return { ok: false, msg: (j.reason ? JSON.stringify(j.reason) : 'ditolak provider') };
+      c.sentCount = (c.sentCount || 0) + 1; c.lastAt = new Date().toISOString(); c.lastErr = null;
+      return { ok: true };
+    }catch(e){
+      clearTimeout(t);
+      return { ok: false, msg: 'gagal jaringan/CORS' };
+    }
+  }
+  async function notifyNewOrder(order){
+    const c = cfg();
+    if (!c.enabled || !c.token || !c.targetPhone) return { ok: false, skip: true };
+    if (!order || order.waNotified) return { ok: false, skip: true };
+    const r = await sendText(c.targetPhone, orderMessage(order));
+    if (r.ok){
+      order.waNotified = true;                 /* ikut snapshot → perangkat admin tahu sudah dinotifikasi */
+      try{ App.db.save(); }catch(e){ /* abaikan */ }
+    } else {
+      c.lastErr = r.msg || 'tidak diketahui';
+      console.warn('[wa] notifikasi pesanan gagal:', r.msg);
+    }
+    return r;
+  }
+  async function test(){
+    const c = cfg();
+    if (!c.token || !c.targetPhone) return App.ui.toast('Isi nomor WA tujuan & token dulu, lalu Simpan.', 'err');
+    App.ui.toast('Mengirim pesan uji…', 'ok');
+    const r = await sendText(c.targetPhone, `✅ *Pesan uji* dari aplikasi ${App.db.state.settings.appName} — notifikasi WhatsApp aktif! 🎉`);
+    if (r.ok) App.ui.toast('Pesan uji terkirim — cek WhatsApp Anda 📲', 'ok');
+    else App.ui.toast('Gagal: ' + r.msg + ' — periksa token/nomor; sebagian browser memblokir (CORS) — pesanan tetap dinotifikasi dari perangkat admin.', 'err');
+    try{ App.db.save(); }catch(e){ /* abaikan */ }
+    App.router.render();
+  }
+  return { cfg, canon, orderMessage, sendText, notifyNewOrder, test };
+})();
+
 /* sync.js — Sinkronisasi cloud multi-perangkat (v0.8.0) + Cloud Storefront (v0.9.7)
    Seluruh data toko (produk, pesanan, pelanggan, pengaturan, gambar) disimpan
    sebagai SATU snapshot JSON di Supabase per "kode toko". Owner mengaktifkan
@@ -2399,7 +2624,12 @@ App.sync = (function(){
     if ((p.orders || []).some(e => e.order && e.order.id === order.id)) return false;
     p.orders.push({ pushed: false, order, customer: customer || null, user: user || null });
     _applying = true; App.db.save(); _applying = false;   /* metadata — jangan picu push snapshot */
-    pushPending().catch(() => {});
+    (async () => {
+      /* kirim WA dulu — flag waNotified ikut terbawa payload antrean,
+         sehingga perangkat admin tidak mengirim dobel saat merge */
+      try{ if (App.wa) await App.wa.notifyNewOrder(order); }catch(e){ /* abaikan */ }
+      pushPending().catch(() => {});
+    })();
     return true;
   }
   function enqueueAccount({ user, customer }){
@@ -2440,6 +2670,17 @@ App.sync = (function(){
       if (newOrders || newAccounts){
         App.auth.audit('queue_merge', `Antrean cloud: ${newOrders} pesanan + ${newAccounts} akun pelanggan baru dimerge`);
         App.db.save();   /* memicu push snapshot otomatis (perangkat admin) */
+        /* WA otomatis untuk pesanan yang belum dinotifikasi dari perangkat
+           pelanggan (mis. offline/CORS gagal) — flag waNotified mencegah dobel */
+        const waOn = App.wa && App.db.state.settings.waNotify && App.db.state.settings.waNotify.enabled;
+        if (waOn){
+          for (const row of rows){
+            const o = row.payload && row.payload.order;
+            if (row.kind === 'order' && o && !o.waNotified){
+              try{ await App.wa.notifyNewOrder(o); }catch(e){ /* abaikan */ }
+            }
+          }
+        }
       }
       return { ok: true, newOrders, newAccounts };
     }catch(e){
@@ -2487,14 +2728,120 @@ App.sync = (function(){
     if (App.auth.isAdmin()){
       try{ await pullQueue({}); }catch(e){ /* abaikan */ }
     }
+    realtimeConnect();
     startTick();
   }
 
-  /* ---------- tick berkala (60 dtk): update status pesanan pelanggan
-     + tarik antrean admin — hanya saat tab terlihat & tidak sedang mengisi form ---------- */
+  /* ---------- REALTIME Supabase (v0.11.0) ----------
+     Berlangganan event pada and_mkt.sync_events (ditulis otomatis oleh
+     fungsi save/queue_push/restore di database). Perangkat lain langsung
+     menarik data terbaru / antrean baru — tanpa menunggu polling.
+     - supabase-js dimuat dari CDN hanya saat dibutuhkan; bila gagal
+       (offline/CDN diblokir), aplikasi tetap aman: fallback ke tick berkala.
+     - tick tetap jalan sebagai jaring pengaman (jarang saat realtime aktif). */
+  const rt = { client: null, channel: null, ok: false, tried: false };
+  const SBJS_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
+  function loadSupabaseJs(){
+    return new Promise((resolve, reject) => {
+      if (window.supabase && window.supabase.createClient) return resolve(window.supabase);
+      const s = document.createElement('script');
+      s.src = SBJS_URL; s.async = true;
+      s.onload = () => (window.supabase && window.supabase.createClient) ? resolve(window.supabase) : reject(new Error('supabase-js tidak termuat'));
+      s.onerror = () => reject(new Error('gagal memuat supabase-js (CDN)'));
+      document.head.appendChild(s);
+    });
+  }
+  async function realtimeConnect(force){
+    if (!linked()) return;
+    if (rt.tried && !force) return;
+    rt.tried = true; rt.ok = false;
+    if (force && rt.channel && rt.client){
+      try{ await rt.client.removeChannel(rt.channel); }catch(e){ /* abaikan */ }
+      rt.channel = null;
+    }
+    if (rt.channel) return;   /* sudah berlangganan */
+    try{
+      const SB = await loadSupabaseJs();
+      rt.client = SB.createClient(sb().url, sb().anonKey, { realtime: { params: { eventsPerSecond: 5 } } });
+      let pullT = null, queueT = null;
+      rt.channel = rt.client.channel('and-mkt-sync-' + cfg().code)
+        .on('postgres_changes',
+          { event: 'INSERT', schema: 'and_mkt', table: 'sync_events', filter: 'sync_code=eq.' + cfg().code },
+          (payload) => {
+            const row = payload.new || {};
+            if (row.kind === 'queue'){
+              if (App.auth.isAdmin()){
+                clearTimeout(queueT);
+                queueT = setTimeout(() => { pullQueue({}).catch(() => {}); }, 700);
+              }
+            } else if ((row.version || 0) > (cfg().cloudVersion || 0)){
+              clearTimeout(pullT);
+              pullT = setTimeout(async () => {
+                const r = await pull({});
+                if (r.ok){ App.brands.apply(); App.router.render(); }
+              }, 500);
+            }
+          })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') rt.ok = true;
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') rt.ok = false;
+        });
+    }catch(e){
+      rt.ok = false;   /* fallback: tick berkala tetap jalan */
+    }
+  }
+  function rtState(){ return { connected: rt.ok, subscribed: !!rt.channel }; }
+
+  /* ---------- BACKUP CLOUD (v0.11.0) ----------
+     Setiap penyimpanan otomatis membuat backup di server (maks 30 terakhir).
+     Owner dapat melihat riwayat & memulihkan versi dari Pengaturan →
+     Sinkronisasi. Restore menulis versi BARU (bukan menimpa), sehingga
+     riwayat tetap utuh. */
+  async function listBackups(){
+    if (!linked()) return { ok: false, msg: 'Sinkronisasi belum aktif.' };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_sync_backups'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: cfg().code })
+      });
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan ulang database/cloud-storefront.sql terbaru (v0.11) di Supabase SQL Editor.' : '') };
+      const rows = await res.json();
+      return { ok: true, rows: Array.isArray(rows) ? rows : [] };
+    }catch(e){
+      return { ok: false, msg: 'Gagal menghubungi cloud — periksa koneksi internet.' };
+    }
+  }
+  async function restoreBackup(version){
+    if (!linked()) return { ok: false, msg: 'Sinkronisasi belum aktif.' };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_sync_restore'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: cfg().code, p_version: version })
+      });
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan ulang database/cloud-storefront.sql terbaru (v0.11).' : '') };
+      const r = await pull({});
+      if (r.ok){
+        /* audit SETELAH pull — pull mengganti seluruh state, entri yang
+           ditulis sebelumnya akan tertimpa */
+        App.auth.audit('sync_restore', 'Data toko dipulihkan dari backup cloud versi ' + version + ' (menjadi versi baru)');
+        App.brands.apply(); App.router.render();
+      }
+      return { ok: true };
+    }catch(e){
+      return { ok: false, msg: 'Gagal menghubungi cloud — periksa koneksi internet.' };
+    }
+  }
+
+  /* ---------- tick berkala (jaring pengaman): update status pesanan
+     pelanggan + tarik antrean admin. Interval 20 dtk; saat realtime aktif
+     hanya dijalankan tiap ~1 menit (realtime sudah instan).
+     Hanya saat tab terlihat & tidak sedang mengisi form ---------- */
+  let _tickCount = 0;
   function startTick(){
     if (_tickTimer) return;
     _tickTimer = setInterval(async () => {
+      _tickCount++;
+      if (rt.ok && _tickCount % 3 !== 0) return;   /* realtime aktif → jarangkan */
       if (!linked() || !navigator.onLine) return;
       if (document.visibilityState !== 'visible') return;
       const ae = document.activeElement;
@@ -2509,7 +2856,7 @@ App.sync = (function(){
         }
         if (App.auth.isAdmin()) await pullQueue({});
       }catch(e){ /* diam */ }
-    }, 60000);
+    }, 20000);
   }
 
   /* ---------- dipanggil dari App.db.save() — push otomatis debounce ---------- */
@@ -2577,6 +2924,7 @@ App.sync = (function(){
     const r = await pull({ toast: false });
     pushPending().catch(() => {});
     startTick();
+    realtimeConnect(true);
     return r.ok ? r : (r.msg === 'Belum ada data di cloud untuk kode toko ini.' ? { ok: false, empty: true, msg: r.msg } : r);
   }
   /* dipanggil dari main.js SEBELUM router.start() — fresh = browser baru/samar */
@@ -2641,6 +2989,7 @@ App.sync = (function(){
     App.db.save();
     const r = await push(true);
     startTick();
+    realtimeConnect(true);
     if (r.ok) App.auth.audit('sync_enable', 'Sinkronisasi multi-perangkat diaktifkan (kode ' + c.code.slice(0, 8) + '…)');
     App.router.render();
     return r.ok;
@@ -2656,7 +3005,8 @@ App.sync = (function(){
 
   return { push, pull, boot, onChange, enable, disable, cfg, genCode, shareLink, parsePairing, pairingPayload,
     applySnapshot, deviceGuess, canPush, linked, baked, autoConnect, linkNow, showConnectBanner,
-    enqueueOrder, enqueueAccount, pushPending, pullQueue, salvageLocal };
+    enqueueOrder, enqueueAccount, pushPending, pullQueue, salvageLocal,
+    realtimeConnect, rtState, listBackups, restoreBackup };
 })();
 
 /* ---------- view publik #/pasang — sambungkan perangkat baru ---------- */
@@ -2739,7 +3089,7 @@ App.router = (function(){
     if (a === 'admin'){
       if (!b) return { view: V.adminDashboard, path: '/admin' };
       const map = { pesanan: V.adminOrders, produk: V.adminProducts, inventori: V.adminInventory,
-        pelanggan: V.adminCustomers, promosi: V.adminPromotions, laporan: V.adminReports,
+        pelanggan: V.adminCustomers, promosi: V.adminPromotions, resep: V.adminResep, laporan: V.adminReports,
         pengaturan: V.adminSettings, audit: V.adminAudit, pengelola: V.adminUsers,
         kasir: V.adminPos, integrasi: V.adminIntegrasi, website: V.adminWebsite,
         vendor: V.adminVendor, settlement: V.adminSettlement, langganan: V.adminLangganan };
@@ -2751,8 +3101,9 @@ App.router = (function(){
     const map = { katalog: V.catalog, keranjang: V.cart, checkout: V.checkout, pesanan: V.orders,
       sukses: V.success, wishlist: V.wishlist, notifikasi: V.notifs, bantuan: V.help,
       masuk: V.login, daftar: V.register, akun: V.account, produk: V.product,
-      mitra: V.mitra, langganan: V.langganan, pasang: V.pasang };
+      resep: V.recipes, mitra: V.mitra, langganan: V.langganan, pasang: V.pasang };
     if (a === 'produk' && b) return { view: V.product, path: '/produk' };
+    if (a === 'resep' && b) return { view: V.recipeDetail, path: '/resep' };
     if (a === 'pesanan' && b) return { view: V.orderTrack, path: '/pesanan' };
     if (a === 'sukses' && b) return { view: V.success, path: '/sukses' };
     if (map[a]) return { view: map[a], path: '/' + a };
@@ -2930,7 +3281,7 @@ App.chrome = (function(){
       </div>
       <div>
         <h4>Jelajahi</h4>
-        <a href="#/katalog">Semua Produk</a><a href="#/pesanan">Lacak Pesanan</a><a href="#/bantuan">Bantuan</a><a href="#/mitra">🤝 Jadi Mitra</a>
+        <a href="#/katalog">Semua Produk</a><a href="#/resep">🍳 Resep Masak</a><a href="#/pesanan">Lacak Pesanan</a><a href="#/bantuan">Bantuan</a><a href="#/mitra">🤝 Jadi Mitra</a>
         <button id="install-btn" class="small hidden" style="display:block;background:none;border:none;color:var(--brand);cursor:pointer;padding:4px 0;font-weight:600" onclick="App.installNow()">📲 Instal Aplikasi</button>
       </div>
       <div>
@@ -3121,6 +3472,38 @@ App.views.home = (function(){
         : prods.filter(p => { const pr = p.promoPrice || p.price; return pr >= (b.minPrice || 0) && pr <= b.maxPrice; }).length }))
       .filter(b => b.n > 0);
     const heroBadge = w.heroBadge || ('Gratis ongkir belanja ' + U.rp(st.delivery.freeOngkirMin));
+    /* Menu Hari Ini (v0.10.0) — resep unggulan bergilir harian */
+    const rec = (App.recipes && App.recipes.list().length) ? App.recipes.ofTheDay() : null;
+    const recHtml = rec ? (() => {
+      const y = App.recipes.ytId(rec.videoUrl);
+      const its = App.recipes.itemsOf(rec);
+      const price = App.recipes.priceOf(rec);
+      const nAvail = App.recipes.availOf(rec);
+      return `
+      <section class="section">
+        <div class="sec-head"><h2>🍳 Menu Hari Ini</h2><a class="link-all" href="#/resep">Semua resep →</a></div>
+        <div class="panel" style="display:flex;gap:16px;flex-wrap:wrap;padding:16px">
+          <div onclick="App.router.go('/resep/${rec.id}')" style="width:168px;min-width:140px;cursor:pointer;position:relative;border-radius:12px;overflow:hidden;background:var(--brand-softer);aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:56px">
+            ${y ? `<img src="${App.recipes.ytThumb(y)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">
+                   <span style="position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(255,0,0,.92);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;padding-left:3px">▶</span>`
+                 : U.esc(rec.emoji || '🍳')}
+          </div>
+          <div style="flex:1;min-width:230px">
+            <h3 style="font-size:17px;margin:0 0 2px">${U.esc(rec.title)} ${y ? '<span class="badge b-gray">🎬 video</span>' : ''}</h3>
+            <div class="tiny muted">⏱ ${rec.timeMinutes || '—'} menit · 🍽 ${rec.servings || '—'} porsi · ${its.length} bahan</div>
+            ${rec.description ? `<p class="small muted mt8" style="margin-top:6px">${U.esc(rec.description)}</p>` : ''}
+            <div class="small mt8" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px">
+              ${its.slice(0, 5).map(it => `<span class="chip" style="font-size:11.5px">${it.p ? it.p.emoji + ' ' + U.esc(it.p.name) : '—'}</span>`).join('')}${its.length > 5 ? '<span class="tiny muted" style="align-self:center">…</span>' : ''}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
+              <button class="btn btn-primary" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Semua Bahan${price ? ' — ' + U.rp(price) : ''}</button>
+              <a class="btn btn-outline" href="#/resep/${rec.id}">Lihat Resep →</a>
+              ${nAvail < its.length ? '<span class="tiny" style="color:var(--warn)">⚠ sebagian bahan sedang habis</span>' : ''}
+            </div>
+          </div>
+        </div>
+      </section>`;
+    })() : '';
     return `
     <div class="wrap">
       <section class="hero" aria-label="Promo utama">
@@ -3133,6 +3516,8 @@ App.views.home = (function(){
         </div>
         <div class="pill">🚚 ${U.esc(heroBadge)}</div>
       </section>
+
+      ${recHtml}
 
       <section class="section">
         <div class="sec-head"><h2>Kategori</h2><a class="link-all" href="#/katalog">Semua produk →</a></div>
@@ -3193,6 +3578,210 @@ App.views.home = (function(){
           <p class="small muted" style="max-width:70ch">${U.esc(w.about)}</p>
         </div>` : ''}
       </section>
+    </div>`;
+  }
+  return { render };
+})();
+
+
+// ===== src/js/storefront/recipes.js =====
+/* recipes.js — Menu Hari Ini & Resep Masak (v0.10.0)
+   Resep = konten pemasaran yang bahan-bahannya TERHUBUNG ke produk toko:
+   satu klik "Beli Semua Bahan" memasukkan seluruh bahan ke keranjang.
+   - Rotasi harian deterministik (1 unggulan per hari), prioritas resep yang
+     bahannya tersedia (stok cukup & produk aktif).
+   - Video resep: URL YouTube ditempel Owner — diurai otomatis untuk embed
+     (thumbnail → klik untuk memutar, hemat kuota); selain YouTube → tombol
+     tautan eksternal. Video TIDAK diupload (cukup URL). */
+App.recipes = (function(){
+  const U = App.util;
+
+  function all(){ return App.db.state.recipes || []; }
+  function list(){ return all().filter(r => r.active !== false); }
+  function byId(id){ return all().find(r => r.id === id); }
+  function prod(id){ return App.db.state.products.find(p => p.id === id); }
+
+  /* ---- YouTube ---- */
+  function ytId(url){
+    const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
+    return m ? m[1] : null;
+  }
+  const ytThumb = id => 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+  const ytEmbed = id => 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0';
+
+  /* ---- bahan & harga ---- */
+  function itemsOf(r){
+    return (r.items || []).map(it => ({ ...it, p: prod(it.productId) }));
+  }
+  function priceOf(r){
+    return itemsOf(r).reduce((t, it) => {
+      if (!it.p || it.p.active === false || App.storefront.catHidden(it.p)) return t;
+      return t + (it.p.promoPrice || it.p.price) * it.qty;
+    }, 0);
+  }
+  function availOf(r){
+    return itemsOf(r).filter(it => it.p && it.p.active && !App.storefront.catHidden(it.p) && it.p.stock >= it.qty).length;
+  }
+  function isReady(r){ const n = (r.items || []).length; return n > 0 && availOf(r) === n; }
+
+  /* ---- rotasi harian deterministik (hari-of-tahun lokal) ---- */
+  function dayIndex(){
+    const d = new Date();
+    return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  }
+  function ofTheDay(){
+    const act = list();
+    if (!act.length) return null;
+    const ready = act.filter(isReady);
+    const pool = ready.length ? ready : act;          /* semua stok habis → tetap tampil pilihan terbaik */
+    return pool[dayIndex() % pool.length];
+  }
+
+  /* ---- aksi ---- */
+  function buyAll(id){
+    const r = byId(id);
+    if (!r) return;
+    let ok = 0; const fail = [];
+    for (const it of (r.items || [])){
+      const res = App.cart.add(it.productId, it.qty);
+      if (res.ok) ok++;
+      else fail.push((prod(it.productId) || {}).name || it.productId);
+    }
+    if (ok){ App.ui.toast(`${ok} bahan masuk keranjang 🛒`); App.router.go('/keranjang'); }
+    if (fail.length) App.ui.toast('Dilewati (stok habis / tidak tersedia): ' + fail.slice(0, 3).join(', ') + (fail.length > 3 ? '…' : ''), 'warn');
+    if (ok) App.router.render();
+    else if (!fail.length) App.ui.toast('Resep ini belum memiliki bahan.', 'warn');
+  }
+  /* klik thumbnail → ganti dengan iframe YouTube (autoplay) */
+  function play(id){
+    const box = document.getElementById('rv-' + id);
+    const r = byId(id);
+    const y = r && ytId(r.videoUrl);
+    if (box && y) box.innerHTML = `<iframe src="${ytEmbed(y)}" title="Video resep ${U.esc(r.title)}" frameborder="0"
+      allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+      style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>`;
+  }
+  return { all, list, byId, itemsOf, priceOf, availOf, isReady, ofTheDay, dayIndex, buyAll, play, ytId, ytThumb, ytEmbed };
+})();
+
+App.views = App.views || {};
+
+/* ---------- halaman daftar resep #/resep ---------- */
+App.views.recipes = (function(){
+  const U = App.util;
+  let onlyVideo = false;   /* filter: hanya resep yang punya video masak */
+  function render(){
+    const s = App.db.state;
+    const todays = App.recipes.ofTheDay();
+    const items = App.recipes.list().filter(r => !onlyVideo || App.recipes.ytId(r.videoUrl));
+    const nVideo = App.recipes.list().filter(r => App.recipes.ytId(r.videoUrl)).length;
+    return `
+    <div class="wrap">
+      <h1 style="font-size:22px;margin:14px 0 4px">🍳 Resep Masak</h1>
+      <p class="muted small mb16">Menu hari ini &amp; ide masakan — bahan langsung dari toko, sekali klik belanja.</p>
+      ${nVideo ? `<div class="cat-scroll" style="margin-bottom:10px">
+        <button class="chip ${onlyVideo ? 'active' : ''}" onclick="App.views.recipes.toggleVideo()">🎬 Ada video (${nVideo})</button>
+        ${onlyVideo ? `<button class="chip" onclick="App.views.recipes.toggleVideo()">✕ Semua resep</button>` : ''}
+      </div>` : ''}
+      ${!items.length ? `<div class="empty"><div class="e-ico">🍳</div><h3>Belum ada resep</h3>
+        <p class="muted small mb8">${onlyVideo ? 'Belum ada resep dengan video — matikan filter di atas.' : 'Owner belum menambahkan resep — kembali lagi nanti ya.'}</p>
+        <a class="btn btn-primary" href="#/katalog">Lihat Produk</a></div>` : `
+      <div class="pgrid">
+        ${items.map(r => {
+          const y = App.recipes.ytId(r.videoUrl);
+          const price = App.recipes.priceOf(r);
+          const ready = App.recipes.isReady(r);
+          const isToday = todays && todays.id === r.id;
+          return `<article class="pcard" onclick="App.router.go('/resep/${r.id}')">
+            <div class="p-art cgrad-3" style="position:relative;overflow:hidden;${y ? 'padding:0;background:#000' : 'font-size:44px;display:flex;align-items:center;justify-content:center'}">
+              ${y ? `<img src="${App.recipes.ytThumb(y)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none';this.parentElement.classList.add('cgrad-3');this.parentElement.style.fontSize='44px';this.parentElement.style.display='flex';this.parentElement.style.alignItems='center';this.parentElement.style.justifyContent='center';this.parentElement.textContent='${U.esc(r.emoji || '🍳')}'">` : U.esc(r.emoji || '🍳')}
+              ${isToday ? '<span class="badge b-accent" style="position:absolute;top:8px;left:8px">⭐ Menu Hari Ini</span>' : ''}
+            </div>
+            <div class="p-body">
+              <div class="p-name">${U.esc(r.title)}</div>
+              <div class="p-unit">⏱ ${r.timeMinutes || '—'} mnt · 🍽 ${r.servings || '—'} porsi · ${(r.items || []).length} bahan</div>
+              <div class="p-price">${price ? U.rp(price) : '—'}<span class="p-unit"> / bahan</span></div>
+              <div class="p-add"><button class="btn btn-primary" onclick="App.recipes.buyAll('${r.id}');event.stopPropagation()">🛒 Beli Bahan</button>
+                <button class="btn btn-outline" onclick="App.router.go('/resep/${r.id}');event.stopPropagation()">Resep →</button></div>
+              ${!ready && price ? '<div class="tiny" style="color:var(--warn)">⚠ sebagian bahan sedang habis</div>' : ''}
+            </div>
+          </article>`;
+        }).join('')}
+      </div>`}
+    </div>`;
+  }
+  function toggleVideo(){ onlyVideo = !onlyVideo; App.router.render(); }
+  return { render, toggleVideo };
+})();
+
+/* ---------- halaman detail resep #/resep/:id ---------- */
+App.views.recipeDetail = (function(){
+  const U = App.util;
+  function render(r){
+    const rec = App.recipes.byId(r.segs[1]);
+    if (!rec || rec.active === false) return App.views.notFound.render();
+    const s = App.db.state;
+    const todays = App.recipes.ofTheDay();
+    const y = App.recipes.ytId(rec.videoUrl);
+    const its = App.recipes.itemsOf(rec);
+    const price = App.recipes.priceOf(rec);
+    const nAvail = App.recipes.availOf(rec);
+    const dead = its.length - nAvail;
+    return `
+    <div class="wrap" style="max-width:920px">
+      <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span><a href="#/resep">Resep</a><span class="sep">›</span><span>${U.esc(rec.title)}</span></div>
+      <div class="cart-layout">
+        <div>
+          ${y ? `
+          <div id="rv-${rec.id}" style="position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;cursor:pointer" onclick="App.recipes.play('${rec.id}')" role="button" aria-label="Putar video resep">
+            <img src="${App.recipes.ytThumb(y)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.82">
+            <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+              <span style="width:64px;height:64px;border-radius:50%;background:rgba(255,0,0,.92);display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;padding-left:6px">▶</span>
+            </span>
+            <span class="tiny" style="position:absolute;bottom:8px;left:10px;color:#fff;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:6px">🎬 Video masak — klik untuk memutar</span>
+          </div>` : `<div class="panel center" style="padding:34px"><div style="font-size:56px">${U.esc(rec.emoji || '🍳')}</div></div>`}
+          <div class="panel mt16" style="padding:20px">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+              <div>
+                <h1 style="font-size:22px;margin:0 0 4px">${U.esc(rec.emoji || '🍳')} ${U.esc(rec.title)}
+                  ${todays && todays.id === rec.id ? '<span class="badge b-accent">⭐ Menu Hari Ini</span>' : ''}</h1>
+                <div class="small muted">⏱ ${rec.timeMinutes || '—'} menit · 🍽 ${rec.servings || '—'} porsi${y ? ' · 🎬 video' : ''}</div>
+              </div>
+            </div>
+            ${rec.description ? `<p class="small muted mt8" style="margin-top:10px">${U.esc(rec.description)}</p>` : ''}
+            ${(rec.steps || []).length ? `
+            <h3 style="font-size:15px;margin:16px 0 10px">👨‍🍳 Cara Masak</h3>
+            <ol class="small" style="padding-left:20px;line-height:1.9">
+              ${rec.steps.map(st => `<li>${U.esc(st)}</li>`).join('')}
+            </ol>` : ''}
+            ${(!y && rec.videoUrl) ? `<a class="btn btn-outline btn-sm mt8" href="${U.esc(rec.videoUrl)}" target="_blank" rel="noopener">🎬 Tonton Video (tautan eksternal)</a>` : ''}
+          </div>
+        </div>
+        <div>
+          <div class="panel" style="padding:18px">
+            <h3 style="font-size:15px;margin-bottom:12px">🧺 Bahan dari Toko (${its.length})</h3>
+            ${its.map(it => {
+              const p = it.p;
+              const okBahan = p && p.active && !App.storefront.catHidden(p) && p.stock >= it.qty;
+              const up = p ? (p.promoPrice || p.price) : 0;
+              return `<div class="sum-row" style="${okBahan ? '' : 'opacity:.55'}">
+                <span>${p ? `${p.emoji} ${U.esc(p.name)}` : '❓ produk tidak ditemukan'} <b>×${it.qty}</b> <span class="tiny muted">${p ? U.esc(p.unit) : ''}</span>
+                  ${okBahan ? '' : ' <span class="badge b-red">habis</span>'}</span>
+                <span style="display:flex;gap:8px;align-items:center">${p ? `<b>${U.rp(up * it.qty)}</b>
+                  <button class="btn btn-outline btn-sm" ${okBahan ? '' : 'disabled style="opacity:.4"'} onclick="App.storefront.quickAdd('${p.id}')">+</button>` : '—'}</span>
+              </div>`;
+            }).join('')}
+            <div class="sum-row tot" style="margin-top:10px"><span>Perkiraan total bahan</span><b>${price ? U.rp(price) : '—'}</b></div>
+            ${price && rec.servings ? `<div class="tiny muted" style="margin-top:4px">≈ <b>${U.rp(Math.round(price / rec.servings))}</b> per porsi (${rec.servings} porsi)</div>` : ''}
+            ${dead ? `<div class="tiny" style="color:var(--warn);margin-top:6px">⚠ ${dead} bahan sedang habis — akan dilewati saat belanja</div>` : ''}
+            <button class="btn btn-primary btn-block mt16" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Semua Bahan</button>
+            <p class="tiny muted mt8 center">Bahan masuk keranjang — lanjutkan checkout seperti biasa.</p>
+          </div>
+          <div class="panel mt16" style="padding:16px">
+            <div class="small muted center">Menu ini bergilir setiap hari dari kumpulan resep ${U.esc(s.settings.storeName)}.<br>Semua bahan segar dikirim bersama pesananmu 🥬</div>
+          </div>
+        </div>
+      </div>
     </div>`;
   }
   return { render };
@@ -4210,6 +4799,7 @@ App.admin.layout = (function(){
       ['/admin/inventori', 'store', 'Inventori'],
       ['/admin/pelanggan', 'user', 'Pelanggan'],
       ['/admin/promosi', 'coupon', 'Promosi'],
+      ['/admin/resep', 'flame', 'Menu & Resep'],
       ['/admin/vendor', 'store', 'Manajemen Vendor'],
       ['/admin/langganan', 'coupon', 'Langganan Belanja'],
       ['/admin/settlement', 'money', 'Settlement & Komisi'],
@@ -4492,7 +5082,8 @@ App.views.adminOrders = (function(){
         <span class="badge b-gray">${o.deliveryMethod === 'pickup' ? '🏬 Pickup' : '🛵 ' + U.esc(o.deliverySlot || '')}</span>
       </div>
       <div class="frow small" style="margin-bottom:12px">
-        <div><b>Pelanggan:</b> ${U.esc(o.customerName)}<br>${U.esc(o.phone)}<br>${U.esc(o.address)}</div>
+        <div><b>Pelanggan:</b> ${U.esc(o.customerName)}<br>${U.esc(o.phone)}<br>${U.esc(o.address)}
+          <div style="margin-top:6px"><a class="btn btn-outline btn-sm" href="${U.waLink(App.wa.canon(o.phone), 'Halo ' + o.customerName + ', pesanan ' + o.orderNo + ' dari ' + App.db.state.settings.storeName + ' — status: ' + App.cfg.statusView(o.deliveryMethod, o.status).label + '. Terima kasih! 🙏')}" target="_blank" rel="noopener">${U.waIcon()} WA Pelanggan</a></div></div>
         <div><b>Dibuat:</b> ${U.dt(o.createdAt)}<br>${o.note ? '📝 ' + U.esc(o.note) : ''}</div>
       </div>
       ${o.paymentStatus === 'menunggu_verifikasi' ? `
@@ -5764,6 +6355,212 @@ App.views.adminPromotions = (function(){
 App.adminPromotions = App.views.adminPromotions;
 
 
+// ===== src/js/admin/recipes.js =====
+/* admin/recipes.js — Menu Hari Ini & Resep Masak (v0.10.0)
+   Owner mengelola resep: judul, emoji, deskripsi, video (URL YouTube — cukup
+   tempel), porsi, waktu, langkah, dan BAHAN yang terhubung ke produk toko
+   (productId + qty). Resep aktif otomatis ikut rotasi "Menu Hari Ini" di
+   beranda (deterministik per hari, prioritas bahan tersedia). */
+App.views.adminResep = (function(){
+  const U = App.util;
+  let ing = [];          /* bahan pada form aktif: [{productId, qty}] */
+
+  function content(){
+    const s = App.db.state;
+    const recs = s.recipes || [];
+    const todays = App.recipes.ofTheDay();
+    return `
+    <h1 style="font-size:20px;margin-bottom:6px">Menu &amp; Resep 🍳</h1>
+    <p class="small muted" style="margin-bottom:14px">Resep masakan dengan bahan dari toko — tampil di beranda sebagai <b>Menu Hari Ini</b> (bergilir otomatis setiap hari) &amp; halaman <a href="#/resep"><b>Resep Masak</b></a>. Video cukup tempel URL YouTube (tampilan otomatis), bahan terhubung stok &amp; harga produk.</p>
+    <div class="tbl-tools">
+      <span class="small muted">${recs.filter(r => r.active !== false).length} resep aktif dari ${recs.length} · unggulan hari ini: <b>${todays ? U.esc(todays.title) : '—'}</b></span>
+      <span class="spacer"></span>
+      <button class="btn btn-primary" onclick="App.adminResep.form()">+ Tambah Resep</button>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Resep</th><th>Video</th><th>Bahan</th><th>Perkiraan bahan</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+      ${recs.map(r => {
+        const y = App.recipes.ytId(r.videoUrl);
+        const its = App.recipes.itemsOf(r);
+        const price = App.recipes.priceOf(r);
+        const ready = App.recipes.isReady(r);
+        return `<tr ${r.active === false ? 'style="opacity:.55"' : ''}>
+          <td><b>${U.esc(r.emoji || '🍳')} ${U.esc(r.title)}</b><br><span class="tiny muted">⏱ ${r.timeMinutes || '—'} mnt · 🍽 ${r.servings || '—'} porsi${todays && todays.id === r.id && r.active !== false ? ' · <b style="color:var(--accent)">⭐ Menu Hari Ini</b>' : ''}</span></td>
+          <td>${y ? `<a href="${U.esc(r.videoUrl)}" target="_blank" rel="noopener"><img src="${App.recipes.ytThumb(y)}" alt="video" style="width:64px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" onerror="this.replaceWith(document.createTextNode('🎬'))"></a>`
+                   : r.videoUrl ? '<span class="badge b-gray">🔗 eksternal</span>' : '<span class="tiny muted">—</span>'}</td>
+          <td class="small">${its.length} item${ready ? '' : '<br><span class="tiny" style="color:var(--warn)">⚠ ada bahan habis</span>'}</td>
+          <td class="num">${price ? U.rp(price) : '—'}</td>
+          <td>${r.active === false ? '<span class="badge b-gray">Nonaktif</span>' : '<span class="badge b-green">Aktif</span>'}</td>
+          <td><div style="display:flex;gap:5px">
+            <button class="btn btn-ghost btn-sm" title="Edit" onclick="App.adminResep.form('${r.id}')">${U.icon('edit')}</button>
+            <button class="btn btn-ghost btn-sm" title="${r.active === false ? 'Aktifkan' : 'Nonaktifkan'}" onclick="App.adminResep.toggle('${r.id}')">${r.active === false ? '▶' : '⏸'}</button>
+            <button class="btn btn-ghost btn-sm" title="Hapus" onclick="App.adminResep.del('${r.id}')">${U.icon('trash')}</button>
+          </div></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" class="center muted" style="padding:24px">Belum ada resep — tambahkan resep pertama Anda.</td></tr>'}
+      </tbody></table></div>
+    <p class="tiny muted mt8">Rotasi Menu Hari Ini bergilir deterministik setiap hari (berganti tiap pagi) dan otomatis memprioritaskan resep yang semua bahannya tersedia.</p>`;
+  }
+
+  /* ---------- form tambah/edit (modal) ---------- */
+  function form(id){
+    const r = id ? App.recipes.byId(id) : null;
+    ing = r ? (r.items || []).map(it => ({ ...it })) : [];
+    const prods = App.db.state.products;
+    App.ui.open(r ? 'Edit Resep — ' + U.esc(r.title) : 'Resep Baru', `
+      <div class="frow">
+        <div class="field" style="flex:0 0 110px"><label>Emoji</label>
+          <div class="emoji-pick-row">
+            <input class="input" id="rc-emoji" value="${U.esc(r ? r.emoji || '🍳' : '🍳')}" style="text-align:center;font-size:19px" maxlength="8">
+            <button type="button" class="btn btn-outline" onclick="App.ui.emojiPicker('rc-emoji')">😊</button>
+          </div></div>
+        <div class="field"><label>Judul resep <span class="req">*</span></label>
+          <input class="input" id="rc-title" value="${U.esc(r ? r.title : '')}" placeholder="mis. Tumis Kangkung Terasi"></div>
+      </div>
+      <div class="field"><label>URL Video YouTube (opsional — tempel saja tautannya)</label>
+        <input class="input" id="rc-video" value="${U.esc(r ? r.videoUrl || '' : '')}" placeholder="https://www.youtube.com/watch?v=… atau https://youtu.be/… / shorts" oninput="App.adminResep.videoPreview()">
+        <div class="hint" id="rc-video-hint">Video TIDAK di-upload — cukup tempel URL dari YouTube (watch / youtu.be / shorts). Akan tampil otomatis di halaman resep.</div>
+        <div id="rc-video-prev" class="mt8" style="margin-top:8px"></div>
+      </div>
+      <div class="field"><label>Deskripsi singkat</label>
+        <input class="input" id="rc-desc" value="${U.esc(r ? r.description || '' : '')}" placeholder="1 kalimat menggugah selera" maxlength="140"></div>
+      <div class="frow">
+        <div class="field"><label>Porsi</label><input class="input" type="number" id="rc-serv" min="1" value="${r ? r.servings || 2 : 2}"></div>
+        <div class="field"><label>Waktu masak (menit)</label><input class="input" type="number" id="rc-time" min="1" value="${r ? r.timeMinutes || 15 : 15}"></div>
+      </div>
+      <div class="field"><label>Langkah masak (satu langkah per baris)</label>
+        <textarea class="input" id="rc-steps" rows="5" placeholder="Rebus air sampai mendidih.&#10;Masukkan bumbu...">${U.esc(r ? (r.steps || []).join('\n') : '')}</textarea></div>
+      <div class="field"><label>Bahan dari toko <span class="req">*</span> — terhubung stok &amp; harga produk</label>
+        <div class="coupon-row">
+          <select class="input" id="rc-ing-prod" style="flex:2">
+            ${prods.map(p => `<option value="${p.id}">${U.esc(p.emoji)} ${U.esc(p.name)} — ${U.rp(p.promoPrice || p.price)}/${U.esc(p.unit)}${p.active ? '' : ' (nonaktif)'}</option>`).join('')}
+          </select>
+          <input class="input" type="number" id="rc-ing-qty" min="1" value="1" style="width:76px" title="Jumlah">
+          <button class="btn btn-outline" type="button" onclick="App.adminResep.addIng()">+ Bahan</button>
+        </div>
+        <div id="rc-ing-rows" class="mt8" style="margin-top:8px"></div>
+      </div>`,
+      `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
+       <button class="btn btn-primary" onclick="App.adminResep.save('${id || ''}')">💾 Simpan Resep</button>`, true);
+    renderIngs();
+    videoPreview();
+  }
+
+  function videoPreview(){
+    const url = (document.getElementById('rc-video').value || '').trim();
+    const y = App.recipes.ytId(url);
+    const hint = document.getElementById('rc-video-hint');
+    const prev = document.getElementById('rc-video-prev');
+    if (!url){ hint.textContent = 'Video TIDAK di-upload — cukup tempel URL dari YouTube (watch / youtu.be / shorts). Akan tampil otomatis di halaman resep.'; prev.innerHTML = ''; return; }
+    if (y){
+      hint.innerHTML = '✅ Tautan YouTube dikenali — tampilan video otomatis di halaman resep.';
+      prev.innerHTML = `<img src="${App.recipes.ytThumb(y)}" alt="" style="width:150px;border-radius:8px;border:1px solid var(--line)" onerror="this.style.display='none'">`;
+    } else {
+      hint.innerHTML = '🔗 Bukan YouTube — disimpan sebagai tombol "Tonton Video (tautan eksternal)" di halaman resep.';
+      prev.innerHTML = '';
+    }
+  }
+
+  function addIng(){
+    const pid = document.getElementById('rc-ing-prod').value;
+    const qty = Math.max(1, parseInt(document.getElementById('rc-ing-qty').value, 10) || 1);
+    const cur = ing.find(x => x.productId === pid);
+    if (cur) cur.qty += qty; else ing.push({ productId: pid, qty });
+    renderIngs();
+  }
+  function ingQty(pid, d){
+    const cur = ing.find(x => x.productId === pid);
+    if (!cur) return;
+    cur.qty = Math.max(1, cur.qty + d);
+    renderIngs();
+  }
+  function ingDel(pid){ ing = ing.filter(x => x.productId !== pid); renderIngs(); }
+  function renderIngs(){
+    const el = document.getElementById('rc-ing-rows');
+    if (!el) return;
+    el.innerHTML = ing.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Bahan</th><th class="num">Qty</th><th class="num">Perkiraan</th><th></th></tr></thead><tbody>
+      ${ing.map(it => {
+        const p = App.db.state.products.find(x => x.id === it.productId);
+        if (!p) return '';
+        return `<tr><td>${p.emoji} ${U.esc(p.name)} <span class="tiny muted">${U.esc(p.unit)}</span></td>
+          <td class="num"><div class="qty-step" style="display:inline-flex">
+            <button onclick="App.adminResep.ingQty('${p.id}',-1)">−</button><span class="qv">${it.qty}</span><button onclick="App.adminResep.ingQty('${p.id}',1)">+</button></div></td>
+          <td class="num">${U.rp((p.promoPrice || p.price) * it.qty)}</td>
+          <td><button class="btn btn-ghost btn-sm" onclick="App.adminResep.ingDel('${p.id}')">${U.icon('trash')}</button></td></tr>`;
+      }).join('')}</tbody></table></div>` : '<div class="tiny muted">Belum ada bahan — pilih produk lalu tekan "+ Bahan".</div>';
+  }
+
+  function save(id){
+    const s = App.db.state;
+    const title = document.getElementById('rc-title').value.trim();
+    if (title.length < 3) return App.ui.toast('Judul resep minimal 3 karakter.', 'err');
+    if (!ing.length) return App.ui.toast('Tambahkan minimal 1 bahan dari toko.', 'err');
+    for (const it of ing){
+      if (!s.products.some(p => p.id === it.productId)) return App.ui.toast('Ada bahan yang produknya tidak ditemukan.', 'err');
+    }
+    const steps = document.getElementById('rc-steps').value.split('\n').map(x => x.trim()).filter(Boolean);
+    const rec = {
+      id: id || U.uid(),
+      emoji: document.getElementById('rc-emoji').value.trim() || '🍳',
+      title,
+      description: document.getElementById('rc-desc').value.trim(),
+      videoUrl: document.getElementById('rc-video').value.trim() || null,
+      servings: Math.max(1, parseInt(document.getElementById('rc-serv').value, 10) || 2),
+      timeMinutes: Math.max(1, parseInt(document.getElementById('rc-time').value, 10) || 15),
+      steps,
+      items: ing.map(it => ({ productId: it.productId, qty: Math.max(1, it.qty) })),
+      active: true,
+      createdAt: new Date().toISOString()
+    };
+    if (id){
+      const i = s.recipes.findIndex(x => x.id === id);
+      const old = s.recipes[i];
+      rec.active = old.active !== false;
+      rec.createdAt = old.createdAt;
+      s.recipes[i] = rec;
+      App.auth.audit('recipe_update', `Resep diperbarui: ${rec.title} (${rec.items.length} bahan)`);
+    } else {
+      s.recipes.push(rec);
+      App.auth.audit('recipe_create', `Resep baru: ${rec.title} (${rec.items.length} bahan)`);
+    }
+    App.db.save();
+    App.ui.close();
+    App.ui.toast('Resep tersimpan 🍳');
+    App.router.render();
+  }
+
+  function toggle(id){
+    const r = App.recipes.byId(id);
+    if (!r) return;
+    r.active = r.active === false ? true : false;
+    App.auth.audit(r.active ? 'recipe_activate' : 'recipe_deactivate', `Resep ${r.active ? 'diaktifkan' : 'dinonaktifkan'}: ${r.title}`);
+    App.db.save();
+    App.ui.toast(r.active ? 'Resep aktif — ikut rotasi Menu Hari Ini.' : 'Resep nonaktif — tidak tampil di toko.', 'warn');
+    App.router.render();
+  }
+  async function del(id){
+    const r = App.recipes.byId(id);
+    if (!r) return;
+    const ok = await App.ui.confirm({ title: 'Hapus resep?', danger: true,
+      message: `Resep <b>${U.esc(r.title)}</b> akan dihapus permanen dari daftar.`, okLabel: 'Ya, hapus' });
+    if (!ok) return;
+    App.db.state.recipes = App.db.state.recipes.filter(x => x.id !== id);
+    App.auth.audit('recipe_delete', `Resep dihapus: ${r.title}`);
+    App.db.save();
+    App.ui.toast('Resep dihapus.', 'warn');
+    App.router.render();
+  }
+
+  return {
+    render(){ return App.admin.layout.shell(content(), 'Menu & Resep'); },
+    after(){},
+    form, save, toggle, del, addIng, ingQty, ingDel, videoPreview
+  };
+})();
+App.adminResep = App.views.adminResep;
+
+
 // ===== src/js/admin/reports.js =====
 /* admin/reports.js — laporan penjualan per periode + produk terlaris + ekspor */
 App.views.adminReports = (function(){
@@ -6058,6 +6855,27 @@ App.views.adminSettings = (function(){
       </div>
     </div>
     <div class="panel mt16">
+      <h3 style="font-size:15px;margin-bottom:6px">📨 Notifikasi WhatsApp Otomatis (v0.10.0)</h3>
+      <p class="tiny muted mt8">Setiap <b>pesanan baru otomatis dikirim ke WhatsApp Anda</b> via Fonnte (fonnte.com — daftar gratis, salin token dari dashboard). Dikirim dari perangkat pelanggan saat checkout; bila gagal (offline/diblokir), otomatis dikirim ulang dari perangkat admin saat pesanan dimerge. Berlaku juga di mode lokal tanpa cloud.</p>
+      ${(() => { const wn = s.waNotify || {}; return `
+      <div class="frow mt16">
+        <div class="field"><label>Nomor WhatsApp tujuan (Owner/Admin)</label>
+          <input class="input" id="wan-phone" value="${U.esc(wn.targetPhone || s.whatsapp || '')}" placeholder="08xxxxxxxxxx atau 62xxxxxxxxxx"></div>
+        <div class="field"><label>Token Fonnte <span class="tiny muted">(dashboard Fonnte → Devices)</span></label>
+          <input class="input" type="password" id="wan-token" value="${U.esc(wn.token || '')}" placeholder="tempel token perangkat Fonnte"></div>
+      </div>
+      <div class="flag-row">
+        <div class="fi"><div class="fn">Aktifkan notifikasi WA</div>
+          <div class="fd">Pesanan baru → WhatsApp tujuan di atas, otomatis.${wn.sentCount ? ` (terkirim: ${wn.sentCount}${wn.lastAt ? ' · terakhir ' + U.dt(wn.lastAt) : ''}${wn.lastErr ? ' · <span style="color:var(--danger)">terakhir gagal: ' + U.esc(wn.lastErr) + '</span>' : ''})` : ''}</div></div>
+        <label class="switch"><input type="checkbox" id="wan-enable" ${wn.enabled ? 'checked' : ''}><span class="track"></span></label>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn btn-primary" onclick="App.adminSettings.saveWaN()">💾 Simpan Notifikasi WA</button>
+        <button class="btn btn-outline" onclick="App.adminSettings.testWaN()">📲 Kirim Pesan Uji</button>
+      </div>
+      <div class="tiny muted mt8" style="margin-top:10px">⚠️ Token tersimpan bersama data toko — pihak yang bisa membaca data toko dapat membaca token. Gunakan <b>token khusus notifikasi</b> (bisa dicabut kapan saja dari dashboard Fonnte) &amp; pantau pemakaian. Notifikasi dalam aplikasi (ikon 🔔) tetap jalan tanpa Fonnte.</div>`; })()}
+    </div>
+    <div class="panel mt16">
       <h3 style="font-size:15px;margin-bottom:10px">Backup &amp; Restore (mode demo)</h3>
       <p class="small muted mb8">Ekspor seluruh data aplikasi ke file JSON, atau pulangkan dari cadangan.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -6150,6 +6968,14 @@ App.views.adminSettings = (function(){
         <div class="kpi"><span class="k-label">Terakhir ditarik</span><span class="k-value" style="font-size:14px">${c.lastPull ? U.dt(c.lastPull) : '—'}</span></div>
         <div class="kpi"><span class="k-label">Ukuran data toko</span><span class="k-value" style="font-size:14px">${(stateSize / 1024).toFixed(0)} KB / 4 MB</span></div>
       </div>`}
+    <div class="panel mt16">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+        <h3 style="font-size:15px">🛡️ Riwayat &amp; Backup Cloud <span class="badge ${App.sync.rtState().connected ? 'b-green' : 'b-gray'}" title="Realtime Supabase">${App.sync.rtState().connected ? '⚡ REALTIME AKTIF' : '⏱ BERKALA (20 dtk)'}</span></h3>
+        <button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncBackups()">${U.icon('refresh')} Muat Riwayat</button>
+      </div>
+      <p class="tiny muted mt8">Setiap penyimpanan cloud otomatis membuat <b>backup</b> (maks. 30 versi terakhir) — pembaruan antar perangkat <b>${App.sync.rtState().connected ? 'instan (realtime)' : 'otomatis tiap 20 detik'}</b>. Bila terjadi salah hapus/simpan, kembalikan data toko ke versi sebelumnya dari sini.</p>
+      <div id="sync-backup-list" class="tiny muted">Tekan “Muat Riwayat” untuk melihat daftar backup di cloud.</div>
+    </div>
     </div>
     <div class="panel mt16">
       <h3 style="font-size:15px;margin-bottom:8px">📲 Pasang di Perangkat Lain</h3>
@@ -6414,6 +7240,52 @@ App.views.adminSettings = (function(){
       else if (r.msg) App.ui.toast(r.msg, 'err');
     });
   }
+  /* v0.11.0: riwayat backup cloud + pemulihan */
+  function syncBackups(){
+    App.ui.toast('Memuat riwayat backup…', 'ok');
+    App.sync.listBackups().then(r => {
+      const el = document.getElementById('sync-backup-list');
+      if (!r.ok){ if (el) el.innerHTML = `<span class="tiny" style="color:var(--danger)">⚠ ${U.esc(r.msg || 'Gagal memuat.')}</span>`; return App.ui.toast(r.msg, 'err'); }
+      if (!el) return;
+      el.innerHTML = r.rows.length ? `
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Versi</th><th>Perangkat</th><th>Waktu</th><th>Aksi</th></tr></thead>
+        <tbody>${r.rows.map(b => `<tr>
+          <td><b>#${b.version}</b></td>
+          <td class="small">${U.esc(b.device || '—')}</td>
+          <td class="small">${U.dt(b.at)}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="App.adminSettings.syncRestoreUI(${b.version})">↩ Pulihkan</button></td>
+        </tr>`).join('')}</tbody></table></div>
+        <p class="tiny muted mt8">Pemulihan menulis versi BARU dari backup terpilih — riwayat lain tetap tersimpan.</p>`
+        : '<span class="tiny muted">Belum ada backup — akan terbentuk otomatis setiap data tersimpan ke cloud.</span>';
+    });
+  }
+  async function syncRestoreUI(version){
+    const ok = await App.ui.confirm({ title: 'Pulihkan data toko?', danger: true,
+      message: `Data toko di cloud akan diganti dengan isi <b>backup versi #${version}</b> (tersimpan sebagai versi baru). Semua perangkat otomatis menerima data hasil pemulihan. Lanjutkan?`, okLabel: 'Ya, pulihkan' });
+    if (!ok) return;
+    App.ui.toast('Memulihkan dari backup…', 'ok');
+    const r = await App.sync.restoreBackup(version);
+    if (r.ok) App.ui.toast('Data toko dipulihkan dari backup versi #' + version + ' ✅', 'ok');
+    else App.ui.toast(r.msg, 'err');
+    syncBackups();
+  }
+  /* v0.10.0: simpan konfigurasi notifikasi WhatsApp otomatis */
+  function saveWaN(){
+    const wn = App.wa.cfg();
+    const phone = document.getElementById('wan-phone').value.trim();
+    const token = document.getElementById('wan-token').value.trim();
+    if (!/^(\+?62|0)8[0-9\s\-]{7,14}$/.test(phone.replace(/\s/g, ''))) return App.ui.toast('Nomor WhatsApp tujuan tidak valid.', 'err');
+    wn.targetPhone = phone;
+    wn.token = token;
+    wn.enabled = document.getElementById('wan-enable').checked;
+    wn.provider = 'fonnte';
+    if (wn.enabled && !token) return App.ui.toast('Token Fonnte wajib diisi untuk mengaktifkan.', 'err');
+    App.auth.audit('wa_notify', 'Notifikasi WA otomatis ' + (wn.enabled ? 'diaktifkan' : 'dimatikan'));
+    App.db.save();
+    App.ui.toast(wn.enabled ? 'Notifikasi WA aktif — pesanan baru akan dikirim ke WhatsApp Anda 📲' : 'Notifikasi WA dimatikan.', wn.enabled ? 'ok' : 'warn');
+    App.router.render();
+  }
+  function testWaN(){ App.wa.test(); }
 
   return {
     render(){ return App.admin.layout.shell(content(), 'Pengaturan'); },
@@ -6481,7 +7353,7 @@ App.views.adminSettings = (function(){
     saveBranding, applyPreset, saveTheme, clearLogo, saveBiz, backup, resetData,
     bankForm, bankSave, bankDelete, slotAdd, slotDelete, clearQrisImage,
     syncEnable, syncOff, doSyncOff, syncSaveDevice, syncCopyCode, syncShowPair,
-    syncCopyLink, syncCopyCodeB, syncPush, syncPull, queuePull
+    syncCopyLink, syncCopyCodeB, syncPush, syncPull, queuePull, saveWaN, testWaN, syncBackups, syncRestoreUI
   };
 })();
 App.adminSettings = App.views.adminSettings;
@@ -6502,7 +7374,9 @@ App.views.adminAudit = (function(){
         payment_verify: '💳', payment_confirm_customer: '💬', pos_sale: '🧾', product_quickedit: '⚡',
         bank_create: '🏦', bank_update: '🏦', bank_delete: '🏦', slot_add: '🕒', slot_delete: '🕒', qris_image_upload: '📱', qris_image_clear: '📱',
         supabase_test: '🔌', supabase_save: '🔌', supabase_import: '📥',
-        sync_enable: '☁️', sync_disable: '☁️', sync_pairing: '📲', queue_merge: '📥' };
+        sync_enable: '☁️', sync_disable: '☁️', sync_pairing: '📲', queue_merge: '📥',
+        recipe_create: '🍳', recipe_update: '🍳', recipe_activate: '▶', recipe_deactivate: '⏸', recipe_delete: '🗑️',
+        wa_notify: '📲' };
       return App.admin.layout.shell(`
         <h1 style="font-size:20px;margin-bottom:14px">Log Aktivitas (Audit Trail)</h1>
         <div class="tbl-wrap"><table class="tbl">
@@ -8351,6 +9225,44 @@ function U2s(n){ return App.util.rp(n); }
   }
   /* v0.9.7: antrean per-perangkat untuk pengguna data lama */
   if (!App.db.state.pendingSync){ App.db.state.pendingSync = { orders: [], accounts: [] }; App.db.save(); }
+  /* v0.10.0: data lama (pra-v0.10.0) tanpa resep → beri seed resep sekali saja
+     (resep yang sengaja dihapus Owner tidak diisi ulang — hanya saat belum ada propertinya) */
+  if (!Array.isArray(App.db.state.recipes)){ App.db.state.recipes = structuredClone(App.cfg.DEFAULT_RECIPES); App.db.save(); }
+  /* v0.10.1: resep bawaan diperbarui ke bahan ECERAN murah (Serba Rp2.000)
+     + produk eceran + paket "Paket Rp2.000". Berjalan sekali per perangkat:
+     - videoUrl & status aktif resep milik Owner DIPERTAHANKAN
+     - resep bawaan yang sudah dihapus Owner tidak dihidupkan kembali
+     - resep tambahan buatan Owner tidak disentuh */
+  if (!App.db.state._recipeV2){
+    const s = App.db.state;
+    let changed = false;
+    for (const ep of (App.cfg.DEFAULT_ECARAN_PRODUCTS || [])){
+      if (!s.products.some(p => p.id === ep.id)){
+        s.products.push({ ...structuredClone(ep), vendor: ep.vendor || s.settings.storeName, createdAt: new Date().toISOString() });
+        changed = true;
+      }
+    }
+    if (Array.isArray(s.recipes)){
+      for (const def of (App.cfg.DEFAULT_RECIPES || [])){
+        const i = s.recipes.findIndex(x => x.id === def.id);
+        if (i === -1) continue;                       /* dihapus Owner → biarkan */
+        const old = s.recipes[i];
+        s.recipes[i] = Object.assign(structuredClone(def), {
+          videoUrl: old.videoUrl || def.videoUrl,     /* video milik Owner diutamakan */
+          active: old.active !== false,
+          createdAt: old.createdAt || new Date().toISOString()
+        });
+        changed = true;
+      }
+    }
+    if (Array.isArray(s.settings.priceBundles) && !s.settings.priceBundles.some(b => b.minPrice === 2000 && b.maxPrice === 2000)){
+      s.settings.priceBundles.unshift({ id: 'pb0', label: 'Paket Rp2.000', emoji: '🪙', mode: 'auto', productIds: [], minPrice: 2000, maxPrice: 2000, active: true });
+      changed = true;
+    }
+    s._recipeV2 = 1;
+    App.db.save();
+    if (changed) console.info('[migrasi] bahan resep diperbarui ke eceran Serba Rp2.000');
+  }
   /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
      pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed
      pertama diberi minPrice = maxPrice, sisanya mode "hingga";

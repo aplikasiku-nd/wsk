@@ -17,6 +17,38 @@ App.views.home = (function(){
         : prods.filter(p => { const pr = p.promoPrice || p.price; return pr >= (b.minPrice || 0) && pr <= b.maxPrice; }).length }))
       .filter(b => b.n > 0);
     const heroBadge = w.heroBadge || ('Gratis ongkir belanja ' + U.rp(st.delivery.freeOngkirMin));
+    /* Menu Hari Ini (v0.10.0) — resep unggulan bergilir harian */
+    const rec = (App.recipes && App.recipes.list().length) ? App.recipes.ofTheDay() : null;
+    const recHtml = rec ? (() => {
+      const y = App.recipes.ytId(rec.videoUrl);
+      const its = App.recipes.itemsOf(rec);
+      const price = App.recipes.priceOf(rec);
+      const nAvail = App.recipes.availOf(rec);
+      return `
+      <section class="section">
+        <div class="sec-head"><h2>🍳 Menu Hari Ini</h2><a class="link-all" href="#/resep">Semua resep →</a></div>
+        <div class="panel" style="display:flex;gap:16px;flex-wrap:wrap;padding:16px">
+          <div onclick="App.router.go('/resep/${rec.id}')" style="width:168px;min-width:140px;cursor:pointer;position:relative;border-radius:12px;overflow:hidden;background:var(--brand-softer);aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:56px">
+            ${y ? `<img src="${App.recipes.ytThumb(y)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">
+                   <span style="position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(255,0,0,.92);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;padding-left:3px">▶</span>`
+                 : U.esc(rec.emoji || '🍳')}
+          </div>
+          <div style="flex:1;min-width:230px">
+            <h3 style="font-size:17px;margin:0 0 2px">${U.esc(rec.title)} ${y ? '<span class="badge b-gray">🎬 video</span>' : ''}</h3>
+            <div class="tiny muted">⏱ ${rec.timeMinutes || '—'} menit · 🍽 ${rec.servings || '—'} porsi · ${its.length} bahan</div>
+            ${rec.description ? `<p class="small muted mt8" style="margin-top:6px">${U.esc(rec.description)}</p>` : ''}
+            <div class="small mt8" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px">
+              ${its.slice(0, 5).map(it => `<span class="chip" style="font-size:11.5px">${it.p ? it.p.emoji + ' ' + U.esc(it.p.name) : '—'}</span>`).join('')}${its.length > 5 ? '<span class="tiny muted" style="align-self:center">…</span>' : ''}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
+              <button class="btn btn-primary" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Semua Bahan${price ? ' — ' + U.rp(price) : ''}</button>
+              <a class="btn btn-outline" href="#/resep/${rec.id}">Lihat Resep →</a>
+              ${nAvail < its.length ? '<span class="tiny" style="color:var(--warn)">⚠ sebagian bahan sedang habis</span>' : ''}
+            </div>
+          </div>
+        </div>
+      </section>`;
+    })() : '';
     return `
     <div class="wrap">
       <section class="hero" aria-label="Promo utama">
@@ -29,6 +61,8 @@ App.views.home = (function(){
         </div>
         <div class="pill">🚚 ${U.esc(heroBadge)}</div>
       </section>
+
+      ${recHtml}
 
       <section class="section">
         <div class="sec-head"><h2>Kategori</h2><a class="link-all" href="#/katalog">Semua produk →</a></div>

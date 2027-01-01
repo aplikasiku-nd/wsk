@@ -1,7 +1,7 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.9.8-alpha.1',
+  VERSION: 'v0.11.0-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -28,9 +28,9 @@ App.cfg = {
      Jika ketiganya kosong → aplikasi berjalan seperti v0.9.6
      (data lokal per-browser, pairing manual). */
   CLOUD: {
-    url: 'https://elnfanovowptcnclbosm.supabase.co',        // 'https://namaprojek-anda.supabase.co'
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVsbmZhbm92b3dwdGNuY2xib3NtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MzYzMDksImV4cCI6MjExNDIxMjMwOX0.fpBO-CWIIySrF_QpS-TBnA3397G9E2ShSzmJP1Dr5Mk',    // 'sb_publishable_…' atau 'eyJhbGciOi…'
-    code: 'WSK-2NGKZ-SFV3A-PDPJ7'        // 'WSK-XXXXX-XXXXX-XXXXX'
+    url: '',        // 'https://namaprojek-anda.supabase.co'
+    anonKey: '',    // 'sb_publishable_…' atau 'eyJhbGciOi…'
+    code: ''        // 'WSK-XXXXX-XXXXX-XXXXX'
   },
 
   /* Identitas PENGEMBANG — permanen, tidak berubah saat rebrand merek (§3) */
@@ -65,6 +65,133 @@ App.cfg = {
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
   ],
 
+  /* Menu Hari Ini & Resep Masak (v0.10.0, bahan eceran v0.10.1) — resep =
+     konten pemasaran yang BAHAN-BAHANNYA terhubung ke produk toko (productId
+     + qty). Pelanggan menonton video (URL YouTube — tinggal tempel, tidak
+     upload file) lalu satu klik "Beli Semua Bahan" memasukkan seluruh bahan
+     ke keranjang.
+     - v0.10.1: bahan resep memakai produk ECERAN (bumbu/minyak/gula Serba
+       Rp2.000) agar total belanja masakan realistis ala warung — mis.
+       Tumis Kangkung Pedas ±Rp10.000, bukan ratusan ribu karena tidak perlu
+       beli cabai & bawang per kg.
+     - Rotasi harian DETERMINISTIK: 1 resep unggulan per hari (bergilir dari
+       daftar resep aktif, prioritas yang bahannya tersedia/stok cukup).
+     - Owner mengelola (tambah/edit/hapus/aktif) di Admin → Menu & Resep.
+     - videoUrl: URL YouTube apa pun (watch / youtu.be / shorts / embed) —
+       ID-nya diurai otomatis untuk embed; selain YouTube tetap bisa disimpan
+       (tampil sebagai tombol tautan eksternal). */
+  DEFAULT_RECIPES: [
+    { id: 'r1', emoji: '🥬', title: 'Sayur Bayam Bening', servings: 4, timeMinutes: 20,
+      videoUrl: 'https://www.youtube.com/watch?v=B1fSVcCkzWg',
+      description: 'Kuah bening segar khas rumahan — total bahan cuma ±Rp13 ribu.',
+      steps: ['Rebus air dengan bumbu rebus eceran (bawang + jahe) dan garam sampai mendidih.', 'Masukkan tomat potong, masak 2 menit.', 'Tambahkan bayam, masak 1–2 menit saja agar tetap hijau.', 'Koreksi rasa, matikan api, sajikan hangat.'],
+      items: [{ productId: 'p1', qty: 2 }, { productId: 'p72', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r2', emoji: '🌿', title: 'Tumis Kangkung Pedas', servings: 3, timeMinutes: 15,
+      videoUrl: 'https://www.youtube.com/watch?v=HvdjV-tNNJ8',
+      description: 'Kangkung renyah pedas gurih — pakai bumbu eceran Serba Rp2.000, total bahan cuma ±Rp10 ribu!',
+      steps: ['Panaskan minyak eceran, tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan sisa cabai dari bumbu eceran sesuai selera pedas.', 'Masukkan kangkung, aduk cepat api besar.', 'Bumbui garam + sedikit gula, aduk 1 menit, angkat.'],
+      items: [{ productId: 'p2', qty: 2 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r3', emoji: '🍲', title: 'Sop Ayam Sayuran', servings: 4, timeMinutes: 45,
+      videoUrl: 'https://www.youtube.com/watch?v=UzwoP0v2tnU',
+      description: 'Sop bening ayam dengan sayuran segar — hangat dan bergizi.',
+      steps: ['Rebus ayam potong dengan air secukupnya, buang kotoran yang mengapung.', 'Tambahkan bumbu rebus eceran, garam, merica — kecilkan api, masak 20 menit.', 'Masukkan wortel dan kubis, masak 10 menit.', 'Tambahkan sawi dan daun bawang, masak 5 menit, koreksi rasa.'],
+      items: [{ productId: 'p37', qty: 1 }, { productId: 'p4', qty: 1 }, { productId: 'p3', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r4', emoji: '🥔', title: 'Perkedel Kentang', servings: 4, timeMinutes: 40,
+      videoUrl: 'https://www.youtube.com/watch?v=hEEMYwcNSow',
+      description: 'Perkedel gurih renyah di luar, lembut di dalam — lauk Universal.',
+      steps: ['Kukus / rebus kentang sampai lunak, haluskan selagi hangat.', 'Campur bumbu tumis eceran ke kentang halus.', 'Tambahkan telur, garam, merica, tepung eceran — aduk rata, bentuk bulat pipih.', 'Goreng dalam minyak eceran sampai keemasan, tiriskan.'],
+      items: [{ productId: 'p5', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p73', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r5', emoji: '🥦', title: 'Capcay Kuah', servings: 3, timeMinutes: 25,
+      videoUrl: 'https://www.youtube.com/watch?v=XeagIcUepgI',
+      description: 'Aneka sayur dalam kuah kental gurih — sekaligus banyak sayur.',
+      steps: ['Tumis bumbu tumis eceran sampai wangi.', 'Masukkan brokoli, aduk 2 menit.', 'Tuang air, bumbui garam + sedikit gula, masak sampai mendidih.', 'Masukkan sawi dan tauge, larutkan sedikit tepung — masak 2 menit.'],
+      items: [{ productId: 'p3', qty: 1 }, { productId: 'p11', qty: 1 }, { productId: 'p19', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r6', emoji: '🐟', title: 'Nila Bakar Sambal', servings: 2, timeMinutes: 35,
+      videoUrl: 'https://www.youtube.com/watch?v=Q0ydnZ17sbc',
+      description: 'Ikan nila bakar bumbu sambal — pedas menggugah selera.',
+      steps: ['Bersihkan ikan, lumuri air jeruk + garam, diamkan 10 menit.', 'Haluskan bumbu tumis eceran + bumbu rebus eceran, tumis sebentar.', 'Olesi ikan dengan setengah sambal, bakar/panggang sambil diolesi sisa sambal sampai matang.'],
+      items: [{ productId: 'p39', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r7', emoji: '🍤', title: 'Udang Saus Tomat', servings: 3, timeMinutes: 20,
+      videoUrl: 'https://www.youtube.com/watch?v=Pe2gjY-Ls4U',
+      description: 'Udang manis-asam segar dengan saus tomat rumahan (seafood premium).',
+      steps: ['Tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan tomat eceran yang dipotong, masak sampai lembek.', 'Tambahkan gula eceran, garam, sedikit air — masak sampai mengental.', 'Masukkan udang, masak 3–4 menit sampai berubah warna, angkat.'],
+      items: [{ productId: 'p40', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+    { id: 'r8', emoji: '🥚', title: 'Telur Dadar Sayur', servings: 2, timeMinutes: 10,
+      videoUrl: 'https://www.youtube.com/watch?v=e18MTfGry-8',
+      description: 'Dadar lembut isi bayam — sarapan kilat, total bahan ±Rp13 ribu.',
+      steps: ['Kocok telur eceran dengan garam dan sedikit kaldu.', 'Masukkan bayam cincang.', 'Tuang ke wajan datar berminyak eceran panas sedang.', 'Bolak-balik sekali, masak sampai matang, sajikan.'],
+      items: [{ productId: 'p69', qty: 1 }, { productId: 'p1', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r9', emoji: '🍚', title: 'Nasi Goreng Kampung', servings: 2, timeMinutes: 15,
+      videoUrl: 'https://www.youtube.com/watch?v=oyF-9otkSy0',
+      description: 'Nasi goreng wangi dengan telur mata sapi — klasik yang tak pernah salah.',
+      steps: ['Tumis bumbu tumis eceran dan daun bawang sampai wangi.', 'Masukkan nasi dari beras eceran (masak dulu), aduk cepat api besar.', 'Sisihkan, buat telur mata sapi di tepi wajan.', 'Campur semuanya, sajikan.'],
+      items: [{ productId: 'p70', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+    { id: 'r10', emoji: '🥗', title: 'Gado-Gado', servings: 3, timeMinutes: 30,
+      videoUrl: 'https://www.youtube.com/watch?v=ctY8Mzuejuw',
+      description: 'Salad Indonesia dengan bumbu kacang santan yang gurih.',
+      steps: ['Rebus tauge dan kubis sebentar — jangan terlalu matang.', 'Buat bumbu: haluskan kacang + gula eceran + air panas + santan kara, didihkan sebentar.', 'Tata sayuran dan timun segar, siram bumbu kacang.', 'Tambahkan pelengkap (kerupuk/kentang rebus), sajikan.'],
+      items: [{ productId: 'p19', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p14', qty: 1 }, { productId: 'p34', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+    { id: 'r11', emoji: '🥜', title: 'Sayur Asem', servings: 4, timeMinutes: 30,
+      videoUrl: 'https://www.youtube.com/watch?v=vDEiQ2iEggw',
+      description: 'Segarnya asam jawa dengan labu siam dan sayuran — khas Sunda.',
+      steps: ['Didihkan air dengan asam jawa + gula eceran + garam.', 'Masukkan bumbu rebus eceran dan labu siam — masak 10 menit.', 'Tambahkan tomat eceran, masak 5 menit.', 'Koreksi rasa asam-manisnya, sajikan hangat.'],
+      items: [{ productId: 'p17', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p36', qty: 1 }, { productId: 'p71', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+    { id: 'r12', emoji: '🍓', title: 'Smoothie Stroberi', servings: 2, timeMinutes: 5,
+      videoUrl: 'https://www.youtube.com/watch?v=Cg3CfAKTT5g',
+      description: 'Minuman segar manis-asam — camilan sehat anak-anak.',
+      steps: ['Cuci stroberi, buang kelopaknya.', 'Blender stroberi + gula eceran + susu kedelai sampai halus.', 'Tuang ke gelas, sajikan dingin.'],
+      items: [{ productId: 'p28', qty: 1 }, { productId: 'p45', qty: 1 }, { productId: 'p71', qty: 1 }], active: true }
+  ],
+
+  /* Produk ECERAN "Serba Rp2.000" (v0.10.1) — bumbu & kebutuhan sekali masak
+     dalam kemasan kecil ala warung: porsi realistis untuk 1 kali masak,
+     sehingga total bahan resep jadi murah meriah (tidak perlu beli cabai /
+     bawang / minyak per kg). Dipakai oleh DEFAULT_RECIPES; tersedia juga
+     sebagai produk biasa + paket "Paket Rp2.000" (priceBundles pb0).
+     vendor & createdAt diisi otomatis saat seed/migrasi. */
+  DEFAULT_ECARAN_PRODUCTS: [
+    { id: 'p66', sku: 'WSK-ECR-066', barcode: '8991000066', name: 'Bumbu Tumis Ecer (1× Masak)', categoryId: 'c3',
+      unit: 'bungkus', price: 2000, promoPrice: null, costPrice: 1200, stock: 60, minStock: 12, step: 1, weightGram: 100,
+      description: 'Cabai rawit + bawang merah + bawang putih secukupnya untuk 1 kali tumis — praktis, pedasnya bisa diatur, tidak boros.',
+      emoji: '🌶️', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: true, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p67', sku: 'WSK-ECR-067', barcode: '8991000067', name: 'Bumbu Rebus Ecer (1× Masak)', categoryId: 'c3',
+      unit: 'bungkus', price: 2000, promoPrice: null, costPrice: 1200, stock: 60, minStock: 12, step: 1, weightGram: 100,
+      description: 'Bawang merah + jahe + lengkuas secukupnya untuk sayur bening / sop 1 kali masak.',
+      emoji: '🧅', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p68', sku: 'WSK-ECR-068', barcode: '8991000068', name: 'Minyak Goreng Ecer 100ml', categoryId: 'c6',
+      unit: 'botol', price: 2000, promoPrice: null, costPrice: 1400, stock: 80, minStock: 15, step: 1, weightGram: 100,
+      description: 'Minyak goreng eceran 100 ml — pas untuk sekali menggoreng / menumis.',
+      emoji: '🫙', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: true, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p69', sku: 'WSK-ECR-069', barcode: '8991000069', name: 'Telur Ayam 2 Butir', categoryId: 'c5',
+      unit: 'pack', price: 6000, promoPrice: null, costPrice: 5200, stock: 40, minStock: 8, step: 1, weightGram: 120,
+      description: 'Telur ayam negeri segar 2 butir — pas untuk dadar / nasi goreng.',
+      emoji: '🥚', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p70', sku: 'WSK-ECR-070', barcode: '8991000070', name: 'Beras Ecer 250g', categoryId: 'c6',
+      unit: 'pack', price: 4000, promoPrice: null, costPrice: 3300, stock: 50, minStock: 10, step: 1, weightGram: 250,
+      description: 'Beras premium eceran 250 g — jadi ±1 porsi nasi besar.',
+      emoji: '🍚', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p71', sku: 'WSK-ECR-071', barcode: '8991000071', name: 'Gula Pasir Ecer 100g', categoryId: 'c6',
+      unit: 'pack', price: 2000, promoPrice: null, costPrice: 1400, stock: 60, minStock: 12, step: 1, weightGram: 100,
+      description: 'Gula pasir eceran 100 g — pas untuk sekali masak / minuman.',
+      emoji: '🧂', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p72', sku: 'WSK-ECR-072', barcode: '8991000072', name: 'Tomat Ecer 3 Buah', categoryId: 'c1',
+      unit: 'bungkus', price: 4000, promoPrice: null, costPrice: 3000, stock: 40, minStock: 8, step: 1, weightGram: 300,
+      description: 'Tomat merah matang pilihan 3 buah — untuk sayur bening & sambal.',
+      emoji: '🍅', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 },
+    { id: 'p73', sku: 'WSK-ECR-073', barcode: '8991000073', name: 'Tepung Terigu Ecer 100g', categoryId: 'c6',
+      unit: 'pack', price: 2000, promoPrice: null, costPrice: 1400, stock: 50, minStock: 10, step: 1, weightGram: 100,
+      description: 'Tepung terigu eceran 100 g — pas untuk balutan / perkedel.',
+      emoji: '🌾', vendor: null, vendorId: null, grade: 'A', harvestDate: null, expiryDate: null,
+      active: true, isFlash: false, isNew: true, isBest: false, flashEndsAt: null, createdAt: null, sold: 0 }
+  ],
+
   /* Paket Serba Harga (v0.9.0) — "menu paketan" toko: klik → tampil produk
      sesuai MODE isi paket:
      - mode 'auto' (rentang harga, minPrice..maxPrice):
@@ -80,6 +207,7 @@ App.cfg = {
        0 = gratis). Item keranjang menyimpan customPrice per baris.
      Owner dapat menambah/mengubah/menghapus di menu Promosi. */
   DEFAULT_PRICE_BUNDLES: [
+    { id: 'pb0', label: 'Paket Rp2.000',  emoji: '🪙', mode: 'auto', productIds: [], minPrice: 2000,  maxPrice: 2000,  active: true },
     { id: 'pb1', label: 'Paket Rp5.000',  emoji: '🎁', mode: 'auto', productIds: [], minPrice: 5000,  maxPrice: 5000,  active: true },
     { id: 'pb2', label: 'Paket Rp10.000', emoji: '🛍️', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 10000, active: true },
     { id: 'pb3', label: 'Paket Rp25.000', emoji: '💰', mode: 'auto', productIds: [], minPrice: 0,     maxPrice: 25000, active: true },
@@ -216,6 +344,7 @@ App.cfg = {
     '/admin/inventori':  ['owner','admin','gudang'],
     '/admin/pelanggan':  ['owner','admin'],
     '/admin/promosi':    ['owner','admin'],
+    '/admin/resep':      ['owner','admin'],
     '/admin/laporan':    ['owner','admin'],
     '/admin/vendor':     ['owner','admin'],
     '/admin/langganan':  ['owner','admin'],

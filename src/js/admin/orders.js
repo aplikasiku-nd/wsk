@@ -68,7 +68,8 @@ App.views.adminOrders = (function(){
         <span class="badge b-gray">${o.deliveryMethod === 'pickup' ? '🏬 Pickup' : '🛵 ' + U.esc(o.deliverySlot || '')}</span>
       </div>
       <div class="frow small" style="margin-bottom:12px">
-        <div><b>Pelanggan:</b> ${U.esc(o.customerName)}<br>${U.esc(o.phone)}<br>${U.esc(o.address)}</div>
+        <div><b>Pelanggan:</b> ${U.esc(o.customerName)}<br>${U.esc(o.phone)}<br>${U.esc(o.address)}
+          <div style="margin-top:6px"><a class="btn btn-outline btn-sm" href="${U.waLink(App.wa.canon(o.phone), 'Halo ' + o.customerName + ', pesanan ' + o.orderNo + ' dari ' + App.db.state.settings.storeName + ' — status: ' + App.cfg.statusView(o.deliveryMethod, o.status).label + '. Terima kasih! 🙏')}" target="_blank" rel="noopener">${U.waIcon()} WA Pelanggan</a></div></div>
         <div><b>Dibuat:</b> ${U.dt(o.createdAt)}<br>${o.note ? '📝 ' + U.esc(o.note) : ''}</div>
       </div>
       ${o.paymentStatus === 'menunggu_verifikasi' ? `

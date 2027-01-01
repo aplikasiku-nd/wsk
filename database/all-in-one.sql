@@ -562,6 +562,107 @@ end $$;
 revoke all on function public.and_mkt_queue_done(text, jsonb) from public;
 grant execute on function public.and_mkt_queue_done(text, jsonb) to anon, authenticated;
 
+-- ---------- backup snapshot otomatis (v0.11.0) ----------
+create table if not exists and_mkt.snapshot_backups (
+  id bigserial primary key,
+  sync_code text not null,
+  version bigint not null,
+  device_label text,
+  data jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table and_mkt.snapshot_backups enable row level security;
+create index if not exists idx_snapshot_backups_code on and_mkt.snapshot_backups (sync_code, created_at desc);
+
+-- ---------- event realtime (v0.11.0) ----------
+create table if not exists and_mkt.sync_events (
+  id bigserial primary key,
+  sync_code text not null,
+  kind text not null,             -- 'snapshot' | 'queue'
+  version bigint,
+  at timestamptz not null default now()
+);
+alter table and_mkt.sync_events enable row level security;
+create index if not exists idx_sync_events_code on and_mkt.sync_events (sync_code, id desc);
+do $$
+begin
+  begin
+    drop policy if exists "sync events read" on and_mkt.sync_events;
+    create policy "sync events read" on and_mkt.sync_events
+      for select to anon, authenticated using (true);
+  exception when others then null;
+  end;
+end $$;
+do $$
+begin
+  begin
+    if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+      create publication supabase_realtime;
+    end if;
+  exception when others then null;
+  end;
+  begin
+    if not exists (select 1 from pg_publication_tables
+                    where pubname = 'supabase_realtime' and schemaname = 'and_mkt' and tablename = 'sync_events') then
+      alter publication supabase_realtime add table and_mkt.sync_events;
+    end if;
+  exception when others then null;
+  end;
+end $$;
+grant usage on schema and_mkt to anon, authenticated;
+grant select on and_mkt.sync_events to anon, authenticated;
+
+create or replace function public.and_mkt_sync_backups(p_code text)
+returns jsonb
+language sql stable security definer set search_path = and_mkt as $$
+  select case
+    when p_code is null or length(btrim(p_code)) < 16 then '[]'::jsonb
+    else coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'version', b.version, 'device', coalesce(b.device_label, ''), 'at', b.created_at)
+        order by b.created_at desc)
+      from (
+        select version, device_label, created_at from and_mkt.snapshot_backups
+        where sync_code = btrim(p_code)
+        order by created_at desc limit 30
+      ) b
+    ), '[]'::jsonb)
+  end
+$$;
+revoke all on function public.and_mkt_sync_backups(text) from public;
+grant execute on function public.and_mkt_sync_backups(text) to anon, authenticated;
+
+create or replace function public.and_mkt_sync_restore(p_code text, p_version bigint)
+returns boolean
+language plpgsql security definer set search_path = and_mkt as $$
+declare
+  v_code text := btrim(coalesce(p_code, ''));
+  b and_mkt.snapshot_backups%rowtype;
+  v_version bigint;
+begin
+  if p_code is null or length(v_code) < 16 then
+    raise exception 'kode sinkronisasi tidak valid';
+  end if;
+  select * into b from and_mkt.snapshot_backups
+   where sync_code = v_code and version = p_version
+   order by created_at desc limit 1;
+  if b.id is null then
+    raise exception 'backup versi % tidak ditemukan', p_version;
+  end if;
+  insert into and_mkt.app_snapshots (sync_code, data, device_label, version, updated_at)
+  values (v_code, b.data, 'restore', 1, now())
+  on conflict (sync_code) do update
+    set data = excluded.data,
+        device_label = 'restore',
+        version = and_mkt.app_snapshots.version + 1,
+        updated_at = now();
+  select version into v_version from and_mkt.app_snapshots where sync_code = v_code;
+  insert into and_mkt.sync_events (sync_code, kind, version) values (v_code, 'snapshot', v_version);
+  return true;
+end $$;
+revoke all on function public.and_mkt_sync_restore(text, bigint) from public;
+grant execute on function public.and_mkt_sync_restore(text, bigint) to anon, authenticated;
+
 -- ============================================================
 -- BAGIAN 2/3 — RLS POLICIES
 -- ============================================================

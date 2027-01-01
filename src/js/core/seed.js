@@ -127,6 +127,7 @@ App.seed = (function(){
       ],
       settlements: [],
       packages: structuredClone(App.cfg.DEFAULT_PACKAGES),
+      recipes: structuredClone(App.cfg.DEFAULT_RECIPES),   /* Menu Hari Ini (v0.10.0) */
       subscriptions: []   /* langganan pelanggan aktif */
     };
     const skuPref = ['SAY','BUH','BMB','DAG','TLR','SBC','MKN','RMH'];
@@ -144,6 +145,10 @@ App.seed = (function(){
         flashEndsAt: fl.f ? U.daysAhead(1) : null, createdAt: U.daysAgo(fl.n ? 1 : 12), sold: 0
       };
     });
+    /* produk eceran "Serba Rp2.000" (v0.10.1) — bahan resek murah meriah */
+    state.products = state.products.concat(structuredClone(CFG.DEFAULT_ECARAN_PRODUCTS).map(ep => ({
+      ...ep, vendor: ep.vendor || state.settings.storeName, createdAt: ep.createdAt || now.toISOString()
+    })));
 
     /* --- users (password: lihat cfg.DEMO_ACCOUNTS) --- */
     const mkUser = async (id, name, email, role) => ({ id, name, email, phone: '0812' + String(8000000 + Math.abs(id.length * 7717)).slice(0, 7),

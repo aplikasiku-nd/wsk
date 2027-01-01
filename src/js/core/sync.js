@@ -1,3 +1,89 @@
+/* App.wa — Notifikasi WhatsApp otomatis ke Owner (v0.10.0)
+   Provider: Fonnte (api.fonnte.com/send) — token gratis dari dashboard Fonnte.
+   Titik kirim: (1) perangkat pelanggan saat checkout sukses; (2) perangkat
+   admin saat merge antrean cloud (melengkapi bila #1 gagal — flag waNotified
+   pada pesanan mencegah dobel kirim). Berlaku juga di mode lokal (tanpa
+   cloud): pesanan baru tetap dikirim dari perangkat pembuat pesanan.
+   ⚠️ Keamanan: token tersimpan di settings (ikut snapshot) — siapa pun yang
+   bisa membaca data toko dapat membaca token. Gunakan token khusus notifikasi
+   (bisa dibuat/dicabut kapan saja di dashboard Fonnte), bukan token utama. */
+App.wa = (function(){
+  const U = App.util;
+  function cfg(){
+    const w = App.db.state.settings.waNotify;
+    return w || (App.db.state.settings.waNotify = { enabled: false, provider: 'fonnte', token: '', targetPhone: '', sentCount: 0, lastAt: null, lastErr: null });
+  }
+  /* 08…/62…/+62… → format internasional 62… (untuk tautan wa.me) */
+  function canon(phone){
+    const d = String(phone || '').replace(/[^0-9]/g, '');
+    if (!d) return '';
+    if (d.startsWith('62')) return d;
+    if (d.startsWith('0')) return '62' + d.slice(1);
+    if (d.startsWith('8')) return '62' + d;
+    return d;
+  }
+  function orderMessage(o){
+    const st = App.db.state.settings;
+    const items = (o.items || []).slice(0, 6).map(i => `${i.name} x${i.qty}`).join(', ') + ((o.items || []).length > 6 ? ', …' : '');
+    return `🍽️ *${st.storeName}* — Pesanan Baru\n` +
+      `📦 ${o.orderNo}\n` +
+      `👤 ${o.customerName} (${o.phone})\n` +
+      (o.deliveryMethod === 'pickup' ? '🏬 Ambil di toko\n' : `🛵 Diantar — ${o.deliverySlot || ''}\n📍 ${o.address || ''}\n`) +
+      `💵 ${(o.paymentMethod || 'cod').toUpperCase()} — *${U.rp(o.total)}*\n` +
+      `🛒 ${(o.items || []).length} item: ${items}\n` +
+      `🕒 ${U.dt(o.createdAt)}\n` +
+      `— via aplikasi ${st.appName}`;
+  }
+  async function sendText(target, message){
+    const c = cfg();
+    if (!c.enabled || !c.token || !target) return { ok: false, skip: true };
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try{
+      const res = await fetch('https://api.fonnte.com/send', {
+        method: 'POST',
+        headers: { 'Authorization': c.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, message }),
+        signal: ctrl.signal
+      });
+      clearTimeout(t);
+      if (!res.ok) return { ok: false, msg: 'HTTP ' + res.status };
+      const j = await res.json().catch(() => ({}));
+      if (j && j.status === false) return { ok: false, msg: (j.reason ? JSON.stringify(j.reason) : 'ditolak provider') };
+      c.sentCount = (c.sentCount || 0) + 1; c.lastAt = new Date().toISOString(); c.lastErr = null;
+      return { ok: true };
+    }catch(e){
+      clearTimeout(t);
+      return { ok: false, msg: 'gagal jaringan/CORS' };
+    }
+  }
+  async function notifyNewOrder(order){
+    const c = cfg();
+    if (!c.enabled || !c.token || !c.targetPhone) return { ok: false, skip: true };
+    if (!order || order.waNotified) return { ok: false, skip: true };
+    const r = await sendText(c.targetPhone, orderMessage(order));
+    if (r.ok){
+      order.waNotified = true;                 /* ikut snapshot → perangkat admin tahu sudah dinotifikasi */
+      try{ App.db.save(); }catch(e){ /* abaikan */ }
+    } else {
+      c.lastErr = r.msg || 'tidak diketahui';
+      console.warn('[wa] notifikasi pesanan gagal:', r.msg);
+    }
+    return r;
+  }
+  async function test(){
+    const c = cfg();
+    if (!c.token || !c.targetPhone) return App.ui.toast('Isi nomor WA tujuan & token dulu, lalu Simpan.', 'err');
+    App.ui.toast('Mengirim pesan uji…', 'ok');
+    const r = await sendText(c.targetPhone, `✅ *Pesan uji* dari aplikasi ${App.db.state.settings.appName} — notifikasi WhatsApp aktif! 🎉`);
+    if (r.ok) App.ui.toast('Pesan uji terkirim — cek WhatsApp Anda 📲', 'ok');
+    else App.ui.toast('Gagal: ' + r.msg + ' — periksa token/nomor; sebagian browser memblokir (CORS) — pesanan tetap dinotifikasi dari perangkat admin.', 'err');
+    try{ App.db.save(); }catch(e){ /* abaikan */ }
+    App.router.render();
+  }
+  return { cfg, canon, orderMessage, sendText, notifyNewOrder, test };
+})();
+
 /* sync.js — Sinkronisasi cloud multi-perangkat (v0.8.0) + Cloud Storefront (v0.9.7)
    Seluruh data toko (produk, pesanan, pelanggan, pengaturan, gambar) disimpan
    sebagai SATU snapshot JSON di Supabase per "kode toko". Owner mengaktifkan
@@ -188,7 +274,12 @@ App.sync = (function(){
     if ((p.orders || []).some(e => e.order && e.order.id === order.id)) return false;
     p.orders.push({ pushed: false, order, customer: customer || null, user: user || null });
     _applying = true; App.db.save(); _applying = false;   /* metadata — jangan picu push snapshot */
-    pushPending().catch(() => {});
+    (async () => {
+      /* kirim WA dulu — flag waNotified ikut terbawa payload antrean,
+         sehingga perangkat admin tidak mengirim dobel saat merge */
+      try{ if (App.wa) await App.wa.notifyNewOrder(order); }catch(e){ /* abaikan */ }
+      pushPending().catch(() => {});
+    })();
     return true;
   }
   function enqueueAccount({ user, customer }){
@@ -229,6 +320,17 @@ App.sync = (function(){
       if (newOrders || newAccounts){
         App.auth.audit('queue_merge', `Antrean cloud: ${newOrders} pesanan + ${newAccounts} akun pelanggan baru dimerge`);
         App.db.save();   /* memicu push snapshot otomatis (perangkat admin) */
+        /* WA otomatis untuk pesanan yang belum dinotifikasi dari perangkat
+           pelanggan (mis. offline/CORS gagal) — flag waNotified mencegah dobel */
+        const waOn = App.wa && App.db.state.settings.waNotify && App.db.state.settings.waNotify.enabled;
+        if (waOn){
+          for (const row of rows){
+            const o = row.payload && row.payload.order;
+            if (row.kind === 'order' && o && !o.waNotified){
+              try{ await App.wa.notifyNewOrder(o); }catch(e){ /* abaikan */ }
+            }
+          }
+        }
       }
       return { ok: true, newOrders, newAccounts };
     }catch(e){
@@ -276,14 +378,120 @@ App.sync = (function(){
     if (App.auth.isAdmin()){
       try{ await pullQueue({}); }catch(e){ /* abaikan */ }
     }
+    realtimeConnect();
     startTick();
   }
 
-  /* ---------- tick berkala (60 dtk): update status pesanan pelanggan
-     + tarik antrean admin — hanya saat tab terlihat & tidak sedang mengisi form ---------- */
+  /* ---------- REALTIME Supabase (v0.11.0) ----------
+     Berlangganan event pada and_mkt.sync_events (ditulis otomatis oleh
+     fungsi save/queue_push/restore di database). Perangkat lain langsung
+     menarik data terbaru / antrean baru — tanpa menunggu polling.
+     - supabase-js dimuat dari CDN hanya saat dibutuhkan; bila gagal
+       (offline/CDN diblokir), aplikasi tetap aman: fallback ke tick berkala.
+     - tick tetap jalan sebagai jaring pengaman (jarang saat realtime aktif). */
+  const rt = { client: null, channel: null, ok: false, tried: false };
+  const SBJS_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
+  function loadSupabaseJs(){
+    return new Promise((resolve, reject) => {
+      if (window.supabase && window.supabase.createClient) return resolve(window.supabase);
+      const s = document.createElement('script');
+      s.src = SBJS_URL; s.async = true;
+      s.onload = () => (window.supabase && window.supabase.createClient) ? resolve(window.supabase) : reject(new Error('supabase-js tidak termuat'));
+      s.onerror = () => reject(new Error('gagal memuat supabase-js (CDN)'));
+      document.head.appendChild(s);
+    });
+  }
+  async function realtimeConnect(force){
+    if (!linked()) return;
+    if (rt.tried && !force) return;
+    rt.tried = true; rt.ok = false;
+    if (force && rt.channel && rt.client){
+      try{ await rt.client.removeChannel(rt.channel); }catch(e){ /* abaikan */ }
+      rt.channel = null;
+    }
+    if (rt.channel) return;   /* sudah berlangganan */
+    try{
+      const SB = await loadSupabaseJs();
+      rt.client = SB.createClient(sb().url, sb().anonKey, { realtime: { params: { eventsPerSecond: 5 } } });
+      let pullT = null, queueT = null;
+      rt.channel = rt.client.channel('and-mkt-sync-' + cfg().code)
+        .on('postgres_changes',
+          { event: 'INSERT', schema: 'and_mkt', table: 'sync_events', filter: 'sync_code=eq.' + cfg().code },
+          (payload) => {
+            const row = payload.new || {};
+            if (row.kind === 'queue'){
+              if (App.auth.isAdmin()){
+                clearTimeout(queueT);
+                queueT = setTimeout(() => { pullQueue({}).catch(() => {}); }, 700);
+              }
+            } else if ((row.version || 0) > (cfg().cloudVersion || 0)){
+              clearTimeout(pullT);
+              pullT = setTimeout(async () => {
+                const r = await pull({});
+                if (r.ok){ App.brands.apply(); App.router.render(); }
+              }, 500);
+            }
+          })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') rt.ok = true;
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') rt.ok = false;
+        });
+    }catch(e){
+      rt.ok = false;   /* fallback: tick berkala tetap jalan */
+    }
+  }
+  function rtState(){ return { connected: rt.ok, subscribed: !!rt.channel }; }
+
+  /* ---------- BACKUP CLOUD (v0.11.0) ----------
+     Setiap penyimpanan otomatis membuat backup di server (maks 30 terakhir).
+     Owner dapat melihat riwayat & memulihkan versi dari Pengaturan →
+     Sinkronisasi. Restore menulis versi BARU (bukan menimpa), sehingga
+     riwayat tetap utuh. */
+  async function listBackups(){
+    if (!linked()) return { ok: false, msg: 'Sinkronisasi belum aktif.' };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_sync_backups'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: cfg().code })
+      });
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan ulang database/cloud-storefront.sql terbaru (v0.11) di Supabase SQL Editor.' : '') };
+      const rows = await res.json();
+      return { ok: true, rows: Array.isArray(rows) ? rows : [] };
+    }catch(e){
+      return { ok: false, msg: 'Gagal menghubungi cloud — periksa koneksi internet.' };
+    }
+  }
+  async function restoreBackup(version){
+    if (!linked()) return { ok: false, msg: 'Sinkronisasi belum aktif.' };
+    try{
+      const res = await fetch(rpcUrl('and_mkt_sync_restore'), {
+        method: 'POST', headers: rpcHeaders(),
+        body: JSON.stringify({ p_code: cfg().code, p_version: version })
+      });
+      if (!res.ok) return { ok: false, msg: 'Cloud menolak (HTTP ' + res.status + ').' + (res.status === 404 ? ' Jalankan ulang database/cloud-storefront.sql terbaru (v0.11).' : '') };
+      const r = await pull({});
+      if (r.ok){
+        /* audit SETELAH pull — pull mengganti seluruh state, entri yang
+           ditulis sebelumnya akan tertimpa */
+        App.auth.audit('sync_restore', 'Data toko dipulihkan dari backup cloud versi ' + version + ' (menjadi versi baru)');
+        App.brands.apply(); App.router.render();
+      }
+      return { ok: true };
+    }catch(e){
+      return { ok: false, msg: 'Gagal menghubungi cloud — periksa koneksi internet.' };
+    }
+  }
+
+  /* ---------- tick berkala (jaring pengaman): update status pesanan
+     pelanggan + tarik antrean admin. Interval 20 dtk; saat realtime aktif
+     hanya dijalankan tiap ~1 menit (realtime sudah instan).
+     Hanya saat tab terlihat & tidak sedang mengisi form ---------- */
+  let _tickCount = 0;
   function startTick(){
     if (_tickTimer) return;
     _tickTimer = setInterval(async () => {
+      _tickCount++;
+      if (rt.ok && _tickCount % 3 !== 0) return;   /* realtime aktif → jarangkan */
       if (!linked() || !navigator.onLine) return;
       if (document.visibilityState !== 'visible') return;
       const ae = document.activeElement;
@@ -298,7 +506,7 @@ App.sync = (function(){
         }
         if (App.auth.isAdmin()) await pullQueue({});
       }catch(e){ /* diam */ }
-    }, 60000);
+    }, 20000);
   }
 
   /* ---------- dipanggil dari App.db.save() — push otomatis debounce ---------- */
@@ -366,6 +574,7 @@ App.sync = (function(){
     const r = await pull({ toast: false });
     pushPending().catch(() => {});
     startTick();
+    realtimeConnect(true);
     return r.ok ? r : (r.msg === 'Belum ada data di cloud untuk kode toko ini.' ? { ok: false, empty: true, msg: r.msg } : r);
   }
   /* dipanggil dari main.js SEBELUM router.start() — fresh = browser baru/samar */
@@ -430,6 +639,7 @@ App.sync = (function(){
     App.db.save();
     const r = await push(true);
     startTick();
+    realtimeConnect(true);
     if (r.ok) App.auth.audit('sync_enable', 'Sinkronisasi multi-perangkat diaktifkan (kode ' + c.code.slice(0, 8) + '…)');
     App.router.render();
     return r.ok;
@@ -445,7 +655,8 @@ App.sync = (function(){
 
   return { push, pull, boot, onChange, enable, disable, cfg, genCode, shareLink, parsePairing, pairingPayload,
     applySnapshot, deviceGuess, canPush, linked, baked, autoConnect, linkNow, showConnectBanner,
-    enqueueOrder, enqueueAccount, pushPending, pullQueue, salvageLocal };
+    enqueueOrder, enqueueAccount, pushPending, pullQueue, salvageLocal,
+    realtimeConnect, rtState, listBackups, restoreBackup };
 })();
 
 /* ---------- view publik #/pasang — sambungkan perangkat baru ---------- */

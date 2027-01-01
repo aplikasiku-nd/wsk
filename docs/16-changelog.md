@@ -2,6 +2,37 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.11.0-alpha.1] — 2027-01-01
+
+### Added — Realtime Supabase + Backup Cloud otomatis: data tersimpan aman & tersinkron instan
+- **⚡ Realtime antar perangkat**: setiap penyimpanan cloud (produk, harga, status pesanan, dsb.) kini menulis *event* ke tabel `and_mkt.sync_events` yang didaftarkan ke *publication* `supabase_realtime` — perangkat lain (pelanggan & admin) **langsung menarik data terbaru dalam hitungan detik** tanpa menunggu polling; pesanan baru dari pelanggan juga instan masuk ke dashboard admin
+- **🛡️ Backup otomatis setiap penyimpanan**: fungsi `and_mkt_sync_save` kini juga menulis salinan data ke `and_mkt.snapshot_backups` (maks. **30 versi terakhir** per toko, otomatis dipangkas) — salah hapus/simpan bisa dipulihkan
+- **UI Riwayat & Backup di Pengaturan → Sinkronisasi**: daftar versi (nomor, perangkat, waktu) + tombol **↩ Pulihkan** per versi dengan konfirmasi; pemulihan menulis **versi baru** (riwayat lain tetap utuh) + audit trail + semua perangkat otomatis menerima hasil pemulihan; badge status **"⚡ REALTIME AKTIF" / "⏱ BERKALA (20 dtk)"** di panel
+- **Ketahanan (fallback)**: supabase-js dimuat dari CDN hanya saat cloud aktif; bila websocket gagal (offline/CDN diblokir), aplikasi otomatis memakai *tick* berkala yang kini lebih cepat (60 → **20 detik**) — saat realtime aktif tick dijarangkan sebagai jaring pengaman; perbaiki juga urutan audit restore (sebelumnya tertimpa pull)
+- **SQL lengkap & tervalidasi**: `database/cloud-storefront.sql` (satu file mandiri: snapshot + antrean + backup + event + realtime + grant) dan `all-in-one.sql` selaras — **27/27 uji fungsional PASS di PostgreSQL asli** (save/load/info/queue/backups/restore, penolakan input invalid, RLS: tabel terkunci kecuali `sync_events` yang hanya berisi metadata versi, publication realtime terdaftar) + 5/5 PASS untuk jalur `all-in-one` & database kosong
+- Pembaruan otomatis dari SQL v0.9.7/v0.10 lama: cukup tempel ulang `cloud-storefront.sql` (idempoten)
+
+## [0.10.1-alpha.1] — 2027-01-01
+
+### Fixed — Bahan resep murah meriah: produk eceran "Serba Rp2.000" + video masakan asli terisi (laporan Owner: Tumis Kangkung Pedas Rp116.900 terlalu mahal)
+- **Akar masalah**: bahan resep dihitung satuan kg (cabai rawit 1 kg Rp52.000, bawang putih 1 kg Rp42.000) — tidak realistis untuk sekali masak
+- **8 produk eceran baru** ala warung: Bumbu Tumis Ecer (1× masak) Rp2.000, Bumbu Rebus Ecer Rp2.000, Minyak Goreng Ecer 100ml Rp2.000, Telur Ayam 2 Butir, Beras Ecer 250g, Gula Pasir Ecer 100g Rp2.000, Tomat Ecer 3 Buah, Tepung Terigu Ecer 100g Rp2.000
+- **Semua resep dihitung ulang** memakai bahan eceran → total realistis: Tumis Kangkung Pedas **Rp10.000** (3 bahan), Sayur Bayam Bening Rp13.000, Telur Dadar Rp13.500, Nasi Goreng Rp19.000, Sayur Asem Rp22.000, dst.
+- **Paket "Rp2.000"** ditambahkan ke Paket Serba Harga beranda (5 produk eceran) — "murah meriah" persis saran Owner
+- **12 video masakan YouTube NYATA terisi otomatis** di semua resep bawaan (tumis kangkung terasi, sayur bening bayam, sop ayam, perkedel, capcay, nila bakar, udang saus tomat, telur dadar, nasi goreng kampung, gado-gado, sayur asem, smoothie stroberi — dari kreator masak Indonesia populer) — tinggal ganti dengan video channel sendiri lewat Admin → Menu & Resep
+- **Filter "🎬 Ada video"** di halaman Resep + **estimasi harga per porsi** di halaman detail resep (mis. "≈ Rp3.333 per porsi")
+- **Migrasi otomatis sekali jalan** untuk data v0.10.0: produk eceran ditambahkan, resep bawaan diperbarui ke bahan eceran (videoUrl & status aktif milik Owner dipertahankan, resep yang dihapus tidak dihidupkan lagi, resep buatan Owner tidak disentuh), paket Rp2.000 ditambahkan
+
+## [0.10.0-alpha.1] — 2027-01-01
+
+### Added — Menu Hari Ini & Resep Masak + Notifikasi WhatsApp otomatis (ide Owner)
+- **🍳 Menu Hari Ini di beranda**: satu resep unggulan bergilir **otomatis setiap hari** (deterministik — pemilihan stabil sepanjang hari, berganti tiap pagi) dengan kartu berisi gambar/video, meta (waktu · porsi · jumlah bahan), chip bahan, dan tombol **🛒 Beli Semua Bahan** (harga total bahan terhitung otomatis). Rotasi memprioritaskan resep yang **semua bahannya tersedia** — bahan utama SOLD OUT → otomatis pilih resep lain
+- **Halaman Resep Masak `#/resep`** (juga tautan di footer): kumpulan semua resep aktif + **halaman detail per resep**: video, langkah masak, daftar bahan terhubung produk (harga & stok real-time, badge *habis*), tombol beli per bahan + Beli Semua Bahan
+- **🎬 Video resep via URL YouTube** — Owner cukup **tempel tautan** (watch / youtu.be / shorts / embed, diurai otomatis): tampil sebagai thumbnail hemat kuota yang berubah menjadi pemutar video saat diklik; tautan non-YouTube disimpan sebagai tombol eksternal. Video TIDAK di-upload (menghemat kuota snapshot cloud 4 MB)
+- **Admin → Menu & Resep (CRUD lengkap)**: tambah/edit/hapus/aktif-nonaktif resep — judul, emoji (picker 138 pilihan), deskripsi, URL video (preview live + validasi), porsi, waktu, langkah per baris, dan **pemilih bahan dari produk toko** dengan qty per bahan; audit trail lengkap
+- **📨 Notifikasi WhatsApp otomatis ke Owner** saat pesanan baru masuk — via Fonnte (token gratis, dikonfigurasi di Pengaturan → Bisnis): dikirim dari perangkat pelanggan saat checkout, dan **otomatis dikirim ulang dari perangkat admin** saat pesanan dimerge bila pengiriman pertama gagal (offline/CORS) — flag `waNotified` pada pesanan mencegah dobel kirim; berlaku juga di mode lokal tanpa cloud. Ada tombol **Kirim Pesan Uji**, penghitung terkirim, dan tombol **WA Pelanggan** (tautan wa.me) di detail pesanan admin. Catatan keamanan: token tersimpan bersama data toko — gunakan token khusus notifikasi yang bisa dicabut dari dashboard Fonnte
+- 12 resep seed awal (sayur bening s.d. smoothie) terhubung ke produk demo; data lama otomatis diberi seed resep sekali saja (resep yang dihapus Owner tidak diisi ulang); ikut tersinkronisasi cloud multi-perangkat
+
 ## [0.9.8-alpha.1] — 2027-01-01
 
 ### Fixed — Rapihkan dashboard admin: hilangkan duplikasi nama menu yang menempel logo (laporan Owner)

@@ -54,10 +54,15 @@ Perangkat ADMIN (Owner/Admin/Kasir/Gudang — login staf)
 
 1. Buat proyek di [supabase.com](https://supabase.com) (region Singapura).
 2. **SQL Editor → New query** → tempel seluruh **`database/cloud-storefront.sql`**
-   → **Run**. File ini **mandiri** (sudah mencakup fungsi sinkronisasi snapshot
-   `and_mkt_sync_save/load/info` + antrean pesanan `and_mkt_queue_push/list/done`)
-   dan **idempoten** — aman dijalankan berulang, dan aman bila `all-in-one.sql`
-   atau `sync-upgrade.sql` sudah pernah dijalankan sebelumnya.
+   → **Run**. File ini **mandiri dan mencakup SEMUA yang dipakai aplikasi**:
+   - fungsi sinkronisasi snapshot `and_mkt_sync_save/load/info`
+   - antrean pesanan pelanggan `and_mkt_queue_push/list/done`
+   - **backup otomatis 30 versi** + `and_mkt_sync_backups/restore` (v0.11)
+   - **event realtime** `and_mkt.sync_events` + pendaftaran publication
+     `supabase_realtime` + grant — pembaruan antar perangkat instan (v0.11)
+   Semuanya **idempoten** — aman dijalankan berulang; bila Anda sudah
+   menjalankan SQL versi lama (v0.8/v0.9.7/v0.10), cukup tempel ulang file
+   terbaru ini untuk mengaktifkan realtime & backup.
    (`all-in-one.sql` tetap tersedia bila Anda ingin schema 39 tabel penuh —
    itu untuk fase migrasi database sesungguhnya, tidak wajib untuk toko online.)
 

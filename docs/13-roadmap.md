@@ -28,6 +28,8 @@ Status per 2026-12-30. Setiap fase harus menghasilkan source code, dokumentasi, 
 - ✅ **Manajemen Website (mini-CMS)**: hero, fitur, pengumuman, tentang/SEO
 - ✅ **CRUD rekening transfer & slot pengiriman** + **riwayat pelanggan**
 - ✅ **Kesiapan GitHub**: README/LICENSE/CI/CONTRIBUTING/SECURITY + git repo
+- ✅ **Menu Hari Ini & Resep Masak (v0.10.0)**: rotasi harian, video YouTube via URL, bahan terhubung produk, Beli Semua Bahan + **notifikasi WhatsApp otomatis ke Owner (Fonnte)**
+- ✅ **Realtime + Backup Cloud (v0.11.0)**: event realtime Supabase (pembaruan instan antar perangkat), backup otomatis 30 versi + pemulihan dari admin, fallback tick 20 dtk, SQL tervalidasi 27/27 di PostgreSQL asli
 - ⏳ Procurement & supplier management
 - ⏳ Warehouse multi-lokasi + transfer + opname FIFO/FEFO
 - ⏳ Fresh product module lanjutan (berat aktual, toleransi, substitusi)
@@ -39,8 +41,7 @@ Status per 2026-12-30. Setiap fase harus menghasilkan source code, dokumentasi, 
 - ✅ **Langganan belanja (§17)**: paket harian/mingguan/bulanan + jeda/lanjut/batal + pesan dari paket (v0.5.0)
 - ✅ **Loyalti tukar poin** → kupon flat (v0.5.0)
 - ✅ **Pembayaran QRIS + transfer berfungsi** (v0.6.0): kode QR QRIS mandiri (encoder terverifikasi), konfirmasi pelanggan + bukti, verifikasi admin — **alur manual lengkap aktif**
-⏳ Gateway otomatis (Midtrans/Xendit webhook): menunggu akun merchant nyata (KYC Owner)
-- ⏳ Logistics integration (map/geocoding — perlu persetujuan Owner biaya)
+- ⏳ Gateway otomatis (Midtrans/Xendit webhook): menunggu akun merchant nyata (KYC Owner)
 - ⏳ Logistics integration (map/geocoding — perlu persetujuan Owner biaya)
 
 ## Phase 5 — Business Intelligence

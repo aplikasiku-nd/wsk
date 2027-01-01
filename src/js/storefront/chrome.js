@@ -139,7 +139,7 @@ App.chrome = (function(){
       </div>
       <div>
         <h4>Jelajahi</h4>
-        <a href="#/katalog">Semua Produk</a><a href="#/pesanan">Lacak Pesanan</a><a href="#/bantuan">Bantuan</a><a href="#/mitra">🤝 Jadi Mitra</a>
+        <a href="#/katalog">Semua Produk</a><a href="#/resep">🍳 Resep Masak</a><a href="#/pesanan">Lacak Pesanan</a><a href="#/bantuan">Bantuan</a><a href="#/mitra">🤝 Jadi Mitra</a>
         <button id="install-btn" class="small hidden" style="display:block;background:none;border:none;color:var(--brand);cursor:pointer;padding:4px 0;font-weight:600" onclick="App.installNow()">📲 Instal Aplikasi</button>
       </div>
       <div>

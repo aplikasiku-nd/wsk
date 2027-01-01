@@ -11,7 +11,7 @@ Status: **DRAFT — belum dieksekusi pada production** (REQUIRES CONFIGURATION: 
 | `rls.sql` | RLS deny-by-default: katalog publik (tanpa `cost_price`), customer hanya data miliknya, admin per matrix role, vendor isolation, pola tenant isolation — **idempoten** |
 | `seed.sql` | Data sintetis (tenant, branding JSON, kupon, kategori) — hanya dev/staging, **idempoten** (tidak menduplikasi saat diulang) |
 | `sync-upgrade.sql` | Sinkronisasi snapshot multi-perangkat (v0.8.0): schema + tabel `and_mkt.app_snapshots` + RPC `and_mkt_sync_save/load/info` — mandiri & idempoten (jalan di database kosong) |
-| `cloud-storefront.sql` | **Mode Toko Online** (v0.9.7) — WAJIB agar pesanan pengunjung (termasuk mode samar) sampai ke Owner/Admin. **Mandiri**: mencakup semua di `sync-upgrade.sql` + antrean `and_mkt.incoming_queue` + RPC `and_mkt_queue_push/list/done`. Idempoten, tervalidasi di PostgreSQL nyata |
+| `cloud-storefront.sql` | **SATU FILE untuk semua kebutuhan cloud** (v0.11.0) — snapshot multi-perangkat + antrean pesanan pelanggan + **backup otomatis (30 versi) & pemulihan** + **event realtime Supabase** (publication `supabase_realtime` + grant). Mandiri & idempoten; aman dari database kosong maupun di atas SQL lama (v0.8/v0.9.7/v0.10). **Tervalidasi 27/27 uji fungsional di PostgreSQL asli** |
 
 ## Cara menjalankan (Supabase SQL Editor, proyek DEV)
 

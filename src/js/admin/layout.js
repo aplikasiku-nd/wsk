@@ -52,6 +52,7 @@ App.admin.layout = (function(){
       ['/admin/inventori', 'store', 'Inventori'],
       ['/admin/pelanggan', 'user', 'Pelanggan'],
       ['/admin/promosi', 'coupon', 'Promosi'],
+      ['/admin/resep', 'flame', 'Menu & Resep'],
       ['/admin/vendor', 'store', 'Manajemen Vendor'],
       ['/admin/langganan', 'coupon', 'Langganan Belanja'],
       ['/admin/settlement', 'money', 'Settlement & Komisi'],

@@ -17,7 +17,7 @@ App.router = (function(){
     if (a === 'admin'){
       if (!b) return { view: V.adminDashboard, path: '/admin' };
       const map = { pesanan: V.adminOrders, produk: V.adminProducts, inventori: V.adminInventory,
-        pelanggan: V.adminCustomers, promosi: V.adminPromotions, laporan: V.adminReports,
+        pelanggan: V.adminCustomers, promosi: V.adminPromotions, resep: V.adminResep, laporan: V.adminReports,
         pengaturan: V.adminSettings, audit: V.adminAudit, pengelola: V.adminUsers,
         kasir: V.adminPos, integrasi: V.adminIntegrasi, website: V.adminWebsite,
         vendor: V.adminVendor, settlement: V.adminSettlement, langganan: V.adminLangganan };
@@ -29,8 +29,9 @@ App.router = (function(){
     const map = { katalog: V.catalog, keranjang: V.cart, checkout: V.checkout, pesanan: V.orders,
       sukses: V.success, wishlist: V.wishlist, notifikasi: V.notifs, bantuan: V.help,
       masuk: V.login, daftar: V.register, akun: V.account, produk: V.product,
-      mitra: V.mitra, langganan: V.langganan, pasang: V.pasang };
+      resep: V.recipes, mitra: V.mitra, langganan: V.langganan, pasang: V.pasang };
     if (a === 'produk' && b) return { view: V.product, path: '/produk' };
+    if (a === 'resep' && b) return { view: V.recipeDetail, path: '/resep' };
     if (a === 'pesanan' && b) return { view: V.orderTrack, path: '/pesanan' };
     if (a === 'sukses' && b) return { view: V.success, path: '/sukses' };
     if (map[a]) return { view: map[a], path: '/' + a };

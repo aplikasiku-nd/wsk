@@ -16,6 +16,44 @@
   }
   /* v0.9.7: antrean per-perangkat untuk pengguna data lama */
   if (!App.db.state.pendingSync){ App.db.state.pendingSync = { orders: [], accounts: [] }; App.db.save(); }
+  /* v0.10.0: data lama (pra-v0.10.0) tanpa resep → beri seed resep sekali saja
+     (resep yang sengaja dihapus Owner tidak diisi ulang — hanya saat belum ada propertinya) */
+  if (!Array.isArray(App.db.state.recipes)){ App.db.state.recipes = structuredClone(App.cfg.DEFAULT_RECIPES); App.db.save(); }
+  /* v0.10.1: resep bawaan diperbarui ke bahan ECERAN murah (Serba Rp2.000)
+     + produk eceran + paket "Paket Rp2.000". Berjalan sekali per perangkat:
+     - videoUrl & status aktif resep milik Owner DIPERTAHANKAN
+     - resep bawaan yang sudah dihapus Owner tidak dihidupkan kembali
+     - resep tambahan buatan Owner tidak disentuh */
+  if (!App.db.state._recipeV2){
+    const s = App.db.state;
+    let changed = false;
+    for (const ep of (App.cfg.DEFAULT_ECARAN_PRODUCTS || [])){
+      if (!s.products.some(p => p.id === ep.id)){
+        s.products.push({ ...structuredClone(ep), vendor: ep.vendor || s.settings.storeName, createdAt: new Date().toISOString() });
+        changed = true;
+      }
+    }
+    if (Array.isArray(s.recipes)){
+      for (const def of (App.cfg.DEFAULT_RECIPES || [])){
+        const i = s.recipes.findIndex(x => x.id === def.id);
+        if (i === -1) continue;                       /* dihapus Owner → biarkan */
+        const old = s.recipes[i];
+        s.recipes[i] = Object.assign(structuredClone(def), {
+          videoUrl: old.videoUrl || def.videoUrl,     /* video milik Owner diutamakan */
+          active: old.active !== false,
+          createdAt: old.createdAt || new Date().toISOString()
+        });
+        changed = true;
+      }
+    }
+    if (Array.isArray(s.settings.priceBundles) && !s.settings.priceBundles.some(b => b.minPrice === 2000 && b.maxPrice === 2000)){
+      s.settings.priceBundles.unshift({ id: 'pb0', label: 'Paket Rp2.000', emoji: '🪙', mode: 'auto', productIds: [], minPrice: 2000, maxPrice: 2000, active: true });
+      changed = true;
+    }
+    s._recipeV2 = 1;
+    App.db.save();
+    if (changed) console.info('[migrasi] bahan resep diperbarui ke eceran Serba Rp2.000');
+  }
   /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
      pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed
      pertama diberi minPrice = maxPrice, sisanya mode "hingga";

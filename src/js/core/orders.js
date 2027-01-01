@@ -76,10 +76,14 @@ App.orders = (function(){
     App.cart.clear();
     App.db.save();
     /* v0.9.7 — kirim pesanan ke ANTREAN cloud agar sampai ke akun Owner/Admin
-       (toko online). Perangkat pelanggan tidak menimpa snapshot toko. */
+       (toko online). Perangkat pelanggan tidak menimpa snapshot toko.
+       v0.10.0 — mode lokal (tanpa cloud): notifikasi WA Owner dikirim langsung
+       dari perangkat ini; mode cloud: dikirim dari enqueueOrder (sebelum push
+       antrean, agar flag waNotified ikut payload). */
     try{
-      if (App.sync && App.sync.enqueueOrder)
+      const enq = App.sync && App.sync.enqueueOrder &&
         App.sync.enqueueOrder({ order, customer: s.customers.find(x => x.id === cust.id) || null, user: me });
+      if (!enq && App.wa) App.wa.notifyNewOrder(order).catch(() => {});
     }catch(e){ console.warn('[sync] enqueue order', e); }
     return { ok: true, orderNo };
   }
