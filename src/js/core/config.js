@@ -1,7 +1,7 @@
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.11.0-alpha.1',
+  VERSION: 'v0.11.1-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -28,9 +28,9 @@ App.cfg = {
      Jika ketiganya kosong → aplikasi berjalan seperti v0.9.6
      (data lokal per-browser, pairing manual). */
   CLOUD: {
-    url: '',        // 'https://namaprojek-anda.supabase.co'
-    anonKey: '',    // 'sb_publishable_…' atau 'eyJhbGciOi…'
-    code: ''        // 'WSK-XXXXX-XXXXX-XXXXX'
+    url: 'https://elnfanovowptcnclbosm.supabase.co',        // 'https://namaprojek-anda.supabase.co'
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVsbmZhbm92b3dwdGNuY2xib3NtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MzYzMDksImV4cCI6MjExNDIxMjMwOX0.fpBO-CWIIySrF_QpS-TBnA3397G9E2ShSzmJP1Dr5Mk',    // 'sb_publishable_…' atau 'eyJhbGciOi…'
+    code: 'WSK-2NGKZ-SFV3A-PDPJ7'        // 'WSK-XXXXX-XXXXX-XXXXX'
   },
 
   /* Identitas PENGEMBANG — permanen, tidak berubah saat rebrand merek (§3) */
@@ -65,15 +65,14 @@ App.cfg = {
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
   ],
 
-  /* Menu Hari Ini & Resep Masak (v0.10.0, bahan eceran v0.10.1) — resep =
-     konten pemasaran yang BAHAN-BAHANNYA terhubung ke produk toko (productId
-     + qty). Pelanggan menonton video (URL YouTube — tinggal tempel, tidak
-     upload file) lalu satu klik "Beli Semua Bahan" memasukkan seluruh bahan
-     ke keranjang.
-     - v0.10.1: bahan resep memakai produk ECERAN (bumbu/minyak/gula Serba
-       Rp2.000) agar total belanja masakan realistis ala warung — mis.
-       Tumis Kangkung Pedas ±Rp10.000, bukan ratusan ribu karena tidak perlu
-       beli cabai & bawang per kg.
+  /* Menu Hari Ini & Resep Masak (v0.10.0; eceran v0.10.1; bahan sesuai video
+     v0.11.1) — resep = konten pemasaran yang Bahan-BAHANNYA disusun PERSIS
+     mengikuti video masak: setiap bahan punya `label` (= sebutan di video,
+     mis. "terasi bakar ½ sdt") yang DAPAT dihubungkan ke produk toko
+     (productId + qty). Bahan yang belum dijual di toko ditulis lepas
+     (name + note, TANPA productId) → otomatis tampil berlabel
+     "belum tersedia" di halaman resep — pelanggan tetap bisa memasak
+     mengikuti video dan berbelanja bahan yang tersedia.
      - Rotasi harian DETERMINISTIK: 1 resep unggulan per hari (bergilir dari
        daftar resep aktif, prioritas yang bahannya tersedia/stok cukup).
      - Owner mengelola (tambah/edit/hapus/aktif) di Admin → Menu & Resep.
@@ -83,64 +82,164 @@ App.cfg = {
   DEFAULT_RECIPES: [
     { id: 'r1', emoji: '🥬', title: 'Sayur Bayam Bening', servings: 4, timeMinutes: 20,
       videoUrl: 'https://www.youtube.com/watch?v=B1fSVcCkzWg',
-      description: 'Kuah bening segar khas rumahan — total bahan cuma ±Rp13 ribu.',
-      steps: ['Rebus air dengan bumbu rebus eceran (bawang + jahe) dan garam sampai mendidih.', 'Masukkan tomat potong, masak 2 menit.', 'Tambahkan bayam, masak 1–2 menit saja agar tetap hijau.', 'Koreksi rasa, matikan api, sajikan hangat.'],
-      items: [{ productId: 'p1', qty: 2 }, { productId: 'p72', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      description: 'Kuah bening segar khas rumahan — bahan di toko cuma ±Rp28 ribu.',
+      steps: ['Didihkan air, masukkan bumbu rebus ecer (bawang merah + jahe), sereh yang digeprek, dan garam.', 'Masukkan jagung manis pipil, masak ±5 menit sampai matang.', 'Masukkan tomat potong, masak 2 menit.', 'Tambahkan bayam, masak 1–2 menit saja agar tetap hijau. Koreksi rasa, matikan api, sajikan hangat.'],
+      items: [
+        { productId: 'p1', qty: 2, label: 'Bayam hijau 2 ikat' },
+        { productId: 'p72', qty: 1, label: 'Tomat 2–3 buah' },
+        { productId: 'p15', qty: 1, label: 'Jagung manis 1 buah' },
+        { productId: 'p67', qty: 1, label: 'Bawang merah + jahe (bumbu rebus ecer)' },
+        { productId: 'p32', qty: 1, label: 'Sereh 1 batang' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Air putih 1,5 liter', note: 'bahan dapur umum — sediakan sendiri' },
+        { name: 'Kaldu jamur / penyedap secukupnya', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r2', emoji: '🌿', title: 'Tumis Kangkung Pedas', servings: 3, timeMinutes: 15,
       videoUrl: 'https://www.youtube.com/watch?v=HvdjV-tNNJ8',
-      description: 'Kangkung renyah pedas gurih — pakai bumbu eceran Serba Rp2.000, total bahan cuma ±Rp10 ribu!',
-      steps: ['Panaskan minyak eceran, tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan sisa cabai dari bumbu eceran sesuai selera pedas.', 'Masukkan kangkung, aduk cepat api besar.', 'Bumbui garam + sedikit gula, aduk 1 menit, angkat.'],
-      items: [{ productId: 'p2', qty: 2 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      description: 'Kangkung renyah pedas gurih — bahan di toko cuma ±Rp18 ribu!',
+      steps: ['Panaskan minyak goreng ecer, tumis bumbu tumis ecer (cabai + bawang) sampai wangi; masukkan terasi halus bila pakai.', 'Masukkan kangkung, aduk cepat di api besar.', 'Bumbui garam, gula pasir eceran, dan penyedap — aduk 1 menit, angkat.'],
+      items: [
+        { productId: 'p2', qty: 2, label: 'Kangkung 2 ikat' },
+        { productId: 'p66', qty: 1, label: 'Cabai rawit + bawang (bumbu tumis ecer)' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir ½ sdt' },
+        { name: 'Terasi bakar ½ sdt (opsional)', note: 'belum dijual di toko' },
+        { name: 'Penyedap rasa secukupnya', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r3', emoji: '🍲', title: 'Sop Ayam Sayuran', servings: 4, timeMinutes: 45,
       videoUrl: 'https://www.youtube.com/watch?v=UzwoP0v2tnU',
       description: 'Sop bening ayam dengan sayuran segar — hangat dan bergizi.',
-      steps: ['Rebus ayam potong dengan air secukupnya, buang kotoran yang mengapung.', 'Tambahkan bumbu rebus eceran, garam, merica — kecilkan api, masak 20 menit.', 'Masukkan wortel dan kubis, masak 10 menit.', 'Tambahkan sawi dan daun bawang, masak 5 menit, koreksi rasa.'],
-      items: [{ productId: 'p37', qty: 1 }, { productId: 'p4', qty: 1 }, { productId: 'p3', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      steps: ['Rebus ayam potong dalam air secukupnya, buang kotoran yang mengapung.', 'Tambahkan bumbu rebus ecer, garam, dan merica — kecilkan api, masak 20 menit.', 'Masukkan wortel dan kubis, masak 10 menit.', 'Tambahkan sawi dan daun bawang, masak 5 menit, koreksi rasa, sajikan hangat.'],
+      items: [
+        { productId: 'p37', qty: 1, label: 'Ayam potong segar ±1 kg' },
+        { productId: 'p4', qty: 1, label: 'Wortel 2 buah' },
+        { productId: 'p3', qty: 1, label: 'Sawi hijau 1 ikat' },
+        { productId: 'p16', qty: 1, label: 'Kubis ¼ buah' },
+        { productId: 'p18', qty: 1, label: 'Daun bawang 1 ikat' },
+        { productId: 'p67', qty: 1, label: 'Bawang merah + jahe (bumbu rebus ecer)' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Merica bubuk ½ sdt', note: 'belum dijual di toko' },
+        { name: 'Air putih 2 liter', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true },
     { id: 'r4', emoji: '🥔', title: 'Perkedel Kentang', servings: 4, timeMinutes: 40,
       videoUrl: 'https://www.youtube.com/watch?v=hEEMYwcNSow',
       description: 'Perkedel gurih renyah di luar, lembut di dalam — lauk Universal.',
-      steps: ['Kukus / rebus kentang sampai lunak, haluskan selagi hangat.', 'Campur bumbu tumis eceran ke kentang halus.', 'Tambahkan telur, garam, merica, tepung eceran — aduk rata, bentuk bulat pipih.', 'Goreng dalam minyak eceran sampai keemasan, tiriskan.'],
-      items: [{ productId: 'p5', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p73', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      steps: ['Kukus / rebus kentang sampai lunak, haluskan selagi hangat.', 'Tumis bumbu tumis ecer sebentar, campur ke kentang halus.', 'Tambahkan telur, garam, merica, dan tepung terigu eceran — aduk rata, bentuk bulat pipih.', 'Goreng dalam minyak goreng eceran sampai keemasan, tiriskan, taburi bawang goreng.'],
+      items: [
+        { productId: 'p5', qty: 1, label: 'Kentang ±500 g (toko per kg)' },
+        { productId: 'p69', qty: 1, label: 'Telur ayam 2 butir' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p73', qty: 1, label: 'Tepung terigu 2 sdm' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng untuk menggoreng' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Merica bubuk ½ sdt', note: 'belum dijual di toko' },
+        { name: 'Bawang goreng untuk taburan', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r5', emoji: '🥦', title: 'Capcay Kuah', servings: 3, timeMinutes: 25,
       videoUrl: 'https://www.youtube.com/watch?v=XeagIcUepgI',
       description: 'Aneka sayur dalam kuah kental gurih — sekaligus banyak sayur.',
-      steps: ['Tumis bumbu tumis eceran sampai wangi.', 'Masukkan brokoli, aduk 2 menit.', 'Tuang air, bumbui garam + sedikit gula, masak sampai mendidih.', 'Masukkan sawi dan tauge, larutkan sedikit tepung — masak 2 menit.'],
-      items: [{ productId: 'p3', qty: 1 }, { productId: 'p11', qty: 1 }, { productId: 'p19', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      steps: ['Panaskan minyak goreng ecer, tumis bumbu tumis ecer sampai wangi.', 'Masukkan wortel dan brokoli, aduk 2 menit.', 'Tuang air/kaldu, bumbui garam, merica, dan saus — masak sampai mendidih.', 'Masukkan sawi dan tauge, larutkan tepung maizena — masak 2 menit sampai kuah mengental.'],
+      items: [
+        { productId: 'p3', qty: 1, label: 'Sawi hijau 1 ikat' },
+        { productId: 'p11', qty: 1, label: 'Brokoli ±250 g (toko per kg)' },
+        { productId: 'p4', qty: 1, label: 'Wortel 1 buah' },
+        { productId: 'p19', qty: 1, label: 'Tauge 1 bungkus' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { name: 'Saus tiram + saus inggris 1 sdm', note: 'belum dijual di toko' },
+        { name: 'Tepung maizena 1 sdt (pengental)', note: 'belum dijual di toko' },
+        { name: 'Air / kaldu 250 ml', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true },
     { id: 'r6', emoji: '🐟', title: 'Nila Bakar Sambal', servings: 2, timeMinutes: 35,
       videoUrl: 'https://www.youtube.com/watch?v=Q0ydnZ17sbc',
       description: 'Ikan nila bakar bumbu sambal — pedas menggugah selera.',
-      steps: ['Bersihkan ikan, lumuri air jeruk + garam, diamkan 10 menit.', 'Haluskan bumbu tumis eceran + bumbu rebus eceran, tumis sebentar.', 'Olesi ikan dengan setengah sambal, bakar/panggang sambil diolesi sisa sambal sampai matang.'],
-      items: [{ productId: 'p39', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      steps: ['Bersihkan ikan, lumuri air jeruk nipis + garam, diamkan 10 menit.', 'Haluskan bumbu tumis ecer + bumbu rebus ecer, tumis sebentar sampai wangi.', 'Olesi ikan dengan setengah sambal, bakar/panggang sambil diolesi sisa sambal sampai matang.'],
+      items: [
+        { productId: 'p39', qty: 1, label: 'Ikan nila segar 2 ekor' },
+        { productId: 'p66', qty: 1, label: 'Cabai + bawang (bumbu tumis ecer)' },
+        { productId: 'p67', qty: 1, label: 'Jahe + bumbu halus (bumbu rebus ecer)' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Air jeruk nipis 1 sdm', note: 'belum dijual di toko' },
+        { name: 'Kecap manis 1 sdm (olesan)', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r7', emoji: '🍤', title: 'Udang Saus Tomat', servings: 3, timeMinutes: 20,
       videoUrl: 'https://www.youtube.com/watch?v=Pe2gjY-Ls4U',
       description: 'Udang manis-asam segar dengan saus tomat rumahan (seafood premium).',
-      steps: ['Tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan tomat eceran yang dipotong, masak sampai lembek.', 'Tambahkan gula eceran, garam, sedikit air — masak sampai mengental.', 'Masukkan udang, masak 3–4 menit sampai berubah warna, angkat.'],
-      items: [{ productId: 'p40', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+      steps: ['Tumis bumbu tumis ecer sampai wangi.', 'Masukkan tomat eceran yang dipotong, masak sampai lembek.', 'Tambahkan gula eceran, garam, saus, dan sedikit air — masak sampai mengental.', 'Masukkan udang, masak 3–4 menit sampai berubah warna, angkat.'],
+      items: [
+        { productId: 'p40', qty: 1, label: 'Udang vaname ±250 g (toko per kg)' },
+        { productId: 'p72', qty: 1, label: 'Tomat 3 buah' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdt' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { name: 'Saus tomat + saus inggris 2 sdm', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r8', emoji: '🥚', title: 'Telur Dadar Sayur', servings: 2, timeMinutes: 10,
       videoUrl: 'https://www.youtube.com/watch?v=e18MTfGry-8',
-      description: 'Dadar lembut isi bayam — sarapan kilat, total bahan ±Rp13 ribu.',
-      steps: ['Kocok telur eceran dengan garam dan sedikit kaldu.', 'Masukkan bayam cincang.', 'Tuang ke wajan datar berminyak eceran panas sedang.', 'Bolak-balik sekali, masak sampai matang, sajikan.'],
-      items: [{ productId: 'p69', qty: 1 }, { productId: 'p1', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      description: 'Dadar lembut isi bayam — sarapan kilat, bahan di toko ±Rp14 ribu.',
+      steps: ['Kocok telur eceran dengan garam, merica, dan sedikit kaldu bubuk.', 'Masukkan bayam cincang, aduk rata.', 'Tuang ke wajan datar berminyak eceran panas sedang.', 'Bolak-balik sekali, masak sampai matang, sajikan.'],
+      items: [
+        { productId: 'p69', qty: 1, label: 'Telur ayam 2 butir' },
+        { productId: 'p1', qty: 1, label: 'Bayam 1 ikat (cincang)' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 3 sdm' },
+        { name: 'Merica + kaldu bubuk secukupnya', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r9', emoji: '🍚', title: 'Nasi Goreng Kampung', servings: 2, timeMinutes: 15,
       videoUrl: 'https://www.youtube.com/watch?v=oyF-9otkSy0',
       description: 'Nasi goreng wangi dengan telur mata sapi — klasik yang tak pernah salah.',
-      steps: ['Tumis bumbu tumis eceran dan daun bawang sampai wangi.', 'Masukkan nasi dari beras eceran (masak dulu), aduk cepat api besar.', 'Sisihkan, buat telur mata sapi di tepi wajan.', 'Campur semuanya, sajikan.'],
-      items: [{ productId: 'p70', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      steps: ['Tumis bumbu tumis ecer dan daun bawang sampai wangi.', 'Masukkan nasi dari beras eceran (masak dulu), aduk cepat api besar, bumbui kecap manis.', 'Sisihkan, buat telur mata sapi di tepi wajan.', 'Campur semuanya, sajikan dengan taburan bawang goreng + kerupuk.'],
+      items: [
+        { productId: 'p70', qty: 2, label: 'Beras ecer 250 g (±2 porsi nasi)' },
+        { productId: 'p69', qty: 1, label: 'Telur ayam 2 butir' },
+        { productId: 'p66', qty: 1, label: 'Bumbu dasar (bumbu tumis ecer)' },
+        { productId: 'p18', qty: 1, label: 'Daun bawang 1 ikat' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { name: 'Kecap manis 1 sdm', note: 'belum dijual di toko' },
+        { name: 'Bawang goreng + kerupuk pelengkap', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r10', emoji: '🥗', title: 'Gado-Gado', servings: 3, timeMinutes: 30,
       videoUrl: 'https://www.youtube.com/watch?v=ctY8Mzuejuw',
       description: 'Salad Indonesia dengan bumbu kacang santan yang gurih.',
-      steps: ['Rebus tauge dan kubis sebentar — jangan terlalu matang.', 'Buat bumbu: haluskan kacang + gula eceran + air panas + santan kara, didihkan sebentar.', 'Tata sayuran dan timun segar, siram bumbu kacang.', 'Tambahkan pelengkap (kerupuk/kentang rebus), sajikan.'],
-      items: [{ productId: 'p19', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p14', qty: 1 }, { productId: 'p34', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+      steps: ['Rebus tauge dan kubis sebentar — jangan terlalu matang.', 'Buat bumbu: haluskan kacang tanah + gula eceran + air panas + santan kara + asam jawa, didihkan sebentar.', 'Tata sayuran, timun segar, telur rebus, dan pelengkap.', 'Siram bumbu kacang, sajikan.'],
+      items: [
+        { productId: 'p16', qty: 1, label: 'Kubis ¼ buah' },
+        { productId: 'p19', qty: 1, label: 'Tauge 1 bungkus' },
+        { productId: 'p14', qty: 1, label: 'Mentimun 1 buah' },
+        { productId: 'p34', qty: 1, label: 'Santan kara 200 ml' },
+        { productId: 'p36', qty: 1, label: 'Asam jawa 1 sdt' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdm' },
+        { productId: 'p69', qty: 1, label: 'Telur rebus 2 butir' },
+        { name: 'Kacang tanah goreng 150 g (bumbu kacang)', note: 'belum dijual di toko' },
+        { name: 'Kecap manis + cabai rawit halus', note: 'belum dijual di toko' },
+        { name: 'Tahu & tempe goreng pelengkap', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r11', emoji: '🥜', title: 'Sayur Asem', servings: 4, timeMinutes: 30,
       videoUrl: 'https://www.youtube.com/watch?v=vDEiQ2iEggw',
       description: 'Segarnya asam jawa dengan labu siam dan sayuran — khas Sunda.',
       steps: ['Didihkan air dengan asam jawa + gula eceran + garam.', 'Masukkan bumbu rebus eceran dan labu siam — masak 10 menit.', 'Tambahkan tomat eceran, masak 5 menit.', 'Koreksi rasa asam-manisnya, sajikan hangat.'],
-      items: [{ productId: 'p17', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p36', qty: 1 }, { productId: 'p71', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      items: [
+        { productId: 'p36', qty: 1, label: 'Asam jawa 1 bungkus' },
+        { productId: 'p17', qty: 1, label: 'Labu siam 2 buah' },
+        { productId: 'p15', qty: 1, label: 'Jagung manis 1 buah' },
+        { productId: 'p72', qty: 1, label: 'Tomat 2 buah' },
+        { productId: 'p67', qty: 1, label: 'Bawang merah (bumbu rebus ecer)' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdm' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Melinjo + kacang panjang', note: 'belum dijual di toko' },
+        { name: 'Air putih 2 liter', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true },
     { id: 'r12', emoji: '🍓', title: 'Smoothie Stroberi', servings: 2, timeMinutes: 5,
       videoUrl: 'https://www.youtube.com/watch?v=Cg3CfAKTT5g',
       description: 'Minuman segar manis-asam — camilan sehat anak-anak.',
-      steps: ['Cuci stroberi, buang kelopaknya.', 'Blender stroberi + gula eceran + susu kedelai sampai halus.', 'Tuang ke gelas, sajikan dingin.'],
-      items: [{ productId: 'p28', qty: 1 }, { productId: 'p45', qty: 1 }, { productId: 'p71', qty: 1 }], active: true }
+      steps: ['Cuci stroberi, buang kelopaknya.', 'Blender stroberi + gula eceran + susu kedelai sampai halus.', 'Tuang ke gelas, tambahkan es batu, sajikan dingin.'],
+      items: [
+        { productId: 'p28', qty: 1, label: 'Stroberi 1 pack' },
+        { productId: 'p45', qty: 1, label: 'Susu kedelai 250 ml' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdm' },
+        { name: 'Es batu secukupnya', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true }
   ],
 
   /* Produk ECERAN "Serba Rp2.000" (v0.10.1) — bumbu & kebutuhan sekali masak

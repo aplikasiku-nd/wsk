@@ -47,6 +47,17 @@ Tabel dengan segmen (Loyal ≥3 pesanan, Repeat, Baru), total belanja, poin; **m
 
 Kelola kupon dengan **CRUD penuh (v0.7.0)**: **Tambah** & **Edit** lewat modal (kode 4–12 karakter, tipe persen/gratis ongkir, nilai, maks diskon, min. belanja, status aktif), **aktifkan/matikan**, dan **Hapus** (kupon yang sudah terpakai tetap tersimpan di riwayat pesanan). Ringkasan produk flash/promo aktif — lengkap dengan gambar produk bila diunggah.
 
+## Menu & Resep (owner/admin — v0.10.0, bahan persis video v0.11.1)
+Resep masakan = konten pemasaran toko: **menu hari ini bergilir otomatis** di beranda + halaman **Resep Masak** + strip **Video Masak Lainnya** (beranda, daftar resep, dan bawah tiap detail resep). Pelanggan menonton video lalu berbelanja bahannya sekali klik.
+- **Video**: tempel saja URL YouTube (watch / youtu.be / shorts / embed) — thumbnail tampil otomatis, klik untuk memutar. Non-YouTube disimpan sebagai tombol tautan eksternal. Video tidak di-upload.
+- **Bahan persis video (v0.11.1)**: tulis bahan satu per satu **persis daftar di video**:
+  - Bahan yang **dijual toko** → pilih produknya di dropdown (harga & stok otomatis nyambung). Sebutan di video boleh beda dari nama produk — tulis di kolom bahan (mis. video bilang "terasi bakar ½ sdt", produk toko "Terasi 100g"); pelanggan melihat keduanya. Atur qty per bahan.
+  - Bahan yang **belum dijual di toko** → pilih "🧺 — belum dijual di toko —", tulis namanya (+ keterangan kecil bila perlu). Otomatis tampil berlabel **"belum tersedia"** di halaman resep, tidak masuk keranjang — tombol pelanggan menjadi **"Beli Semua Bahan yang Tersedia"**.
+  - Baris bahan bisa diedit langsung di tabel (label, nama, keterangan, qty) dan dihapus per baris.
+- **Langkah masak**: satu langkah per baris — tulis mengikuti video.
+- Tabel daftar resep menampilkan status bahan per resep: "x/y tersedia di toko", peringatan bahan habis, dan jumlah bahan "belum dijual".
+- Aktif/nonaktif per resep; resep aktif ikut rotasi **Menu Hari Ini** (prioritas yang semua bahannya tersedia). Audit trail lengkap. Minimal 1 bahan harus terhubung produk toko agar resep bisa dibelanjakan.
+
 ## Laporan
 Pilih periode 7/30/90/365 hari: pendapatan, AOV, laba kotor, margin, tingkat pembatalan, penjualan per hari, 10 produk terlaris. **Ekspor CSV** / cetak. Semua dari data transaksi nyata.
 

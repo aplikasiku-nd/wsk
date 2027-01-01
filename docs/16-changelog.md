@@ -2,6 +2,16 @@
 
 Semua perubahan penting pada aplikasi ini didokumentasikan di sini (format Keep a Changelog, versioning semver sesuai standar Aplikasiku.ND).
 
+## [0.11.1-alpha.1] — 2027-01-01
+
+### Added — Bahan resep PERSIS VIDEO + label "belum tersedia" + Video Masak Lainnya (permintaan Owner)
+- **Bahan & cara masak kini mengikuti video aslinya**: setiap bahan resep punya **label persis sebutan di video** (mis. "terasi bakar ½ sdt", "kemangi 1 genggam") yang tetap terhubung ke produk toko — pelanggan melihat keduanya: nama bahan di video ↔ produk & harga di toko; langkah "Cara Masak — mengikuti video" ikut disesuaikan per resep
+- **Bahan yang belum dijual di toko → tampil berlabel "belum tersedia"**: Owner menulis bahan persis daftar video; bahan yang tidak ada di toko cukup ditulis namanya (+ keterangan kecil) — otomatis tampil **kuning "belum tersedia"**, tidak masuk keranjang, dan tombol beli berubah jadi **"🛒 Beli Semua Bahan yang Tersedia"** (bahan habis/belum dijual otomatis dilewati + diberi toast keterangan); daftar bahan yang belum tersedia dirangkum di bawah daftar bahan
+- **🎬 Video Masak Lainnya**: pelanggan kini bisa menjelajah video masak lain **selain menu pilihan harian** — strip video di **beranda** (di bawah Menu Hari Ini), di **halaman Resep Masak**, dan di **bawah setiap detail resep** (thumbnail hemat kuota → klik untuk memutar, judul + waktu + porsi + perkiraan harga bahan)
+- **Admin → Menu & Resep (form bahan baru)**: satu formulir untuk semua jenis bahan — tulis sebutan bahan di video, pilih produk tokonya (atau pilih "belum dijual di toko"), qty per bahan; baris bahan bisa diberi label/keterangan langsung di tabel; tabel daftar resep menampilkan rincian "x/y tersedia di toko · ℹ️ n belum dijual"
+- **12 resep bawaan disusun ulang persis video** — kini lengkap dengan bumbu dapur umum yang memang biasanya tidak dijual warung (terasi, merica, saus tiram, kecap manis, maizena, kacang tanah, air, es batu, dst.) sebagai bahan "belum tersedia", plus bahan segar yang memang ada di video (sereh, jagung, kemangi, daun bawang, mentimun, telur rebus, asam jawa) — "Bahan sesuai Video (n)" di halaman resep
+- **Migrasi otomatis sekali jalan** (`_recipeV3`): resep bawaan lama diperbarui ke daftar bahan persis video — videoUrl & status aktif milik Owner dipertahankan, resep yang dihapus Owner tidak dihidupkan lagi, resep buatan Owner tidak disentuh; versi cache service worker dinaikkan agar pembaruan langsung terpasang
+
 ## [0.11.0-alpha.1] — 2027-01-01
 
 ### Added — Realtime Supabase + Backup Cloud otomatis: data tersimpan aman & tersinkron instan

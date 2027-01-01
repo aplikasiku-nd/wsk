@@ -517,3 +517,32 @@ Diuji dengan mock endpoint RPC Supabase (sync_save/load/info) + dua sesi browser
 | C-13 | 0 error console pada seluruh alur (nonaktif → cek 5 halaman → aktif ulang) | **PASS** |
 
 **Total kumulatif: 248 skenario browser PASS (235 + 13 baru) + 38 test formula PASS + 6 test QR decode-back PASS.**
+
+---
+
+## Y. Bahan resep persis video + "belum tersedia" + Video Masak Lainnya — v0.11.1-alpha.1
+
+Pengujian browser headless pada `dist/index.html` hasil build v0.11.1-alpha.1 (migrasi data v0.11.0 + jalur seed baru keduanya diuji).
+
+| ID | Skenario | Hasil |
+|---|---|---|
+| Y-01 | Boot: 0 error console; log migrasi `_recipeV3` tampil — resep bawaan diperbarui ke bahan persis video, `videoUrl`/status aktif milik Owner dipertahankan, resep buatan Owner tidak disentuh | **PASS** |
+| Y-02 | Seed baru (localStorage kosong): 12 resep struktur baru — r1 = 8 bahan (6 terhubung produk + 2 lepas), badge "belum tersedia" tampil | **PASS** |
+| Y-03 | Beranda — Menu Hari Ini: chip bahan memakai LABEL VIDEO ("Kangkung 2 ikat", "Cabai rawit + bawang…"); bahan belum dijual tampil ikon 🧺 + "n bahan (x di toko)"; tombol "🛒 Beli Bahan yang Tersedia" | **PASS** |
+| Y-04 | Beranda — strip **🎬 Video Masak Lainnya**: 10 kartu thumbnail, sekali judul; **bug heading ganda ditemukan & diperbaiki** (otherVideos memuat judul sendiri + section home memuat judul lagi → judul tampil 2×) | **PASS** |
+| Y-05 | Layout strip video: kartu sejajar horizontal (bounding box y sama, x berurutan 184px), **tanpa overflow** di desktop 1280px & mobile 390px (scrollWidth = clientWidth) | **PASS** |
+| Y-06 | Halaman #/resep: kartu "8 bahan (6 di toko)" + baris "ℹ️ 2 bahan belum dijual di toko"; filter "🎬 Ada video (12)"; strip video di bawah daftar | **PASS** |
+| Y-07 | Detail resep r2: "🧺 Bahan sesuai Video (7)"; bahan terhubung tampil "label video ×qty · di toko: <produk> + harga"; bahan lepas tampil badge kuning **belum tersedia** + keterangan; total Rp18.000 + estimasi per porsi; rangkuman "ℹ️ n bahan belum dijual di toko (…)" | **PASS** |
+| Y-08 | Detail resep: strip Video Masak Lainnya = 11 kartu (12 resep − resep itu sendiri) | **PASS** |
+| Y-09 | **Beli Semua Bahan yang Tersedia** (r2): 5 bahan toko masuk keranjang, toast "5 bahan masuk keranjang 🛒" + toast "Belum dijual di toko (tidak ikut keranjang): Terasi bakar ½ sdt (opsional), Penyedap rasa secukupnya"; subtotal keranjang = Rp18.000 | **PASS** |
+| Y-10 | Simulasi stok habis (Garam stock=0): baris bahan badge merah **habis** + redup + tombol + ter-disable; baris peringatan "⚠ 1 bahan di toko sedang habis — akan dilewati saat belanja" | **PASS** |
+| Y-11 | BuyAll dengan bahan habis: Garam otomatis DILEWATI — keranjang hanya 4 item (kangkung ×2, bumbu tumis, minyak, gula) | **PASS** |
+| Y-12 | Admin → Menu & Resep: tabel per resep "x/y tersedia di toko" + "ℹ️ n belum dijual di toko (tampil "belum tersedia")" + perkiraan harga bahan | **PASS** |
+| Y-13 | Form edit resep: 6 baris bahan terhubung (input label berisi sebutan video + placeholder nama produk) + 2 baris "belum tersedia" (input nama bahan + input keterangan); dropdown produk 74 opsi (73 produk + opsi "belum dijual di toko") | **PASS** |
+| Y-14 | Tambah bahan via form: bahan terhubung ber-label ("kemangi 1 genggam" → produk Kemangi) + bahan lepas ("kaldu ayam bubuk ½ sdt") → simpan → struktur tersimpan benar: `{productId, qty, label}` dan `{name, note}`; validasi menolak tanpa bahan terhubung / tanpa nama | **PASS** |
+| Y-15 | Audit trail: `recipe_update: Resep diperbarui: Sayur Bayam Bening (10 bahan)` tercatat | **PASS** |
+| Y-16 | Storefront mencerminkan edit admin: r1 = 10 bahan, kemangi terhubung ber-label, kaldu bubuk "belum tersedia", rangkuman 3 bahan belum dijual | **PASS** |
+| Y-17 | **Bug ditemukan & diperbaiki saat uji**: `ReferenceError: ingLabel is not defined` saat boot (return modul admin masih menyebut fungsi yang dihapus) → diperbaiki, 0 error console setelahnya | **PASS** |
+| Y-18 | Test formula: 38 PASS 0 FAIL (`node tests/formula-test.js`) + QR 6/6 (`node tests/qr-test.js`) pada build v0.11.1-alpha.1 | **PASS** |
+
+**Total kumulatif: 266 skenario browser PASS (248 + 18 baru) + 38 test formula PASS + 6 test QR decode-back PASS.**

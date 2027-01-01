@@ -2,7 +2,7 @@
 
 **Universal Marketplace & E-Commerce Management System** — aplikasi marketplace sayur, buah, sembako, dan kebutuhan rumah tangga yang **configurable, modular, scalable, dan rebrandable**.
 
-![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.11.0--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-227%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-38%20PASS-brightgreen)
+![status](https://img.shields.io/badge/status-DRAFT%2FDEMO-orange) ![version](https://img.shields.io/badge/version-v0.11.1--alpha.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![tests](https://img.shields.io/badge/browser%20tests-266%20PASS-brightgreen) ![formula](https://img.shields.io/badge/formula%20tests-38%20PASS-brightgreen)
 
 > Dibangun sebagai *Universal Marketplace Engine*: satu fondasi kode yang dapat **di-rebrand** menjadi 11+ jenis usaha (Warung Sembako Kita, Grosir Kita, Frozen Food Kita, dll.) tanpa membangun ulang — lihat [docs/07-reuse.md](docs/07-reuse.md).
 
@@ -64,7 +64,7 @@ Checkout sebagai **tamu** juga didukung (dapat dimatikan di Pengaturan → Bisni
 ## ✨ Fitur
 
 ### 🛒 Storefront pelanggan (mobile-first)
-Katalog 65 produk • pencarian • filter kategori • **menu paketan serba harga** (sesuai harga / kurasi manual / bayar seikhlasnya — pelanggan ketik harga sendiri) • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • **PWA bisa diinstal** • **foto produk & gambar kategori nyata** (bila Owner mengunggah) • **emoji picker 138 pilihan** di form admin • **daftar akun tanpa email (nama + No. WA + sandi)** • **SOLD OUT saat stok habis — tidak bisa dipesan** • **🍳 Menu Hari Ini + Resep Masak (rotasi harian, video YouTube, Beli Semua Bahan)** — bahan eceran **Serba Rp2.000** ala warung (Tumis Kangkung cuma Rp10 ribu!) + 12 video masakan asli terisi • **📨 notifikasi WhatsApp otomatis ke Owner saat pesanan baru**
+Katalog 65 produk • pencarian • filter kategori • **menu paketan serba harga** (sesuai harga / kurasi manual / bayar seikhlasnya — pelanggan ketik harga sendiri) • 6 mode urutan • detail produk (promo, grade, panen, kedaluwarsa) • keranjang + kupon • wishlist • checkout COD/transfer + slot pengiriman / ambil di toko • pelacakan 8 status • notifikasi • bantuan/FAQ • WhatsApp • **PWA bisa diinstal** • **foto produk & gambar kategori nyata** (bila Owner mengunggah) • **emoji picker 138 pilihan** di form admin • **daftar akun tanpa email (nama + No. WA + sandi)** • **SOLD OUT saat stok habis — tidak bisa dipesan** • **🍳 Menu Hari Ini + Resep Masak (rotasi harian, video YouTube, Beli Semua Bahan)** — bahan **persis seperti di video** (terasi, merica, kecap, dst. tampil "belum tersedia" bila tidak dijual toko; Tumis Kangkung bahannya cuma Rp18 ribu!) + 12 video masakan asli • **🎬 strip Video Masak Lainnya** di beranda/resep/detail — pelanggan bisa menonton video masak lain selain menu harian • **📨 notifikasi WhatsApp otomatis ke Owner saat pesanan baru**
 
 ### 🏢 Dashboard pengelola
 | Modul | Sorotan |
@@ -76,7 +76,7 @@ Katalog 65 produk • pencarian • filter kategori • **menu paketan serba har
 | Inventori | Stok masuk/keluar beralasan, mutasi lengkap, peringatan |
 | Pelanggan | **CRUD (tambah/edit/hapus)**, segmen loyal/repeat/baru, **riwayat per pelanggan**, CSV |
 | Promosi | Kupon persen/ongkir (CRUD), flash sale, **Paket Serba Harga (sesuai harga / pilihan manual / bayar seikhlasnya)** |
-| **Menu & Resep** | **Menu Hari Ini rotasi harian otomatis** + CRUD resep: video YouTube (tempel URL), langkah masak, bahan terhubung produk + qty, tombol Beli Semua Bahan, aktif/nonaktif |
+| **Menu & Resep** | **Menu Hari Ini rotasi harian otomatis** + CRUD resep: video YouTube (tempel URL), langkah masak, **bahan persis video** (label bahan ↔ produk toko + qty, atau cukup nama untuk bahan yang **belum dijual di toko** → tampil "belum tersedia"), tombol Beli Semua Bahan, aktif/nonaktif |
 | Laporan | 4 periode, per hari, terlaris, CSV & cetak |
 | **Manajemen Website** | Hero beranda, fitur unggulan, **pengumuman**, tentang, SEO |
 | Pengelola | CRUD akun, role, reset sandi, **matriks izin** |

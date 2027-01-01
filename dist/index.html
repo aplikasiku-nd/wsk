@@ -979,7 +979,7 @@ App.qris = (function(){
 /* config.js — konstanta aplikasi & default branding (Dynamic Branding) */
 App.cfg = {
   APP_CODE: 'AND-MKT-001',
-  VERSION: 'v0.11.0-alpha.1',
+  VERSION: 'v0.11.1-alpha.1',
   STATUS: 'DRAFT',
   STORE_KEY: 'and_mkt_001_state_v1',
 
@@ -1043,15 +1043,14 @@ App.cfg = {
     { points: 100, label: 'Kupon Rp60.000', value: 60000 }
   ],
 
-  /* Menu Hari Ini & Resep Masak (v0.10.0, bahan eceran v0.10.1) — resep =
-     konten pemasaran yang BAHAN-BAHANNYA terhubung ke produk toko (productId
-     + qty). Pelanggan menonton video (URL YouTube — tinggal tempel, tidak
-     upload file) lalu satu klik "Beli Semua Bahan" memasukkan seluruh bahan
-     ke keranjang.
-     - v0.10.1: bahan resep memakai produk ECERAN (bumbu/minyak/gula Serba
-       Rp2.000) agar total belanja masakan realistis ala warung — mis.
-       Tumis Kangkung Pedas ±Rp10.000, bukan ratusan ribu karena tidak perlu
-       beli cabai & bawang per kg.
+  /* Menu Hari Ini & Resep Masak (v0.10.0; eceran v0.10.1; bahan sesuai video
+     v0.11.1) — resep = konten pemasaran yang Bahan-BAHANNYA disusun PERSIS
+     mengikuti video masak: setiap bahan punya `label` (= sebutan di video,
+     mis. "terasi bakar ½ sdt") yang DAPAT dihubungkan ke produk toko
+     (productId + qty). Bahan yang belum dijual di toko ditulis lepas
+     (name + note, TANPA productId) → otomatis tampil berlabel
+     "belum tersedia" di halaman resep — pelanggan tetap bisa memasak
+     mengikuti video dan berbelanja bahan yang tersedia.
      - Rotasi harian DETERMINISTIK: 1 resep unggulan per hari (bergilir dari
        daftar resep aktif, prioritas yang bahannya tersedia/stok cukup).
      - Owner mengelola (tambah/edit/hapus/aktif) di Admin → Menu & Resep.
@@ -1061,64 +1060,164 @@ App.cfg = {
   DEFAULT_RECIPES: [
     { id: 'r1', emoji: '🥬', title: 'Sayur Bayam Bening', servings: 4, timeMinutes: 20,
       videoUrl: 'https://www.youtube.com/watch?v=B1fSVcCkzWg',
-      description: 'Kuah bening segar khas rumahan — total bahan cuma ±Rp13 ribu.',
-      steps: ['Rebus air dengan bumbu rebus eceran (bawang + jahe) dan garam sampai mendidih.', 'Masukkan tomat potong, masak 2 menit.', 'Tambahkan bayam, masak 1–2 menit saja agar tetap hijau.', 'Koreksi rasa, matikan api, sajikan hangat.'],
-      items: [{ productId: 'p1', qty: 2 }, { productId: 'p72', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      description: 'Kuah bening segar khas rumahan — bahan di toko cuma ±Rp28 ribu.',
+      steps: ['Didihkan air, masukkan bumbu rebus ecer (bawang merah + jahe), sereh yang digeprek, dan garam.', 'Masukkan jagung manis pipil, masak ±5 menit sampai matang.', 'Masukkan tomat potong, masak 2 menit.', 'Tambahkan bayam, masak 1–2 menit saja agar tetap hijau. Koreksi rasa, matikan api, sajikan hangat.'],
+      items: [
+        { productId: 'p1', qty: 2, label: 'Bayam hijau 2 ikat' },
+        { productId: 'p72', qty: 1, label: 'Tomat 2–3 buah' },
+        { productId: 'p15', qty: 1, label: 'Jagung manis 1 buah' },
+        { productId: 'p67', qty: 1, label: 'Bawang merah + jahe (bumbu rebus ecer)' },
+        { productId: 'p32', qty: 1, label: 'Sereh 1 batang' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Air putih 1,5 liter', note: 'bahan dapur umum — sediakan sendiri' },
+        { name: 'Kaldu jamur / penyedap secukupnya', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r2', emoji: '🌿', title: 'Tumis Kangkung Pedas', servings: 3, timeMinutes: 15,
       videoUrl: 'https://www.youtube.com/watch?v=HvdjV-tNNJ8',
-      description: 'Kangkung renyah pedas gurih — pakai bumbu eceran Serba Rp2.000, total bahan cuma ±Rp10 ribu!',
-      steps: ['Panaskan minyak eceran, tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan sisa cabai dari bumbu eceran sesuai selera pedas.', 'Masukkan kangkung, aduk cepat api besar.', 'Bumbui garam + sedikit gula, aduk 1 menit, angkat.'],
-      items: [{ productId: 'p2', qty: 2 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      description: 'Kangkung renyah pedas gurih — bahan di toko cuma ±Rp18 ribu!',
+      steps: ['Panaskan minyak goreng ecer, tumis bumbu tumis ecer (cabai + bawang) sampai wangi; masukkan terasi halus bila pakai.', 'Masukkan kangkung, aduk cepat di api besar.', 'Bumbui garam, gula pasir eceran, dan penyedap — aduk 1 menit, angkat.'],
+      items: [
+        { productId: 'p2', qty: 2, label: 'Kangkung 2 ikat' },
+        { productId: 'p66', qty: 1, label: 'Cabai rawit + bawang (bumbu tumis ecer)' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir ½ sdt' },
+        { name: 'Terasi bakar ½ sdt (opsional)', note: 'belum dijual di toko' },
+        { name: 'Penyedap rasa secukupnya', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r3', emoji: '🍲', title: 'Sop Ayam Sayuran', servings: 4, timeMinutes: 45,
       videoUrl: 'https://www.youtube.com/watch?v=UzwoP0v2tnU',
       description: 'Sop bening ayam dengan sayuran segar — hangat dan bergizi.',
-      steps: ['Rebus ayam potong dengan air secukupnya, buang kotoran yang mengapung.', 'Tambahkan bumbu rebus eceran, garam, merica — kecilkan api, masak 20 menit.', 'Masukkan wortel dan kubis, masak 10 menit.', 'Tambahkan sawi dan daun bawang, masak 5 menit, koreksi rasa.'],
-      items: [{ productId: 'p37', qty: 1 }, { productId: 'p4', qty: 1 }, { productId: 'p3', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      steps: ['Rebus ayam potong dalam air secukupnya, buang kotoran yang mengapung.', 'Tambahkan bumbu rebus ecer, garam, dan merica — kecilkan api, masak 20 menit.', 'Masukkan wortel dan kubis, masak 10 menit.', 'Tambahkan sawi dan daun bawang, masak 5 menit, koreksi rasa, sajikan hangat.'],
+      items: [
+        { productId: 'p37', qty: 1, label: 'Ayam potong segar ±1 kg' },
+        { productId: 'p4', qty: 1, label: 'Wortel 2 buah' },
+        { productId: 'p3', qty: 1, label: 'Sawi hijau 1 ikat' },
+        { productId: 'p16', qty: 1, label: 'Kubis ¼ buah' },
+        { productId: 'p18', qty: 1, label: 'Daun bawang 1 ikat' },
+        { productId: 'p67', qty: 1, label: 'Bawang merah + jahe (bumbu rebus ecer)' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Merica bubuk ½ sdt', note: 'belum dijual di toko' },
+        { name: 'Air putih 2 liter', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true },
     { id: 'r4', emoji: '🥔', title: 'Perkedel Kentang', servings: 4, timeMinutes: 40,
       videoUrl: 'https://www.youtube.com/watch?v=hEEMYwcNSow',
       description: 'Perkedel gurih renyah di luar, lembut di dalam — lauk Universal.',
-      steps: ['Kukus / rebus kentang sampai lunak, haluskan selagi hangat.', 'Campur bumbu tumis eceran ke kentang halus.', 'Tambahkan telur, garam, merica, tepung eceran — aduk rata, bentuk bulat pipih.', 'Goreng dalam minyak eceran sampai keemasan, tiriskan.'],
-      items: [{ productId: 'p5', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p73', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      steps: ['Kukus / rebus kentang sampai lunak, haluskan selagi hangat.', 'Tumis bumbu tumis ecer sebentar, campur ke kentang halus.', 'Tambahkan telur, garam, merica, dan tepung terigu eceran — aduk rata, bentuk bulat pipih.', 'Goreng dalam minyak goreng eceran sampai keemasan, tiriskan, taburi bawang goreng.'],
+      items: [
+        { productId: 'p5', qty: 1, label: 'Kentang ±500 g (toko per kg)' },
+        { productId: 'p69', qty: 1, label: 'Telur ayam 2 butir' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p73', qty: 1, label: 'Tepung terigu 2 sdm' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng untuk menggoreng' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Merica bubuk ½ sdt', note: 'belum dijual di toko' },
+        { name: 'Bawang goreng untuk taburan', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r5', emoji: '🥦', title: 'Capcay Kuah', servings: 3, timeMinutes: 25,
       videoUrl: 'https://www.youtube.com/watch?v=XeagIcUepgI',
       description: 'Aneka sayur dalam kuah kental gurih — sekaligus banyak sayur.',
-      steps: ['Tumis bumbu tumis eceran sampai wangi.', 'Masukkan brokoli, aduk 2 menit.', 'Tuang air, bumbui garam + sedikit gula, masak sampai mendidih.', 'Masukkan sawi dan tauge, larutkan sedikit tepung — masak 2 menit.'],
-      items: [{ productId: 'p3', qty: 1 }, { productId: 'p11', qty: 1 }, { productId: 'p19', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      steps: ['Panaskan minyak goreng ecer, tumis bumbu tumis ecer sampai wangi.', 'Masukkan wortel dan brokoli, aduk 2 menit.', 'Tuang air/kaldu, bumbui garam, merica, dan saus — masak sampai mendidih.', 'Masukkan sawi dan tauge, larutkan tepung maizena — masak 2 menit sampai kuah mengental.'],
+      items: [
+        { productId: 'p3', qty: 1, label: 'Sawi hijau 1 ikat' },
+        { productId: 'p11', qty: 1, label: 'Brokoli ±250 g (toko per kg)' },
+        { productId: 'p4', qty: 1, label: 'Wortel 1 buah' },
+        { productId: 'p19', qty: 1, label: 'Tauge 1 bungkus' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { name: 'Saus tiram + saus inggris 1 sdm', note: 'belum dijual di toko' },
+        { name: 'Tepung maizena 1 sdt (pengental)', note: 'belum dijual di toko' },
+        { name: 'Air / kaldu 250 ml', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true },
     { id: 'r6', emoji: '🐟', title: 'Nila Bakar Sambal', servings: 2, timeMinutes: 35,
       videoUrl: 'https://www.youtube.com/watch?v=Q0ydnZ17sbc',
       description: 'Ikan nila bakar bumbu sambal — pedas menggugah selera.',
-      steps: ['Bersihkan ikan, lumuri air jeruk + garam, diamkan 10 menit.', 'Haluskan bumbu tumis eceran + bumbu rebus eceran, tumis sebentar.', 'Olesi ikan dengan setengah sambal, bakar/panggang sambil diolesi sisa sambal sampai matang.'],
-      items: [{ productId: 'p39', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      steps: ['Bersihkan ikan, lumuri air jeruk nipis + garam, diamkan 10 menit.', 'Haluskan bumbu tumis ecer + bumbu rebus ecer, tumis sebentar sampai wangi.', 'Olesi ikan dengan setengah sambal, bakar/panggang sambil diolesi sisa sambal sampai matang.'],
+      items: [
+        { productId: 'p39', qty: 1, label: 'Ikan nila segar 2 ekor' },
+        { productId: 'p66', qty: 1, label: 'Cabai + bawang (bumbu tumis ecer)' },
+        { productId: 'p67', qty: 1, label: 'Jahe + bumbu halus (bumbu rebus ecer)' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Air jeruk nipis 1 sdm', note: 'belum dijual di toko' },
+        { name: 'Kecap manis 1 sdm (olesan)', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r7', emoji: '🍤', title: 'Udang Saus Tomat', servings: 3, timeMinutes: 20,
       videoUrl: 'https://www.youtube.com/watch?v=Pe2gjY-Ls4U',
       description: 'Udang manis-asam segar dengan saus tomat rumahan (seafood premium).',
-      steps: ['Tumis setengah bumbu tumis eceran sampai wangi.', 'Masukkan tomat eceran yang dipotong, masak sampai lembek.', 'Tambahkan gula eceran, garam, sedikit air — masak sampai mengental.', 'Masukkan udang, masak 3–4 menit sampai berubah warna, angkat.'],
-      items: [{ productId: 'p40', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+      steps: ['Tumis bumbu tumis ecer sampai wangi.', 'Masukkan tomat eceran yang dipotong, masak sampai lembek.', 'Tambahkan gula eceran, garam, saus, dan sedikit air — masak sampai mengental.', 'Masukkan udang, masak 3–4 menit sampai berubah warna, angkat.'],
+      items: [
+        { productId: 'p40', qty: 1, label: 'Udang vaname ±250 g (toko per kg)' },
+        { productId: 'p72', qty: 1, label: 'Tomat 3 buah' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdt' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { name: 'Saus tomat + saus inggris 2 sdm', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r8', emoji: '🥚', title: 'Telur Dadar Sayur', servings: 2, timeMinutes: 10,
       videoUrl: 'https://www.youtube.com/watch?v=e18MTfGry-8',
-      description: 'Dadar lembut isi bayam — sarapan kilat, total bahan ±Rp13 ribu.',
-      steps: ['Kocok telur eceran dengan garam dan sedikit kaldu.', 'Masukkan bayam cincang.', 'Tuang ke wajan datar berminyak eceran panas sedang.', 'Bolak-balik sekali, masak sampai matang, sajikan.'],
-      items: [{ productId: 'p69', qty: 1 }, { productId: 'p1', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      description: 'Dadar lembut isi bayam — sarapan kilat, bahan di toko ±Rp14 ribu.',
+      steps: ['Kocok telur eceran dengan garam, merica, dan sedikit kaldu bubuk.', 'Masukkan bayam cincang, aduk rata.', 'Tuang ke wajan datar berminyak eceran panas sedang.', 'Bolak-balik sekali, masak sampai matang, sajikan.'],
+      items: [
+        { productId: 'p69', qty: 1, label: 'Telur ayam 2 butir' },
+        { productId: 'p1', qty: 1, label: 'Bayam 1 ikat (cincang)' },
+        { productId: 'p66', qty: 1, label: 'Bawang halus (bumbu tumis ecer)' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 3 sdm' },
+        { name: 'Merica + kaldu bubuk secukupnya', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r9', emoji: '🍚', title: 'Nasi Goreng Kampung', servings: 2, timeMinutes: 15,
       videoUrl: 'https://www.youtube.com/watch?v=oyF-9otkSy0',
       description: 'Nasi goreng wangi dengan telur mata sapi — klasik yang tak pernah salah.',
-      steps: ['Tumis bumbu tumis eceran dan daun bawang sampai wangi.', 'Masukkan nasi dari beras eceran (masak dulu), aduk cepat api besar.', 'Sisihkan, buat telur mata sapi di tepi wajan.', 'Campur semuanya, sajikan.'],
-      items: [{ productId: 'p70', qty: 1 }, { productId: 'p69', qty: 1 }, { productId: 'p66', qty: 1 }, { productId: 'p18', qty: 1 }, { productId: 'p68', qty: 1 }], active: true },
+      steps: ['Tumis bumbu tumis ecer dan daun bawang sampai wangi.', 'Masukkan nasi dari beras eceran (masak dulu), aduk cepat api besar, bumbui kecap manis.', 'Sisihkan, buat telur mata sapi di tepi wajan.', 'Campur semuanya, sajikan dengan taburan bawang goreng + kerupuk.'],
+      items: [
+        { productId: 'p70', qty: 2, label: 'Beras ecer 250 g (±2 porsi nasi)' },
+        { productId: 'p69', qty: 1, label: 'Telur ayam 2 butir' },
+        { productId: 'p66', qty: 1, label: 'Bumbu dasar (bumbu tumis ecer)' },
+        { productId: 'p18', qty: 1, label: 'Daun bawang 1 ikat' },
+        { productId: 'p68', qty: 1, label: 'Minyak goreng 2 sdm' },
+        { name: 'Kecap manis 1 sdm', note: 'belum dijual di toko' },
+        { name: 'Bawang goreng + kerupuk pelengkap', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r10', emoji: '🥗', title: 'Gado-Gado', servings: 3, timeMinutes: 30,
       videoUrl: 'https://www.youtube.com/watch?v=ctY8Mzuejuw',
       description: 'Salad Indonesia dengan bumbu kacang santan yang gurih.',
-      steps: ['Rebus tauge dan kubis sebentar — jangan terlalu matang.', 'Buat bumbu: haluskan kacang + gula eceran + air panas + santan kara, didihkan sebentar.', 'Tata sayuran dan timun segar, siram bumbu kacang.', 'Tambahkan pelengkap (kerupuk/kentang rebus), sajikan.'],
-      items: [{ productId: 'p19', qty: 1 }, { productId: 'p16', qty: 1 }, { productId: 'p14', qty: 1 }, { productId: 'p34', qty: 1 }, { productId: 'p71', qty: 1 }], active: true },
+      steps: ['Rebus tauge dan kubis sebentar — jangan terlalu matang.', 'Buat bumbu: haluskan kacang tanah + gula eceran + air panas + santan kara + asam jawa, didihkan sebentar.', 'Tata sayuran, timun segar, telur rebus, dan pelengkap.', 'Siram bumbu kacang, sajikan.'],
+      items: [
+        { productId: 'p16', qty: 1, label: 'Kubis ¼ buah' },
+        { productId: 'p19', qty: 1, label: 'Tauge 1 bungkus' },
+        { productId: 'p14', qty: 1, label: 'Mentimun 1 buah' },
+        { productId: 'p34', qty: 1, label: 'Santan kara 200 ml' },
+        { productId: 'p36', qty: 1, label: 'Asam jawa 1 sdt' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdm' },
+        { productId: 'p69', qty: 1, label: 'Telur rebus 2 butir' },
+        { name: 'Kacang tanah goreng 150 g (bumbu kacang)', note: 'belum dijual di toko' },
+        { name: 'Kecap manis + cabai rawit halus', note: 'belum dijual di toko' },
+        { name: 'Tahu & tempe goreng pelengkap', note: 'belum dijual di toko' }
+      ], active: true },
     { id: 'r11', emoji: '🥜', title: 'Sayur Asem', servings: 4, timeMinutes: 30,
       videoUrl: 'https://www.youtube.com/watch?v=vDEiQ2iEggw',
       description: 'Segarnya asam jawa dengan labu siam dan sayuran — khas Sunda.',
       steps: ['Didihkan air dengan asam jawa + gula eceran + garam.', 'Masukkan bumbu rebus eceran dan labu siam — masak 10 menit.', 'Tambahkan tomat eceran, masak 5 menit.', 'Koreksi rasa asam-manisnya, sajikan hangat.'],
-      items: [{ productId: 'p17', qty: 1 }, { productId: 'p72', qty: 1 }, { productId: 'p36', qty: 1 }, { productId: 'p71', qty: 1 }, { productId: 'p67', qty: 1 }], active: true },
+      items: [
+        { productId: 'p36', qty: 1, label: 'Asam jawa 1 bungkus' },
+        { productId: 'p17', qty: 1, label: 'Labu siam 2 buah' },
+        { productId: 'p15', qty: 1, label: 'Jagung manis 1 buah' },
+        { productId: 'p72', qty: 1, label: 'Tomat 2 buah' },
+        { productId: 'p67', qty: 1, label: 'Bawang merah (bumbu rebus ecer)' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdm' },
+        { productId: 'p51', qty: 1, label: 'Garam secukupnya' },
+        { name: 'Melinjo + kacang panjang', note: 'belum dijual di toko' },
+        { name: 'Air putih 2 liter', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true },
     { id: 'r12', emoji: '🍓', title: 'Smoothie Stroberi', servings: 2, timeMinutes: 5,
       videoUrl: 'https://www.youtube.com/watch?v=Cg3CfAKTT5g',
       description: 'Minuman segar manis-asam — camilan sehat anak-anak.',
-      steps: ['Cuci stroberi, buang kelopaknya.', 'Blender stroberi + gula eceran + susu kedelai sampai halus.', 'Tuang ke gelas, sajikan dingin.'],
-      items: [{ productId: 'p28', qty: 1 }, { productId: 'p45', qty: 1 }, { productId: 'p71', qty: 1 }], active: true }
+      steps: ['Cuci stroberi, buang kelopaknya.', 'Blender stroberi + gula eceran + susu kedelai sampai halus.', 'Tuang ke gelas, tambahkan es batu, sajikan dingin.'],
+      items: [
+        { productId: 'p28', qty: 1, label: 'Stroberi 1 pack' },
+        { productId: 'p45', qty: 1, label: 'Susu kedelai 250 ml' },
+        { productId: 'p71', qty: 1, label: 'Gula pasir 1 sdm' },
+        { name: 'Es batu secukupnya', note: 'bahan dapur umum — sediakan sendiri' }
+      ], active: true }
   ],
 
   /* Produk ECERAN "Serba Rp2.000" (v0.10.1) — bumbu & kebutuhan sekali masak
@@ -3479,6 +3578,7 @@ App.views.home = (function(){
       const its = App.recipes.itemsOf(rec);
       const price = App.recipes.priceOf(rec);
       const nAvail = App.recipes.availOf(rec);
+      const nBelum = its.filter(it => !it.productId || !it.p).length;
       return `
       <section class="section">
         <div class="sec-head"><h2>🍳 Menu Hari Ini</h2><a class="link-all" href="#/resep">Semua resep →</a></div>
@@ -3490,20 +3590,27 @@ App.views.home = (function(){
           </div>
           <div style="flex:1;min-width:230px">
             <h3 style="font-size:17px;margin:0 0 2px">${U.esc(rec.title)} ${y ? '<span class="badge b-gray">🎬 video</span>' : ''}</h3>
-            <div class="tiny muted">⏱ ${rec.timeMinutes || '—'} menit · 🍽 ${rec.servings || '—'} porsi · ${its.length} bahan</div>
+            <div class="tiny muted">⏱ ${rec.timeMinutes || '—'} menit · 🍽 ${rec.servings || '—'} porsi · ${its.length} bahan (${nAvail} di toko)</div>
             ${rec.description ? `<p class="small muted mt8" style="margin-top:6px">${U.esc(rec.description)}</p>` : ''}
             <div class="small mt8" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px">
-              ${its.slice(0, 5).map(it => `<span class="chip" style="font-size:11.5px">${it.p ? it.p.emoji + ' ' + U.esc(it.p.name) : '—'}</span>`).join('')}${its.length > 5 ? '<span class="tiny muted" style="align-self:center">…</span>' : ''}
+              ${its.slice(0, 6).map(it => `<span class="chip" style="font-size:11.5px${it.p ? '' : ';opacity:.65'}">${it.p ? it.p.emoji + ' ' + U.esc(App.recipes.labelOf(it)) : '🧺 ' + U.esc(App.recipes.labelOf(it))}</span>`).join('')}${its.length > 6 ? '<span class="tiny muted" style="align-self:center">…</span>' : ''}
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
-              <button class="btn btn-primary" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Semua Bahan${price ? ' — ' + U.rp(price) : ''}</button>
+              <button class="btn btn-primary" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Bahan yang Tersedia${price ? ' — ' + U.rp(price) : ''}</button>
               <a class="btn btn-outline" href="#/resep/${rec.id}">Lihat Resep →</a>
-              ${nAvail < its.length ? '<span class="tiny" style="color:var(--warn)">⚠ sebagian bahan sedang habis</span>' : ''}
+              ${nAvail < its.length - nBelum ? '<span class="tiny" style="color:var(--warn)">⚠ sebagian bahan di toko sedang habis</span>' : ''}
             </div>
           </div>
         </div>
       </section>`;
     })() : '';
+    /* Video Masak Lainnya (v0.11.1) — pelanggan bisa menonton video resep
+       lain selain menu pilihan harian */
+    const vidsHtml = (App.recipes && App.recipes.otherVideos(rec && rec.id, 10)) ? `
+      <section class="section">
+        <div class="sec-head"><h2>🎬 Video Masak Lainnya</h2><a class="link-all" href="#/resep">Semua resep →</a></div>
+        ${App.recipes.otherVideos(rec && rec.id, 10)}
+      </section>` : '';
     return `
     <div class="wrap">
       <section class="hero" aria-label="Promo utama">
@@ -3518,6 +3625,8 @@ App.views.home = (function(){
       </section>
 
       ${recHtml}
+
+      ${vidsHtml}
 
       <section class="section">
         <div class="sec-head"><h2>Kategori</h2><a class="link-all" href="#/katalog">Semua produk →</a></div>
@@ -3585,14 +3694,19 @@ App.views.home = (function(){
 
 
 // ===== src/js/storefront/recipes.js =====
-/* recipes.js — Menu Hari Ini & Resep Masak (v0.10.0)
-   Resep = konten pemasaran yang bahan-bahannya TERHUBUNG ke produk toko:
-   satu klik "Beli Semua Bahan" memasukkan seluruh bahan ke keranjang.
+/* recipes.js — Menu Hari Ini & Resep Masak (v0.10.0; bahan sesuai video v0.11.1)
+   Resep = konten pemasaran yang BAHAN-BAHANNYA disusun persis mengikuti video
+   masak: setiap bahan punya label (sebutan di video) dan DAPAT dihubungkan
+   ke produk toko → satu klik "Beli Semua Bahan" memasukkan seluruh bahan
+   yang dijual toko ke keranjang. Bahan yang belum dijual di toko ditulis
+   lepas (tanpa productId) dan otomatis tampil berlabel "belum tersedia".
    - Rotasi harian deterministik (1 unggulan per hari), prioritas resep yang
      bahannya tersedia (stok cukup & produk aktif).
    - Video resep: URL YouTube ditempel Owner — diurai otomatis untuk embed
      (thumbnail → klik untuk memutar, hemat kuota); selain YouTube → tombol
-     tautan eksternal. Video TIDAK diupload (cukup URL). */
+     tautan eksternal. Video TIDAK diupload (cukup URL).
+   - v0.11.1: pelanggan bisa menjelajah VIDEO MASAK LAINNYA selain menu
+     harian — strip video di beranda + di halaman detail resep. */
 App.recipes = (function(){
   const U = App.util;
 
@@ -3609,9 +3723,22 @@ App.recipes = (function(){
   const ytThumb = id => 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
   const ytEmbed = id => 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0';
 
-  /* ---- bahan & harga ---- */
+  /* ---- bahan & harga ----
+     Bentuk item (v0.11.1, kompatibel dengan data lama):
+     - terhubung toko : { productId, qty, label? }  → label = sebutan di video
+     - belum dijual   : { name, note? }             → tampil "belum tersedia" */
   function itemsOf(r){
-    return (r.items || []).map(it => ({ ...it, p: prod(it.productId) }));
+    return (r.items || []).map(it => ({ ...it, p: it.productId ? prod(it.productId) : null }));
+  }
+  function labelOf(it){
+    return it.label || (it.p ? it.p.name : it.name) || 'Bahan';
+  }
+  /* status per bahan: 'ok' | 'habis' | 'belum' (belum dijual di toko) */
+  function statusOf(it){
+    if (!it.productId) return 'belum';
+    if (!it.p) return 'belum';                     /* produk sudah dihapus toko */
+    if (it.p.active === false || App.storefront.catHidden(it.p) || it.p.stock < (it.qty || 1)) return 'habis';
+    return 'ok';
   }
   function priceOf(r){
     return itemsOf(r).reduce((t, it) => {
@@ -3620,9 +3747,14 @@ App.recipes = (function(){
     }, 0);
   }
   function availOf(r){
-    return itemsOf(r).filter(it => it.p && it.p.active && !App.storefront.catHidden(it.p) && it.p.stock >= it.qty).length;
+    return itemsOf(r).filter(it => statusOf(it) === 'ok').length;
   }
-  function isReady(r){ const n = (r.items || []).length; return n > 0 && availOf(r) === n; }
+  function linkedOf(r){ return (r.items || []).filter(it => it.productId).length; }
+  function isReady(r){ const n = linkedOf(r); return n > 0 && availOf(r) === n; }
+  /* nama bahan yang belum dijual di toko (untuk keterangan) */
+  function unavailList(r){
+    return itemsOf(r).filter(it => statusOf(it) === 'belum').map(labelOf);
+  }
 
   /* ---- rotasi harian deterministik (hari-of-tahun lokal) ---- */
   function dayIndex(){
@@ -3641,16 +3773,18 @@ App.recipes = (function(){
   function buyAll(id){
     const r = byId(id);
     if (!r) return;
-    let ok = 0; const fail = [];
-    for (const it of (r.items || [])){
+    let ok = 0; const fail = []; const belum = [];
+    for (const it of itemsOf(r)){
+      if (!it.productId){ belum.push(labelOf(it)); continue; }   /* belum dijual → dilewati */
       const res = App.cart.add(it.productId, it.qty);
       if (res.ok) ok++;
       else fail.push((prod(it.productId) || {}).name || it.productId);
     }
     if (ok){ App.ui.toast(`${ok} bahan masuk keranjang 🛒`); App.router.go('/keranjang'); }
     if (fail.length) App.ui.toast('Dilewati (stok habis / tidak tersedia): ' + fail.slice(0, 3).join(', ') + (fail.length > 3 ? '…' : ''), 'warn');
+    if (belum.length) App.ui.toast('Belum dijual di toko (tidak ikut keranjang): ' + belum.slice(0, 3).join(', ') + (belum.length > 3 ? '…' : ''), 'warn');
     if (ok) App.router.render();
-    else if (!fail.length) App.ui.toast('Resep ini belum memiliki bahan.', 'warn');
+    else if (!fail.length && !belum.length) App.ui.toast('Resep ini belum memiliki bahan.', 'warn');
   }
   /* klik thumbnail → ganti dengan iframe YouTube (autoplay) */
   function play(id){
@@ -3661,7 +3795,33 @@ App.recipes = (function(){
       allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
       style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>`;
   }
-  return { all, list, byId, itemsOf, priceOf, availOf, isReady, ofTheDay, dayIndex, buyAll, play, ytId, ytThumb, ytEmbed };
+
+  /* ---- strip "Video Masak Lainnya" (v0.11.1) ----
+     Pelanggan menjelajah video resep lain selain menu harian — dipakai di
+     beranda (di bawah Menu Hari Ini), halaman daftar resep & detail resep.
+     Mengembalikan HANYA baris kartu (tanpa judul) — pemanggil membungkus
+     section + judul sendiri agar teks/tombol bisa disesuaikan per halaman. */
+  function videoCard(r){
+    const y = ytId(r.videoUrl);
+    const price = priceOf(r);
+    return `<div style="flex:none;width:184px;cursor:pointer" onclick="App.router.go('/resep/${r.id}')" role="link" aria-label="Video resep ${U.esc(r.title)}">
+      <div style="position:relative;width:184px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--brand-softer);display:flex;align-items:center;justify-content:center;font-size:34px">
+        ${y ? `<img src="${ytThumb(y)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85" onerror="this.remove()">
+        <span style="position:absolute;width:40px;height:40px;border-radius:50%;background:rgba(255,0,0,.92);display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;padding-left:3px">▶</span>`
+        : U.esc(r.emoji || '🍳')}
+      </div>
+      <div style="font-size:12.5px;font-weight:700;margin-top:6px;line-height:1.3">${U.esc(r.emoji || '🍳')} ${U.esc(r.title)}</div>
+      <div class="tiny muted">⏱ ${r.timeMinutes || '—'} mnt · 🍽 ${r.servings || '—'} porsi${price ? ' · ' + U.rp(price) + ' bahan' : ''}</div>
+    </div>`;
+  }
+  function otherVideos(excludeId, limit){
+    const vids = list().filter(r => ytId(r.videoUrl) && r.id !== excludeId);
+    if (!vids.length) return '';
+    return `<div class="cat-scroll">${vids.slice(0, limit || 10).map(videoCard).join('')}</div>`;
+  }
+
+  return { all, list, byId, itemsOf, labelOf, statusOf, priceOf, availOf, linkedOf, unavailList,
+    isReady, ofTheDay, dayIndex, buyAll, play, ytId, ytThumb, ytEmbed, videoCard, otherVideos };
 })();
 
 App.views = App.views || {};
@@ -3678,7 +3838,7 @@ App.views.recipes = (function(){
     return `
     <div class="wrap">
       <h1 style="font-size:22px;margin:14px 0 4px">🍳 Resep Masak</h1>
-      <p class="muted small mb16">Menu hari ini &amp; ide masakan — bahan langsung dari toko, sekali klik belanja.</p>
+      <p class="muted small mb16">Menu hari ini &amp; ide masakan — bahan persis seperti di video, langsung dari toko, sekali klik belanja.</p>
       ${nVideo ? `<div class="cat-scroll" style="margin-bottom:10px">
         <button class="chip ${onlyVideo ? 'active' : ''}" onclick="App.views.recipes.toggleVideo()">🎬 Ada video (${nVideo})</button>
         ${onlyVideo ? `<button class="chip" onclick="App.views.recipes.toggleVideo()">✕ Semua resep</button>` : ''}
@@ -3691,6 +3851,9 @@ App.views.recipes = (function(){
           const y = App.recipes.ytId(r.videoUrl);
           const price = App.recipes.priceOf(r);
           const ready = App.recipes.isReady(r);
+          const its = App.recipes.itemsOf(r);
+          const nAvail = App.recipes.availOf(r);
+          const nBelum = its.length - its.filter(it => it.productId && it.p).length;
           const isToday = todays && todays.id === r.id;
           return `<article class="pcard" onclick="App.router.go('/resep/${r.id}')">
             <div class="p-art cgrad-3" style="position:relative;overflow:hidden;${y ? 'padding:0;background:#000' : 'font-size:44px;display:flex;align-items:center;justify-content:center'}">
@@ -3699,15 +3862,20 @@ App.views.recipes = (function(){
             </div>
             <div class="p-body">
               <div class="p-name">${U.esc(r.title)}</div>
-              <div class="p-unit">⏱ ${r.timeMinutes || '—'} mnt · 🍽 ${r.servings || '—'} porsi · ${(r.items || []).length} bahan</div>
-              <div class="p-price">${price ? U.rp(price) : '—'}<span class="p-unit"> / bahan</span></div>
+              <div class="p-unit">⏱ ${r.timeMinutes || '—'} mnt · 🍽 ${r.servings || '—'} porsi · ${its.length} bahan (${nAvail} di toko)</div>
+              <div class="p-price">${price ? U.rp(price) : '—'}<span class="p-unit"> / bahan di toko</span></div>
               <div class="p-add"><button class="btn btn-primary" onclick="App.recipes.buyAll('${r.id}');event.stopPropagation()">🛒 Beli Bahan</button>
                 <button class="btn btn-outline" onclick="App.router.go('/resep/${r.id}');event.stopPropagation()">Resep →</button></div>
-              ${!ready && price ? '<div class="tiny" style="color:var(--warn)">⚠ sebagian bahan sedang habis</div>' : ''}
+              ${!ready && nAvail ? '<div class="tiny" style="color:var(--warn)">⚠ sebagian bahan di toko sedang habis</div>' : ''}
+              ${nBelum ? `<div class="tiny muted">ℹ️ ${nBelum} bahan belum dijual di toko</div>` : ''}
             </div>
           </article>`;
         }).join('')}
       </div>`}
+      ${App.recipes.otherVideos(null, 12) ? `<section class="section" style="margin-top:18px">
+        <div class="sec-head"><h2>🎬 Video Masak Lainnya</h2></div>
+        ${App.recipes.otherVideos(null, 12)}
+      </section>` : ''}
     </div>`;
   }
   function toggleVideo(){ onlyVideo = !onlyVideo; App.router.render(); }
@@ -3726,7 +3894,8 @@ App.views.recipeDetail = (function(){
     const its = App.recipes.itemsOf(rec);
     const price = App.recipes.priceOf(rec);
     const nAvail = App.recipes.availOf(rec);
-    const dead = its.length - nAvail;
+    const dead = its.filter(it => App.recipes.statusOf(it) === 'habis').length;
+    const belum = its.filter(it => App.recipes.statusOf(it) === 'belum');
     return `
     <div class="wrap" style="max-width:920px">
       <div class="breadcrumb"><a href="#/">Beranda</a><span class="sep">›</span><a href="#/resep">Resep</a><span class="sep">›</span><span>${U.esc(rec.title)}</span></div>
@@ -3750,7 +3919,7 @@ App.views.recipeDetail = (function(){
             </div>
             ${rec.description ? `<p class="small muted mt8" style="margin-top:10px">${U.esc(rec.description)}</p>` : ''}
             ${(rec.steps || []).length ? `
-            <h3 style="font-size:15px;margin:16px 0 10px">👨‍🍳 Cara Masak</h3>
+            <h3 style="font-size:15px;margin:16px 0 10px">👨‍🍳 Cara Masak<span class="tiny muted" style="font-weight:400"> — mengikuti video</span></h3>
             <ol class="small" style="padding-left:20px;line-height:1.9">
               ${rec.steps.map(st => `<li>${U.esc(st)}</li>`).join('')}
             </ol>` : ''}
@@ -3759,29 +3928,45 @@ App.views.recipeDetail = (function(){
         </div>
         <div>
           <div class="panel" style="padding:18px">
-            <h3 style="font-size:15px;margin-bottom:12px">🧺 Bahan dari Toko (${its.length})</h3>
+            <h3 style="font-size:15px;margin-bottom:4px">🧺 Bahan sesuai Video (${its.length})</h3>
+            <p class="tiny muted" style="margin-bottom:10px">Disusun persis seperti bahan di video — yang bertanda <span class="badge b-amber">belum tersedia</span> belum dijual di toko.</p>
             ${its.map(it => {
+              const st = App.recipes.statusOf(it);
               const p = it.p;
-              const okBahan = p && p.active && !App.storefront.catHidden(p) && p.stock >= it.qty;
+              const lbl = App.recipes.labelOf(it);
               const up = p ? (p.promoPrice || p.price) : 0;
-              return `<div class="sum-row" style="${okBahan ? '' : 'opacity:.55'}">
-                <span>${p ? `${p.emoji} ${U.esc(p.name)}` : '❓ produk tidak ditemukan'} <b>×${it.qty}</b> <span class="tiny muted">${p ? U.esc(p.unit) : ''}</span>
-                  ${okBahan ? '' : ' <span class="badge b-red">habis</span>'}</span>
-                <span style="display:flex;gap:8px;align-items:center">${p ? `<b>${U.rp(up * it.qty)}</b>
-                  <button class="btn btn-outline btn-sm" ${okBahan ? '' : 'disabled style="opacity:.4"'} onclick="App.storefront.quickAdd('${p.id}')">+</button>` : '—'}</span>
+              const showMap = p && lbl !== p.name;   /* label video ≠ nama produk → tampilkan keduanya */
+              if (st === 'belum'){
+                return `<div class="sum-row" style="opacity:.8">
+                  <span>${U.esc(lbl)} <span class="badge b-amber">belum tersedia</span>
+                    ${it.note ? `<span class="tiny muted">— ${U.esc(it.note)}</span>` : ''}</span>
+                  <span class="muted">—</span>
+                </div>`;
+              }
+              return `<div class="sum-row" style="${st === 'ok' ? '' : 'opacity:.55'}">
+                <span>${p.emoji} <b>${U.esc(lbl)}</b> <b>×${it.qty}</b> <span class="tiny muted">${U.esc(p.unit)}</span>
+                  ${showMap ? `<span class="tiny muted">· di toko: ${U.esc(p.name)}</span>` : ''}
+                  ${st === 'habis' ? ' <span class="badge b-red">habis</span>' : ''}</span>
+                <span style="display:flex;gap:8px;align-items:center"><b>${U.rp(up * it.qty)}</b>
+                  <button class="btn btn-outline btn-sm" ${st === 'ok' ? '' : 'disabled style="opacity:.4"'} onclick="App.storefront.quickAdd('${p.id}')">+</button></span>
               </div>`;
             }).join('')}
-            <div class="sum-row tot" style="margin-top:10px"><span>Perkiraan total bahan</span><b>${price ? U.rp(price) : '—'}</b></div>
+            <div class="sum-row tot" style="margin-top:10px"><span>Perkiraan total bahan di toko</span><b>${price ? U.rp(price) : '—'}</b></div>
             ${price && rec.servings ? `<div class="tiny muted" style="margin-top:4px">≈ <b>${U.rp(Math.round(price / rec.servings))}</b> per porsi (${rec.servings} porsi)</div>` : ''}
-            ${dead ? `<div class="tiny" style="color:var(--warn);margin-top:6px">⚠ ${dead} bahan sedang habis — akan dilewati saat belanja</div>` : ''}
-            <button class="btn btn-primary btn-block mt16" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Semua Bahan</button>
-            <p class="tiny muted mt8 center">Bahan masuk keranjang — lanjutkan checkout seperti biasa.</p>
+            ${dead ? `<div class="tiny" style="color:var(--warn);margin-top:6px">⚠ ${dead} bahan di toko sedang habis — akan dilewati saat belanja</div>` : ''}
+            ${belum.length ? `<div class="tiny muted" style="margin-top:6px">ℹ️ ${belum.length} bahan belum dijual di toko (${belum.map(it => U.esc(App.recipes.labelOf(it))).slice(0, 3).join(', ')}${belum.length > 3 ? '…' : ''}) — sediakan sendiri, sisanya belanja di sini.</div>` : ''}
+            <button class="btn btn-primary btn-block mt16" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Semua Bahan yang Tersedia</button>
+            <p class="tiny muted mt8 center">Bahan yang dijual toko masuk keranjang — lanjutkan checkout seperti biasa.</p>
           </div>
           <div class="panel mt16" style="padding:16px">
             <div class="small muted center">Menu ini bergilir setiap hari dari kumpulan resep ${U.esc(s.settings.storeName)}.<br>Semua bahan segar dikirim bersama pesananmu 🥬</div>
           </div>
         </div>
       </div>
+      ${App.recipes.otherVideos(rec.id, 12) ? `<section class="section" style="margin-top:18px">
+        <div class="sec-head"><h2>🎬 Video Masak Lainnya</h2><a class="link-all" href="#/resep">Semua resep →</a></div>
+        ${App.recipes.otherVideos(rec.id, 12)}
+      </section>` : ''}
     </div>`;
   }
   return { render };
@@ -6356,14 +6541,19 @@ App.adminPromotions = App.views.adminPromotions;
 
 
 // ===== src/js/admin/recipes.js =====
-/* admin/recipes.js — Menu Hari Ini & Resep Masak (v0.10.0)
+/* admin/recipes.js — Menu Hari Ini & Resep Masak (v0.10.0; bahan sesuai video v0.11.1)
    Owner mengelola resep: judul, emoji, deskripsi, video (URL YouTube — cukup
-   tempel), porsi, waktu, langkah, dan BAHAN yang terhubung ke produk toko
-   (productId + qty). Resep aktif otomatis ikut rotasi "Menu Hari Ini" di
-   beranda (deterministik per hari, prioritas bahan tersedia). */
+   tempel), porsi, waktu, langkah, dan BAHAN PERSIS VIDEO:
+   - tulis sebutan bahan di video (label, mis. "terasi bakar ½ sdt")
+   - hubungkan ke produk toko (productId + qty) → harga & stok nyambung,
+     sekali klik "Beli Semua Bahan" oleh pelanggan
+   - bahan yang belum dijual di toko → cukup tulis namanya, tandai
+     "belum dijual di toko" → tampil berlabel "belum tersedia" (v0.11.1).
+   Resep aktif otomatis ikut rotasi "Menu Hari Ini" di beranda (deterministik
+   per hari, prioritas bahan tersedia). */
 App.views.adminResep = (function(){
   const U = App.util;
-  let ing = [];          /* bahan pada form aktif: [{productId, qty}] */
+  let ing = [];          /* bahan pada form aktif: [{productId, qty, label?} | {name, note?}] */
 
   function content(){
     const s = App.db.state;
@@ -6371,7 +6561,7 @@ App.views.adminResep = (function(){
     const todays = App.recipes.ofTheDay();
     return `
     <h1 style="font-size:20px;margin-bottom:6px">Menu &amp; Resep 🍳</h1>
-    <p class="small muted" style="margin-bottom:14px">Resep masakan dengan bahan dari toko — tampil di beranda sebagai <b>Menu Hari Ini</b> (bergilir otomatis setiap hari) &amp; halaman <a href="#/resep"><b>Resep Masak</b></a>. Video cukup tempel URL YouTube (tampilan otomatis), bahan terhubung stok &amp; harga produk.</p>
+    <p class="small muted" style="margin-bottom:14px">Resep masakan dengan bahan <b>persis seperti di video</b> — bahan yang dijual toko terhubung stok &amp; harga (tombol Beli Bahan), bahan yang belum dijual cukup ditulis namanya dan otomatis tampil berlabel <span class="badge b-amber">belum tersedia</span>. Resep tampil di beranda sebagai <b>Menu Hari Ini</b> (bergilir otomatis setiap hari) + halaman <a href="#/resep"><b>Resep Masak</b></a> + strip <b>Video Masak Lainnya</b>. Video cukup tempel URL YouTube (tampilan otomatis).</p>
     <div class="tbl-tools">
       <span class="small muted">${recs.filter(r => r.active !== false).length} resep aktif dari ${recs.length} · unggulan hari ini: <b>${todays ? U.esc(todays.title) : '—'}</b></span>
       <span class="spacer"></span>
@@ -6383,13 +6573,18 @@ App.views.adminResep = (function(){
       ${recs.map(r => {
         const y = App.recipes.ytId(r.videoUrl);
         const its = App.recipes.itemsOf(r);
+        const linked = its.filter(it => it.productId && it.p);
+        const nBelum = its.length - linked.length;
+        const nAvail = App.recipes.availOf(r);
         const price = App.recipes.priceOf(r);
         const ready = App.recipes.isReady(r);
         return `<tr ${r.active === false ? 'style="opacity:.55"' : ''}>
           <td><b>${U.esc(r.emoji || '🍳')} ${U.esc(r.title)}</b><br><span class="tiny muted">⏱ ${r.timeMinutes || '—'} mnt · 🍽 ${r.servings || '—'} porsi${todays && todays.id === r.id && r.active !== false ? ' · <b style="color:var(--accent)">⭐ Menu Hari Ini</b>' : ''}</span></td>
           <td>${y ? `<a href="${U.esc(r.videoUrl)}" target="_blank" rel="noopener"><img src="${App.recipes.ytThumb(y)}" alt="video" style="width:64px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" onerror="this.replaceWith(document.createTextNode('🎬'))"></a>`
                    : r.videoUrl ? '<span class="badge b-gray">🔗 eksternal</span>' : '<span class="tiny muted">—</span>'}</td>
-          <td class="small">${its.length} item${ready ? '' : '<br><span class="tiny" style="color:var(--warn)">⚠ ada bahan habis</span>'}</td>
+          <td class="small">${its.length} bahan — ${nAvail}/${linked.length} tersedia di toko
+            ${!ready && linked.length ? '<br><span class="tiny" style="color:var(--warn)">⚠ ada bahan toko yang habis</span>' : ''}
+            ${nBelum ? `<br><span class="tiny muted">ℹ️ ${nBelum} belum dijual di toko (tampil "belum tersedia")</span>` : ''}</td>
           <td class="num">${price ? U.rp(price) : '—'}</td>
           <td>${r.active === false ? '<span class="badge b-gray">Nonaktif</span>' : '<span class="badge b-green">Aktif</span>'}</td>
           <td><div style="display:flex;gap:5px">
@@ -6400,7 +6595,7 @@ App.views.adminResep = (function(){
         </tr>`;
       }).join('') || '<tr><td colspan="6" class="center muted" style="padding:24px">Belum ada resep — tambahkan resep pertama Anda.</td></tr>'}
       </tbody></table></div>
-    <p class="tiny muted mt8">Rotasi Menu Hari Ini bergilir deterministik setiap hari (berganti tiap pagi) dan otomatis memprioritaskan resep yang semua bahannya tersedia.</p>`;
+    <p class="tiny muted mt8">Rotasi Menu Hari Ini bergilir deterministik setiap hari (berganti tiap pagi) dan otomatis memprioritaskan resep yang semua bahannya tersedia. Bahan "belum tersedia" tidak mengganggu rotasi — pelanggan tetap bisa membeli bahan yang dijual toko.</p>`;
   }
 
   /* ---------- form tambah/edit (modal) ---------- */
@@ -6429,16 +6624,19 @@ App.views.adminResep = (function(){
         <div class="field"><label>Porsi</label><input class="input" type="number" id="rc-serv" min="1" value="${r ? r.servings || 2 : 2}"></div>
         <div class="field"><label>Waktu masak (menit)</label><input class="input" type="number" id="rc-time" min="1" value="${r ? r.timeMinutes || 15 : 15}"></div>
       </div>
-      <div class="field"><label>Langkah masak (satu langkah per baris)</label>
+      <div class="field"><label>Langkah masak sesuai video (satu langkah per baris)</label>
         <textarea class="input" id="rc-steps" rows="5" placeholder="Rebus air sampai mendidih.&#10;Masukkan bumbu...">${U.esc(r ? (r.steps || []).join('\n') : '')}</textarea></div>
-      <div class="field"><label>Bahan dari toko <span class="req">*</span> — terhubung stok &amp; harga produk</label>
+      <div class="field"><label>Bahan persis video <span class="req">*</span> — yang dijual toko terhubung stok &amp; harga; sisanya tampil <span class="badge b-amber">belum tersedia</span></label>
         <div class="coupon-row">
-          <select class="input" id="rc-ing-prod" style="flex:2">
+          <input class="input" id="rc-ing-name" style="flex:1.4;text-transform:none" placeholder="Sebutan bahan di video, mis. terasi bakar ½ sdt (kosongkan bila sama dengan nama produk)">
+          <select class="input" id="rc-ing-prod" style="flex:1.6">
+            <option value="">🧺 — belum dijual di toko (tampil "belum tersedia") —</option>
             ${prods.map(p => `<option value="${p.id}">${U.esc(p.emoji)} ${U.esc(p.name)} — ${U.rp(p.promoPrice || p.price)}/${U.esc(p.unit)}${p.active ? '' : ' (nonaktif)'}</option>`).join('')}
           </select>
           <input class="input" type="number" id="rc-ing-qty" min="1" value="1" style="width:76px" title="Jumlah">
           <button class="btn btn-outline" type="button" onclick="App.adminResep.addIng()">+ Bahan</button>
         </div>
+        <div class="hint">Tulis bahan satu per satu persis daftar di video. Pilih produk toko bila bahannya dijual (nama boleh beda — pelanggan melihat keduanya); pilih "belum dijual di toko" bila tidak ada.</div>
         <div id="rc-ing-rows" class="mt8" style="margin-top:8px"></div>
       </div>`,
       `<button class="btn btn-ghost" onclick="App.ui.close()">Batal</button>
@@ -6454,7 +6652,7 @@ App.views.adminResep = (function(){
     const prev = document.getElementById('rc-video-prev');
     if (!url){ hint.textContent = 'Video TIDAK di-upload — cukup tempel URL dari YouTube (watch / youtu.be / shorts). Akan tampil otomatis di halaman resep.'; prev.innerHTML = ''; return; }
     if (y){
-      hint.innerHTML = '✅ Tautan YouTube dikenali — tampilan video otomatis di halaman resep.';
+      hint.innerHTML = '✅ Tautan YouTube dikenali — tampilan video otomatis di halaman resep & strip Video Masak Lainnya.';
       prev.innerHTML = `<img src="${App.recipes.ytThumb(y)}" alt="" style="width:150px;border-radius:8px;border:1px solid var(--line)" onerror="this.style.display='none'">`;
     } else {
       hint.innerHTML = '🔗 Bukan YouTube — disimpan sebagai tombol "Tonton Video (tautan eksternal)" di halaman resep.';
@@ -6464,40 +6662,68 @@ App.views.adminResep = (function(){
 
   function addIng(){
     const pid = document.getElementById('rc-ing-prod').value;
+    const name = (document.getElementById('rc-ing-name').value || '').trim();
     const qty = Math.max(1, parseInt(document.getElementById('rc-ing-qty').value, 10) || 1);
-    const cur = ing.find(x => x.productId === pid);
-    if (cur) cur.qty += qty; else ing.push({ productId: pid, qty });
+    if (pid){
+      const cur = ing.find(x => x.productId === pid);
+      if (cur){ cur.qty += qty; if (name) cur.label = name; }
+      else ing.push({ productId: pid, qty, label: name || null });
+    } else {
+      if (!name) return App.ui.toast('Tulis dulu nama bahannya (persis di video).', 'err');
+      if (ing.some(x => !x.productId && (x.name || '').toLowerCase() === name.toLowerCase())) return App.ui.toast('Bahan itu sudah ada di daftar.', 'warn');
+      ing.push({ name, note: null });
+    }
+    document.getElementById('rc-ing-name').value = '';
     renderIngs();
   }
-  function ingQty(pid, d){
-    const cur = ing.find(x => x.productId === pid);
-    if (!cur) return;
-    cur.qty = Math.max(1, cur.qty + d);
+  /* operasi per baris (index-based: baris terhubung & lepas campur) */
+  function ingQty(i, d){
+    const it = ing[i];
+    if (!it || !it.productId) return;
+    it.qty = Math.max(1, it.qty + d);
     renderIngs();
   }
-  function ingDel(pid){ ing = ing.filter(x => x.productId !== pid); renderIngs(); }
+  function ingDel(i){ ing.splice(i, 1); renderIngs(); }
   function renderIngs(){
     const el = document.getElementById('rc-ing-rows');
     if (!el) return;
-    el.innerHTML = ing.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Bahan</th><th class="num">Qty</th><th class="num">Perkiraan</th><th></th></tr></thead><tbody>
-      ${ing.map(it => {
-        const p = App.db.state.products.find(x => x.id === it.productId);
-        if (!p) return '';
-        return `<tr><td>${p.emoji} ${U.esc(p.name)} <span class="tiny muted">${U.esc(p.unit)}</span></td>
-          <td class="num"><div class="qty-step" style="display:inline-flex">
-            <button onclick="App.adminResep.ingQty('${p.id}',-1)">−</button><span class="qv">${it.qty}</span><button onclick="App.adminResep.ingQty('${p.id}',1)">+</button></div></td>
-          <td class="num">${U.rp((p.promoPrice || p.price) * it.qty)}</td>
-          <td><button class="btn btn-ghost btn-sm" onclick="App.adminResep.ingDel('${p.id}')">${U.icon('trash')}</button></td></tr>`;
-      }).join('')}</tbody></table></div>` : '<div class="tiny muted">Belum ada bahan — pilih produk lalu tekan "+ Bahan".</div>';
+    el.innerHTML = ing.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Bahan di video</th><th>Produk toko</th><th class="num">Qty</th><th class="num">Perkiraan</th><th></th></tr></thead><tbody>
+      ${ing.map((it, i) => {
+        if (it.productId){
+          const p = App.db.state.products.find(x => x.id === it.productId);
+          if (!p) return `<tr style="opacity:.55"><td colspan="4" class="tiny">❓ produk sudah dihapus — hapus baris ini</td>
+            <td><button class="btn btn-ghost btn-sm" onclick="App.adminResep.ingDel(${i})">${U.icon('trash')}</button></td></tr>`;
+          return `<tr>
+            <td><input class="input input-sm" style="min-width:170px" value="${U.esc(it.label || '')}" placeholder="${U.esc(p.name)}" title="Sebutan bahan di video (kosong = nama produk)" oninput="App.adminResep._lbl(${i}, this.value)"></td>
+            <td class="small">${p.emoji} ${U.esc(p.name)} <span class="tiny muted">${U.esc(p.unit)}</span></td>
+            <td class="num"><div class="qty-step" style="display:inline-flex">
+              <button onclick="App.adminResep.ingQty(${i},-1)">−</button><span class="qv">${it.qty}</span><button onclick="App.adminResep.ingQty(${i},1)">+</button></div></td>
+            <td class="num">${U.rp((p.promoPrice || p.price) * it.qty)}</td>
+            <td><button class="btn btn-ghost btn-sm" onclick="App.adminResep.ingDel(${i})">${U.icon('trash')}</button></td></tr>`;
+        }
+        return `<tr style="background:var(--warn-soft)">
+          <td><input class="input input-sm" style="min-width:170px" value="${U.esc(it.name || '')}" title="Nama bahan di video" oninput="App.adminResep._nm(${i}, this.value)"></td>
+          <td class="small"><span class="badge b-amber">belum tersedia</span><br><input class="input input-sm" style="min-width:150px;margin-top:4px" value="${U.esc(it.note || '')}" placeholder="keterangan, mis. bumbu dapur umum" title="Keterangan kecil untuk pelanggan" oninput="App.adminResep._nt(${i}, this.value)"></td>
+          <td class="num tiny muted">—</td>
+          <td class="num tiny muted">—</td>
+          <td><button class="btn btn-ghost btn-sm" onclick="App.adminResep.ingDel(${i})">${U.icon('trash')}</button></td></tr>`;
+      }).join('')}</tbody></table></div>` : '<div class="tiny muted">Belum ada bahan — tulis bahan dari video, pilih produknya (atau "belum dijual"), lalu tekan "+ Bahan".</div>';
   }
+  /* buffer ketikan input label/nama/note → simpan saat render ulang */
+  function _lbl(i, v){ ing[i] && (ing[i].label = v || null); }
+  function _nm(i, v){ ing[i] && (ing[i].name = v || ''); }
+  function _nt(i, v){ ing[i] && (ing[i].note = v || null); }
 
   function save(id){
     const s = App.db.state;
     const title = document.getElementById('rc-title').value.trim();
     if (title.length < 3) return App.ui.toast('Judul resep minimal 3 karakter.', 'err');
-    if (!ing.length) return App.ui.toast('Tambahkan minimal 1 bahan dari toko.', 'err');
+    const nLinked = ing.filter(it => it.productId).length;
+    if (!ing.length) return App.ui.toast('Tambahkan minimal 1 bahan dari video.', 'err');
+    if (!nLinked) return App.ui.toast('Hubungkan minimal 1 bahan ke produk toko (agar bisa dibeli pelanggan) — bahan lain boleh "belum dijual".', 'err');
     for (const it of ing){
-      if (!s.products.some(p => p.id === it.productId)) return App.ui.toast('Ada bahan yang produknya tidak ditemukan.', 'err');
+      if (it.productId && !s.products.some(p => p.id === it.productId)) return App.ui.toast('Ada bahan yang produknya tidak ditemukan.', 'err');
+      if (!it.productId && !(it.name || '').trim()) return App.ui.toast('Ada bahan video yang belum diberi nama.', 'err');
     }
     const steps = document.getElementById('rc-steps').value.split('\n').map(x => x.trim()).filter(Boolean);
     const rec = {
@@ -6509,7 +6735,9 @@ App.views.adminResep = (function(){
       servings: Math.max(1, parseInt(document.getElementById('rc-serv').value, 10) || 2),
       timeMinutes: Math.max(1, parseInt(document.getElementById('rc-time').value, 10) || 15),
       steps,
-      items: ing.map(it => ({ productId: it.productId, qty: Math.max(1, it.qty) })),
+      items: ing.map(it => it.productId
+        ? { productId: it.productId, qty: Math.max(1, it.qty), label: (it.label || '').trim() || null }
+        : { name: (it.name || '').trim(), note: (it.note || '').trim() || null }),
       active: true,
       createdAt: new Date().toISOString()
     };
@@ -6555,7 +6783,8 @@ App.views.adminResep = (function(){
   return {
     render(){ return App.admin.layout.shell(content(), 'Menu & Resep'); },
     after(){},
-    form, save, toggle, del, addIng, ingQty, ingDel, videoPreview
+    form, save, toggle, del, addIng, ingQty, ingDel, videoPreview,
+    _lbl, _nm, _nt
   };
 })();
 App.adminResep = App.views.adminResep;
@@ -9262,6 +9491,32 @@ function U2s(n){ return App.util.rp(n); }
     s._recipeV2 = 1;
     App.db.save();
     if (changed) console.info('[migrasi] bahan resep diperbarui ke eceran Serba Rp2.000');
+  }
+  /* v0.11.1: resep bawaan diperbarui ke BAHAN PERSIS VIDEO — setiap bahan
+     punya label sesuai video; bahan yang belum dijual di toko ditulis lepas
+     (name + note, tanpa productId) → tampil "belum tersedia" di halaman
+     resep. Berjalan sekali per perangkat (pola sama dengan _recipeV2):
+     - videoUrl & status aktif milik Owner DIPERTAHANKAN
+     - resep bawaan yang sudah dihapus Owner tidak dihidupkan kembali
+     - resep tambahan buatan Owner tidak disentuh */
+  if (!App.db.state._recipeV3){
+    const s = App.db.state;
+    if (Array.isArray(s.recipes)){
+      for (const def of (App.cfg.DEFAULT_RECIPES || [])){
+        const i = s.recipes.findIndex(x => x.id === def.id);
+        if (i === -1) continue;                       /* dihapus Owner → biarkan */
+        const old = s.recipes[i];
+        s.recipes[i] = Object.assign(structuredClone(def), {
+          videoUrl: old.videoUrl || def.videoUrl,     /* video milik Owner diutamakan */
+          active: old.active !== false,
+          createdAt: old.createdAt || new Date().toISOString()
+        });
+      }
+      App.db.save();
+      console.info('[migrasi] bahan resep bawaan diperbarui ke daftar bahan persis video (v0.11.1)');
+    }
+    App.db.state._recipeV3 = 1;
+    App.db.save();
   }
   /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
      pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed

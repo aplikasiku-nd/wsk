@@ -54,6 +54,32 @@
     App.db.save();
     if (changed) console.info('[migrasi] bahan resep diperbarui ke eceran Serba Rp2.000');
   }
+  /* v0.11.1: resep bawaan diperbarui ke BAHAN PERSIS VIDEO — setiap bahan
+     punya label sesuai video; bahan yang belum dijual di toko ditulis lepas
+     (name + note, tanpa productId) → tampil "belum tersedia" di halaman
+     resep. Berjalan sekali per perangkat (pola sama dengan _recipeV2):
+     - videoUrl & status aktif milik Owner DIPERTAHANKAN
+     - resep bawaan yang sudah dihapus Owner tidak dihidupkan kembali
+     - resep tambahan buatan Owner tidak disentuh */
+  if (!App.db.state._recipeV3){
+    const s = App.db.state;
+    if (Array.isArray(s.recipes)){
+      for (const def of (App.cfg.DEFAULT_RECIPES || [])){
+        const i = s.recipes.findIndex(x => x.id === def.id);
+        if (i === -1) continue;                       /* dihapus Owner → biarkan */
+        const old = s.recipes[i];
+        s.recipes[i] = Object.assign(structuredClone(def), {
+          videoUrl: old.videoUrl || def.videoUrl,     /* video milik Owner diutamakan */
+          active: old.active !== false,
+          createdAt: old.createdAt || new Date().toISOString()
+        });
+      }
+      App.db.save();
+      console.info('[migrasi] bahan resep bawaan diperbarui ke daftar bahan persis video (v0.11.1)');
+    }
+    App.db.state._recipeV3 = 1;
+    App.db.save();
+  }
   /* data lama (pra-v0.9.0): beri default Paket Serba Harga sekali saja;
      pra-v0.9.1: "serba 5 ribu" = harga PAS 5 ribu (bukan di bawahnya) — paket seed
      pertama diberi minPrice = maxPrice, sisanya mode "hingga";

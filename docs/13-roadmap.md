@@ -30,6 +30,7 @@ Status per 2026-12-30. Setiap fase harus menghasilkan source code, dokumentasi, 
 - ✅ **Kesiapan GitHub**: README/LICENSE/CI/CONTRIBUTING/SECURITY + git repo
 - ✅ **Menu Hari Ini & Resep Masak (v0.10.0)**: rotasi harian, video YouTube via URL, bahan terhubung produk, Beli Semua Bahan + **notifikasi WhatsApp otomatis ke Owner (Fonnte)**
 - ✅ **Realtime + Backup Cloud (v0.11.0)**: event realtime Supabase (pembaruan instan antar perangkat), backup otomatis 30 versi + pemulihan dari admin, fallback tick 20 dtk, SQL tervalidasi 27/27 di PostgreSQL asli
+- ✅ **Bahan resep persis video + "belum tersedia" + Video Masak Lainnya (v0.11.1)**: label bahan sesuai video terhubung produk toko, bahan yang belum dijual tampil "belum tersedia" (tidak ikut keranjang), strip video masak lain di beranda/resep/detail
 - ⏳ Procurement & supplier management
 - ⏳ Warehouse multi-lokasi + transfer + opname FIFO/FEFO
 - ⏳ Fresh product module lanjutan (berat aktual, toleransi, substitusi)

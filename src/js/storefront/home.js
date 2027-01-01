@@ -24,6 +24,7 @@ App.views.home = (function(){
       const its = App.recipes.itemsOf(rec);
       const price = App.recipes.priceOf(rec);
       const nAvail = App.recipes.availOf(rec);
+      const nBelum = its.filter(it => !it.productId || !it.p).length;
       return `
       <section class="section">
         <div class="sec-head"><h2>🍳 Menu Hari Ini</h2><a class="link-all" href="#/resep">Semua resep →</a></div>
@@ -35,20 +36,27 @@ App.views.home = (function(){
           </div>
           <div style="flex:1;min-width:230px">
             <h3 style="font-size:17px;margin:0 0 2px">${U.esc(rec.title)} ${y ? '<span class="badge b-gray">🎬 video</span>' : ''}</h3>
-            <div class="tiny muted">⏱ ${rec.timeMinutes || '—'} menit · 🍽 ${rec.servings || '—'} porsi · ${its.length} bahan</div>
+            <div class="tiny muted">⏱ ${rec.timeMinutes || '—'} menit · 🍽 ${rec.servings || '—'} porsi · ${its.length} bahan (${nAvail} di toko)</div>
             ${rec.description ? `<p class="small muted mt8" style="margin-top:6px">${U.esc(rec.description)}</p>` : ''}
             <div class="small mt8" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px">
-              ${its.slice(0, 5).map(it => `<span class="chip" style="font-size:11.5px">${it.p ? it.p.emoji + ' ' + U.esc(it.p.name) : '—'}</span>`).join('')}${its.length > 5 ? '<span class="tiny muted" style="align-self:center">…</span>' : ''}
+              ${its.slice(0, 6).map(it => `<span class="chip" style="font-size:11.5px${it.p ? '' : ';opacity:.65'}">${it.p ? it.p.emoji + ' ' + U.esc(App.recipes.labelOf(it)) : '🧺 ' + U.esc(App.recipes.labelOf(it))}</span>`).join('')}${its.length > 6 ? '<span class="tiny muted" style="align-self:center">…</span>' : ''}
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
-              <button class="btn btn-primary" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Semua Bahan${price ? ' — ' + U.rp(price) : ''}</button>
+              <button class="btn btn-primary" onclick="App.recipes.buyAll('${rec.id}')">🛒 Beli Bahan yang Tersedia${price ? ' — ' + U.rp(price) : ''}</button>
               <a class="btn btn-outline" href="#/resep/${rec.id}">Lihat Resep →</a>
-              ${nAvail < its.length ? '<span class="tiny" style="color:var(--warn)">⚠ sebagian bahan sedang habis</span>' : ''}
+              ${nAvail < its.length - nBelum ? '<span class="tiny" style="color:var(--warn)">⚠ sebagian bahan di toko sedang habis</span>' : ''}
             </div>
           </div>
         </div>
       </section>`;
     })() : '';
+    /* Video Masak Lainnya (v0.11.1) — pelanggan bisa menonton video resep
+       lain selain menu pilihan harian */
+    const vidsHtml = (App.recipes && App.recipes.otherVideos(rec && rec.id, 10)) ? `
+      <section class="section">
+        <div class="sec-head"><h2>🎬 Video Masak Lainnya</h2><a class="link-all" href="#/resep">Semua resep →</a></div>
+        ${App.recipes.otherVideos(rec && rec.id, 10)}
+      </section>` : '';
     return `
     <div class="wrap">
       <section class="hero" aria-label="Promo utama">
@@ -63,6 +71,8 @@ App.views.home = (function(){
       </section>
 
       ${recHtml}
+
+      ${vidsHtml}
 
       <section class="section">
         <div class="sec-head"><h2>Kategori</h2><a class="link-all" href="#/katalog">Semua produk →</a></div>
